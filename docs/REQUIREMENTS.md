@@ -78,6 +78,9 @@
 | 自定义全局快捷键（默认 ⌥⌘L） | ✅ | `HotKeyShortcut`、`HotKeyCenter`、`HotKeyRecorderButton`；支持 F1–F20、Esc 取消、恢复默认、冲突回滚 |
 | 面板内快捷键（空格/方向键/1–7/⌘,/⌘R/⌘Q） | ✅ | `AppDelegate.handleKeyDown`（⌘, 打开独立设置窗口） |
 | 右键菜单快捷操作 | ✅ | `AppDelegate.showContextMenu` 动态构建：开关、当前台灯子菜单、分组控制子菜单、灯光模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、剩余时间、刷新、设置…；当前模式/亮度/延时打勾，未连接或忙碌时禁用 |
+| 主面板统一状态胶囊 | ✅ | `LightMenuView` 聚合分组执行进度、台灯同步/查找状态与延时关灯倒计时；`LampManager.groupCommandActivity` 提供实时进度 |
+| 危险操作就地二次确认 | ✅ | 删除台灯/分组改为两步确认，3 秒自动撤销确认态（`LampsSettingsView`） |
+| 复制反馈胶囊 | ✅ | `CopyStatusPill`：诊断报告、IP、脱敏 Token 复制后短暂显示「已复制」；Token 仅复制掩码形式 |
 | 快捷指令 / App Intents / URL Scheme / CLI | ❌ | 未实现 |
 | 定时 / 日落 / 专注模式联动 / 空闲自动调节 | ❌ | 未实现 |
 

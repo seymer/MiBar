@@ -385,6 +385,22 @@
         }
       }
     },
+    "%lld/%lld 盏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld lamps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld 盏"
+          }
+        }
+      }
+    },
     "%lld/%lld 盏可用": {
       "localizations": {
         "en": {
@@ -2177,6 +2193,22 @@
         }
       }
     },
+    "分组执行中 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group command · %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组执行中 · %@"
+          }
+        }
+      }
+    },
     "分组控制": {
       "localizations": {
         "en": {
@@ -2269,6 +2301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "删除分组"
+          }
+        }
+      }
+    },
+    "到时自动关灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turns off when time is up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "到时自动关灯"
           }
         }
       }
@@ -2785,6 +2833,22 @@
         }
       }
     },
+    "同步中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Syncing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步中"
+          }
+        }
+      }
+    },
     "名称: %@": {
       "localizations": {
         "en": {
@@ -3133,6 +3197,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "填写台灯局域网 IPv4 地址与 32 位 Token"
+          }
+        }
+      }
+    },
+    "复制 IP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy IP"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制 IP"
+          }
+        }
+      }
+    },
+    "复制脱敏 Token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Copy masked Token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "复制脱敏 Token"
           }
         }
       }
@@ -3905,6 +4001,22 @@
         }
       }
     },
+    "已移除分组「%@」": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Removed group \"%@\""
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已移除分组「%@」"
+          }
+        }
+      }
+    },
     "已获取到设备列表，请选择要添加的设备": {
       "localizations": {
         "en": {
@@ -4157,6 +4269,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "延时关灯：到达设定时间后自动关闭台灯"
+          }
+        }
+      }
+    },
+    "延时剩余 %lld 分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min left"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "延时剩余 %lld 分钟"
           }
         }
       }
@@ -6653,6 +6781,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "状态: %@"
+          }
+        }
+      }
+    },
+    "状态正在更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updating status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "状态正在更新"
           }
         }
       }

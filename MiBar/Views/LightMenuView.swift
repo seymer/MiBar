@@ -47,6 +47,7 @@ struct LightMenuView: View {
         .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLampID)
         .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.lamps.count)
         .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLamp?.state.isOn)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.groupCommandActivity?.id)
         .background {
             GeometryReader { proxy in
                 Color.clear
@@ -126,6 +127,8 @@ struct LightMenuView: View {
 
             // MARK: - Minimal Status Header
             LightMenuHeaderView(store: store)
+
+            statusPill(store: store)
 
             if store.isDeviceOffline && !store.isWorking {
                 offlineBanner(store: store)
@@ -455,6 +458,131 @@ struct LightMenuView: View {
         }
         .buttonStyle(.plain)
         .disabled(!store.state.isOn)
+    }
+
+    // MARK: - Unified Status Pill
+
+    private enum MenuStatusItem {
+        case group(name: String, completed: Int, total: Int)
+        case busy(String)
+        case delay(Int)
+
+        var tint: Color {
+            switch self {
+            case .group, .busy: return MiBarDesign.Palette.info
+            case .delay: return MiBarDesign.Palette.warning
+            }
+        }
+
+        var icon: String {
+            switch self {
+            case .group: return "square.stack.3d.up"
+            case .busy: return "arrow.triangle.2.circlepath"
+            case .delay: return "timer"
+            }
+        }
+
+        var title: String {
+            switch self {
+            case .group(let name, _, _): return String(localized: "分组执行中 · \(name)")
+            case .busy(let text): return text
+            case .delay(let minutes): return String(localized: "延时剩余 \(minutes) 分钟")
+            }
+        }
+
+        var detail: String? {
+            switch self {
+            case .group(_, let completed, let total):
+                return String(localized: "\(completed)/\(total) 盏")
+            case .busy:
+                return String(localized: "状态正在更新")
+            case .delay:
+                return String(localized: "到时自动关灯")
+            }
+        }
+
+        var showsSpinner: Bool {
+            switch self {
+            case .group, .busy: return true
+            case .delay: return false
+            }
+        }
+    }
+
+    private func currentStatus(store: LightStore) -> MenuStatusItem? {
+        if let activity = manager.groupCommandActivity {
+            return .group(name: activity.groupName, completed: activity.completed, total: activity.total)
+        }
+        if store.isDiscovering {
+            return .busy(String(localized: "查找中…"))
+        }
+        if store.isWorking {
+            return .busy(String(localized: "同步中"))
+        }
+        if store.state.delayEnabled {
+            return .delay(max(store.state.delayRemainMinutes, 0))
+        }
+        return nil
+    }
+
+    @ViewBuilder
+    private func statusPill(store: LightStore) -> some View {
+        if let status = currentStatus(store: store) {
+            HStack(spacing: 8) {
+                ZStack {
+                    if status.showsSpinner {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .scaleEffect(0.7)
+                    } else {
+                        Image(systemName: status.icon)
+                            .font(.system(size: 11, weight: .semibold))
+                    }
+                }
+                .foregroundStyle(status.tint)
+                .frame(width: 18, height: 18)
+                .background(Circle().fill(status.tint.opacity(0.14)))
+
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(status.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    if let detail = status.detail {
+                        Text(detail)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                }
+
+                Spacer(minLength: 4)
+
+                if case .group(let name, let completed, let total) = status {
+                    Text("\(completed)/\(total)")
+                        .font(.system(size: 10, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(status.tint)
+                        .help(name)
+                }
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 7)
+            .background {
+                Capsule(style: .continuous)
+                    .fill(.ultraThinMaterial)
+                    .overlay {
+                        Capsule(style: .continuous)
+                            .fill(status.tint.opacity(0.08))
+                    }
+            }
+            .overlay {
+                Capsule(style: .continuous)
+                    .strokeBorder(status.tint.opacity(0.22), lineWidth: 0.8)
+            }
+            .transition(.opacity.combined(with: .move(edge: .top)))
+            .accessibilityElement(children: .combine)
+        }
     }
 
     // MARK: - Helpers

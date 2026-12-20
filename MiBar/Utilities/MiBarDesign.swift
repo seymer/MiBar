@@ -21,6 +21,32 @@ enum MiBarDesign {
     }
 }
 
+/// 复制操作成功后的短暂无干扰反馈胶囊。
+struct CopyStatusPill: View {
+    let text: String?
+
+    var body: some View {
+        Group {
+            if let text {
+                HStack(spacing: 5) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text(text)
+                        .font(.system(size: 11, weight: .semibold))
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10)
+                .frame(height: 28)
+                .background(Capsule(style: .continuous).fill(MiBarDesign.Palette.success))
+                .shadow(color: MiBarDesign.Palette.success.opacity(0.22), radius: 6, y: 2)
+                .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: text)
+        .accessibilityAddTraits(.isSummaryElement)
+    }
+}
+
 /// 设置页卡片底层材质：淡色渐变 + 主题色浸润 + 顶部高光，与主面板玻璃卡片语言保持一致。
 struct SettingsCardBackground: View {
     let tint: Color

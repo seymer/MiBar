@@ -4,6 +4,19 @@ import os.log
 
 private nonisolated let managerLogger = Logger(subsystem: "com.lujinping.MiBar", category: "LampManager")
 
+/// 分组命令执行状态，供主面板统一状态胶囊展示。
+nonisolated struct LampGroupCommandActivity: Equatable, Sendable {
+    let id: UUID
+    let groupID: UUID
+    let groupName: String
+    let command: LampGroupCommand
+    var total: Int
+    var completed: Int
+    var succeeded: Int
+    var failed: Int
+    var skipped: Int
+}
+
 /// 多台灯管理器：持有全部单灯控制器、分组与选中状态，负责持久化、迁移与分组命令下发。
 @MainActor
 @Observable
@@ -34,6 +47,9 @@ final class LampManager {
     var hasAnyConfiguredLamp: Bool {
         lamps.contains(where: { $0.isConfigured })
     }
+
+    /// 当前正在执行的分组命令（用于主面板状态胶囊；无执行时为 nil）。
+    private(set) var groupCommandActivity: LampGroupCommandActivity?
 
     init() {
         let groupName = String(localized: "全部台灯")
@@ -283,10 +299,30 @@ final class LampManager {
             LampGroupTarget(lampID: store.lampID, profile: store.profile, isOn: store.state.isOn)
         }
         let plans = LampGroupCommandPlanner.plan(command: command, targets: targets)
+        let skippedIDs = LampGroupCommandPlanner.skippedLampIDs(command: command, targets: targets)
         var summary = LampGroupExecutionSummary()
-        for skippedID in LampGroupCommandPlanner.skippedLampIDs(command: command, targets: targets) {
+        for skippedID in skippedIDs {
             summary.recordSkipped(lampID: skippedID)
         }
+
+        let activityID = UUID()
+        groupCommandActivity = LampGroupCommandActivity(
+            id: activityID,
+            groupID: group.id,
+            groupName: group.name,
+            command: command,
+            total: plans.count + skippedIDs.count,
+            completed: skippedIDs.count,
+            succeeded: 0,
+            failed: 0,
+            skipped: skippedIDs.count
+        )
+        defer {
+            if groupCommandActivity?.id == activityID {
+                groupCommandActivity = nil
+            }
+        }
+
         let planByID = Dictionary(uniqueKeysWithValues: plans.map { ($0.lampID, $0.command) })
         await withTaskGroup(of: (UUID, Bool).self) { taskGroup in
             for store in stores {
@@ -298,6 +334,15 @@ final class LampManager {
             }
             for await (lampID, success) in taskGroup {
                 summary.record(lampID: lampID, success: success)
+                if var activity = groupCommandActivity, activity.id == activityID {
+                    activity.completed += 1
+                    if success {
+                        activity.succeeded += 1
+                    } else {
+                        activity.failed += 1
+                    }
+                    groupCommandActivity = activity
+                }
             }
         }
         return summary

@@ -166,12 +166,16 @@ struct DiagnosticsView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 11.5, weight: .semibold))
-                    Text(copyFeedback ?? String(localized: "复制诊断信息"))
+                    Text(String(localized: "复制诊断信息"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .frame(maxWidth: .infinity)
             }
             .buttonStyle(MiBarPrimaryButtonStyle())
+            .overlay(alignment: .topTrailing) {
+                CopyStatusPill(text: copyFeedback)
+                    .offset(x: 6, y: -30)
+            }
 
             Button {
                 MiIODiagnostics.shared.clear()

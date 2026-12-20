@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 private enum LampsRoute: Equatable {
@@ -18,6 +19,7 @@ struct LampsSettingsView: View {
     @State private var isCreatingGroup = false
     @State private var groupNotice: String?
     @State private var noticeIsError = false
+    @State private var confirmingDeleteGroupID: UUID?
 
     var body: some View {
         Group {
@@ -269,6 +271,16 @@ struct LampsSettingsView: View {
             .background(Capsule().fill(color.opacity(0.12)))
     }
 
+    private func beginGroupDeleteConfirmation(_ id: UUID) {
+        confirmingDeleteGroupID = id
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if confirmingDeleteGroupID == id {
+                confirmingDeleteGroupID = nil
+            }
+        }
+    }
+
     private func groupRow(_ group: LampGroup) -> some View {
         let members = manager.lamps(in: group)
         let configuredCount = members.filter(\.isConfigured).count
@@ -285,29 +297,50 @@ struct LampsSettingsView: View {
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 6)
-                Button {
-                    editingGroup = group
-                } label: {
-                    Image(systemName: "pencil")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
-                }
-                .buttonStyle(.plain)
-                .help(String(localized: "编辑分组"))
 
-                Button {
-                    manager.removeGroup(id: group.id)
-                } label: {
-                    Image(systemName: "trash")
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 26, height: 26)
-                        .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
+                if confirmingDeleteGroupID == group.id {
+                    Button(String(localized: "取消")) {
+                        confirmingDeleteGroupID = nil
+                    }
+                    .buttonStyle(MiBarSecondaryButtonStyle())
+                    .controlSize(.small)
+
+                    Button(role: .destructive) {
+                        manager.removeGroup(id: group.id)
+                        confirmingDeleteGroupID = nil
+                        groupNotice = String(localized: "已移除分组「\(group.name)」")
+                        noticeIsError = false
+                    } label: {
+                        Text(String(localized: "确认移除?"))
+                            .font(.system(size: 11.5, weight: .medium))
+                    }
+                    .buttonStyle(MiBarDestructiveButtonStyle())
+                    .controlSize(.small)
+                } else {
+                    Button {
+                        editingGroup = group
+                    } label: {
+                        Image(systemName: "pencil")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 26, height: 26)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "编辑分组"))
+
+                    Button {
+                        beginGroupDeleteConfirmation(group.id)
+                    } label: {
+                        Image(systemName: "trash")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.secondary)
+                            .frame(width: 26, height: 26)
+                            .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "删除分组"))
                 }
-                .buttonStyle(.plain)
-                .help(String(localized: "删除分组"))
             }
 
             HStack(spacing: 8) {
@@ -447,6 +480,7 @@ struct LampEditorView: View {
     @State private var isDiscovering = false
     @State private var errorMessage: String?
     @State private var isConfirmingRemove = false
+    @State private var copyFeedback: String?
     @State private var didLoad = false
 
     private var store: LightStore? {
@@ -484,7 +518,12 @@ struct LampEditorView: View {
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.045)))
                             .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
 
-                        fieldLabel(String(localized: "IP 地址"))
+                        copyableFieldLabel(
+                            String(localized: "IP 地址"),
+                            value: host,
+                            help: String(localized: "复制 IP"),
+                            isEnabled: !host.isEmpty
+                        )
                         TextField(String(localized: "台灯 IPv4 地址 (例: 192.168.31.200)"), text: $host)
                             .textFieldStyle(.plain)
                             .font(.system(size: 13, design: .monospaced))
@@ -502,7 +541,12 @@ struct LampEditorView: View {
                             hint(String(localized: "请输入有效的 IPv4 地址，例如 192.168.1.100"), color: .orange)
                         }
 
-                        fieldLabel(String(localized: "Token"))
+                        copyableFieldLabel(
+                            String(localized: "Token"),
+                            value: maskedToken(token),
+                            help: String(localized: "复制脱敏 Token"),
+                            isEnabled: !token.isEmpty
+                        )
                         HStack(spacing: 8) {
                             Group {
                                 if isTokenVisible {
@@ -581,9 +625,7 @@ struct LampEditorView: View {
                                 manager.removeLamp(id: store.lampID)
                                 onDone()
                             } else {
-                                withAnimation(.easeInOut(duration: 0.16)) {
-                                    isConfirmingRemove = true
-                                }
+                                beginLampRemoveConfirmation()
                             }
                         } label: {
                             Text(isConfirmingRemove ? String(localized: "确认移除?") : String(localized: "移除台灯"))
@@ -604,6 +646,10 @@ struct LampEditorView: View {
                 host = store.host
                 token = store.tokenHex
             }
+        }
+        .overlay(alignment: .topTrailing) {
+            CopyStatusPill(text: copyFeedback)
+                .padding(.trailing, 12)
         }
     }
 
@@ -688,6 +734,57 @@ struct LampEditorView: View {
             .foregroundStyle(.secondary)
     }
 
+    private func copyableFieldLabel(
+        _ text: String,
+        value: String,
+        help: String,
+        isEnabled: Bool
+    ) -> some View {
+        HStack(spacing: 8) {
+            fieldLabel(text)
+            Spacer(minLength: 4)
+            Button {
+                copyToPasteboard(value, feedback: String(localized: "已复制"))
+            } label: {
+                Image(systemName: "doc.on.doc")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+            }
+            .buttonStyle(.plain)
+            .help(help)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.35)
+        }
+    }
+
+    private func maskedToken(_ raw: String) -> String {
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 8 else {
+            return String(repeating: "•", count: max(trimmed.count, 4))
+        }
+        let hidden = max(trimmed.count - 8, 4)
+        return String(trimmed.prefix(4))
+            + String(repeating: "•", count: hidden)
+            + String(trimmed.suffix(4))
+    }
+
+    private func copyToPasteboard(_ value: String, feedback: String) {
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        pasteboard.setString(value, forType: .string)
+        withAnimation {
+            copyFeedback = feedback
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            if copyFeedback == feedback {
+                withAnimation {
+                    copyFeedback = nil
+                }
+            }
+        }
+    }
+
     private func hint(_ text: String, color: Color) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "exclamationmark.triangle.fill")
@@ -725,6 +822,18 @@ struct LampEditorView: View {
                 } else {
                     errorMessage = String(localized: "添加失败，请检查 IP 地址与 32 位 Token")
                 }
+            }
+        }
+    }
+
+    private func beginLampRemoveConfirmation() {
+        withAnimation(.easeInOut(duration: 0.16)) {
+            isConfirmingRemove = true
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if isConfirmingRemove {
+                isConfirmingRemove = false
             }
         }
     }
