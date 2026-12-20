@@ -227,6 +227,18 @@ struct UnifiedScanImportView: View {
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+        } else if store.isCloudLoginActive {
+            // 尚未拿到二维码（申请中）或授权成功后正在读取设备。
+            VStack(alignment: .leading, spacing: 6) {
+                Text("米家扫码获取")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text(store.qrLoginURL == nil ? "正在向小米申请二维码…" : "授权成功，正在读取账号下的设备…")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 2)
         } else {
             VStack(alignment: .leading, spacing: 6) {
                 Text("米家扫码获取")
@@ -248,7 +260,16 @@ struct UnifiedScanImportView: View {
         if !store.cloudLoginStatus.isEmpty {
             HStack(alignment: .top, spacing: 6) {
                 if store.isCloudLoginActive {
-                    ProgressView().controlSize(.small).padding(.top, 1)
+                    if store.qrImageData == nil {
+                        // 仅在真正请求二维码或读取设备时显示加载指示。
+                        ProgressView().controlSize(.small).padding(.top, 1)
+                    } else {
+                        // 二维码已展示，等待用户扫码确认，不是加载中。
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.secondary)
+                            .padding(.top, 1)
+                    }
                 } else {
                     Image(systemName: "info.circle")
                         .font(.system(size: 11))
@@ -369,7 +390,7 @@ struct UnifiedScanImportView: View {
         VStack(spacing: 8) {
             if store.isCloudLoginActive {
                 HStack(spacing: 8) {
-                    if let loginURL = store.qrLoginURL {
+                    if let loginURL = store.qrLoginURL, store.qrImageData != nil {
                         Button {
                             store.markExternalBrowserLoginOpened()
                             NSWorkspace.shared.open(loginURL)

@@ -539,10 +539,12 @@ final class LightStore {
             guard generation == cloudLoginGeneration else { return }
             qrImageData = challenge.imageData
             qrLoginURL = challenge.loginURL
-            cloudLoginStatus = "请使用米家 App 扫码并确认登录"
+            cloudLoginStatus = "等待扫码确认…"
 
             let cloudSession = try await cloudClient.waitForAuthorization(challenge)
             guard generation == cloudLoginGeneration else { return }
+            // 二维码已完成授权，清掉二维码并进入读取设备阶段。
+            qrImageData = nil
             cloudLoginStatus = "授权成功，正在读取设备…"
 
             let devices = try await cloudClient.fetchDevices(using: cloudSession)
