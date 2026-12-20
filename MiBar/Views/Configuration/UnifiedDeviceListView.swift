@@ -28,6 +28,7 @@ struct UnifiedDeviceListView: View {
             VStack(spacing: 8) {
                 if store.isLightConfigured {
                     lightDeviceRow
+                    lightDiscoveryRow
                 }
 
                 ForEach(thermometerStore.devices) { device in
@@ -213,6 +214,46 @@ struct UnifiedDeviceListView: View {
                 hoveredRowID = hovering ? "light" : (hoveredRowID == "light" ? nil : hoveredRowID)
             }
         }
+    }
+
+    // MARK: - Light IP Discovery Row
+
+    private var lightDiscoveryRow: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("IP 自动发现")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Text(
+                    store.isDeviceOffline
+                        ? "台灯当前离线，可在局域网内自动查找并更新 IP"
+                        : "台灯 IP 变化时在局域网内自动查找并更新"
+                )
+                .font(.system(size: 9.5))
+                .foregroundStyle(store.isDeviceOffline ? Color.orange : Color.secondary)
+                .lineLimit(2)
+            }
+
+            Spacer(minLength: 6)
+
+            Button {
+                Task { await store.discoverAndUpdateHost() }
+            } label: {
+                HStack(spacing: 4) {
+                    if store.isDiscovering {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .scaleEffect(0.7)
+                    }
+                    Text(store.isDiscovering ? "查找中…" : "查找设备")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
+                }
+            }
+            .buttonStyle(MiBarSecondaryButtonStyle())
+            .disabled(store.isDiscovering || store.isWorking)
+        }
+        .padding(.horizontal, 2)
     }
 
     // MARK: - Thermometer Device Row

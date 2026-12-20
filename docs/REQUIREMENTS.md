@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.0（2026-12-20）
+> 版本：v1.1（2026-12-20）
 > 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 
@@ -31,7 +31,7 @@
 | 手动添加 IP + Token | ✅ | `LightDetailView`、`LightStore.saveConfiguration` |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
 | 仅支持 `xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers` |
-| IP 自动发现 / IP 变化自动更新 / 离线引导 | ❌ | 仅支持手动改 IP 或重新扫码 |
+| IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设备页「IP 自动发现」；后台失败 3 次自动限频查找 |
 | 更多型号自动适配 | ❌ | 型号能力仍为手写 profile |
 
 ### 2.2 台灯控制
@@ -82,13 +82,14 @@
 
 | 功能 | 状态 | 说明 |
 | :-- | :--: | :-- |
-| 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 解决重建后钥匙串反复弹密码；README 有完整命令 |
+| 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 解决重建后钥匙串反复弹密码；README 有完整命令；`scripts/setup-dev-signing.sh` 一键初始化 |
 | 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
 | 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView` 等 |
 | 设备管理页、清除配置确认、关于弹窗 | ✅ | `UnifiedDeviceListView`、`LightMenuFooterView` |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
-| 后台请求单飞/去重 | ❌ | 并发 `getState` 可能重复发请求 |
-| 自动化测试 target | ❌ | 当前无测试 |
+| 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
+| `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22） |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ❌ | 未实现 |
 | 桌面小组件 / 控制中心 | ❌ | 未实现 |
 | 英文本地化 | ❌ | 未实现 |
@@ -107,9 +108,11 @@
 
 ## 3. 未实现需求与详细设计
 
-### P0 工程底座（下一步优先）
+### P0 工程底座（✅ 已完成，M1）
 
 **目标**：为 P1–P3 打基础，降低回归风险。
+
+> 状态：已完成。`MiIOClient` 读请求单飞与可配置超时、`LightProfile` 能力字段（gradientTime/powerOnState/focusMode/actions/vendor）、核心逻辑测试（59 项通过）、`scripts/run-tests.sh`、`scripts/setup-dev-signing.sh`、GitHub Actions CI 均已落地。
 
 1. **`MiIOClient` 请求单飞**
    - 对并发 `getState`/`getDelayState` 做 in-flight 合并：actor 内保存 `Task<LightState, Error>`，相同请求共享结果；发起方取消不应取消共享任务。
@@ -128,9 +131,11 @@
    - GitHub Actions macOS 构建（`CODE_SIGNING_ALLOWED=NO`）+ 测试；本地自签名初始化脚本 `scripts/setup-dev-signing.sh`。
    - 注意：本机命令行 `xcodebuild` 存在 Swift 宏插件环境异常，最终编译仍需 Xcode GUI 验证。
 
-### P1 IP 自动发现与更新引导（用户明确需要）
+### P1 IP 自动发现与更新引导（用户明确需要，✅ 已完成，M1）
 
 **目标**：台灯 IP 变化后无需手动抓包/改配置即可自动找回，找不到时给出清晰引导。
+
+> 状态：已完成。已实现 `DatagramTransport.broadcast`（多网卡广播地址 + SO_BROADCAST + poll 收集响应）、`MiIODeviceDiscovery.findLamp`（Token 并发探测 + 型号校验）、`LightStore.discoverAndUpdateHost`（自动更新 IP/刷新/回滚保护）、后台连续失败 3 次限频自动发现、面板离线横幅与设备页「IP 自动发现」入口。待真机验证路由器广播/AP 隔离场景。
 
 **技术方案**：
 1. `DatagramTransport` 增加局域网广播能力：
@@ -258,3 +263,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 日期 | 版本 | 变更 |
 | :-- | :-- | :-- |
 | 2026-12-20 | v1.0 | 初版：盘点已实现/未实现功能，确定 P0–P5 路线与 M1 起步 |
+| 2026-12-20 | v1.1 | M1 完成：P0 工程底座（单飞、能力扩展、测试、CI、签名脚本）与 P1 IP 自动发现/离线引导已实现 |

@@ -84,6 +84,10 @@ struct LightMenuView: View {
             // MARK: - Minimal Status Header
             LightMenuHeaderView(store: store)
 
+            if store.isDeviceOffline && !store.isWorking {
+                offlineBanner
+            }
+
             // MARK: - HomeView Bento Hero Grid (Thermometer + Light Power)
             ThermometerDashboardView(store: store, thermometerStore: thermometerStore)
 
@@ -99,6 +103,68 @@ struct LightMenuView: View {
                 isShowingAbout: $isShowingAbout
             )
             .padding(.top, 2)
+        }
+    }
+
+    // MARK: - Offline Banner
+
+    private var offlineBanner: some View {
+        HStack(spacing: 8) {
+            Image(systemName: "wifi.slash")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(.orange)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("台灯离线，可能 IP 已变化")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.primary)
+                    .lineLimit(1)
+                Text("可在局域网内自动查找并更新 IP")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Button {
+                Task { await store.discoverAndUpdateHost() }
+            } label: {
+                HStack(spacing: 4) {
+                    if store.isDiscovering {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .scaleEffect(0.7)
+                    }
+                    Text(store.isDiscovering ? "查找中…" : "查找设备")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .lineLimit(1)
+                }
+                .foregroundStyle(.orange)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 4)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(Color.orange.opacity(0.14))
+                }
+                .contentShape(Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isDiscovering || store.isWorking)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .fill(Color.orange.opacity(0.08))
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.22), lineWidth: 0.8)
         }
     }
 

@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# 运行纯逻辑核心测试（不依赖 SwiftUI / Observation 宏，可在命令行直接执行）。
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+
+OUT_DIR="$(mktemp -d)"
+trap 'rm -rf "$OUT_DIR"' EXIT
+BINARY="$OUT_DIR/mibar-core-tests"
+
+xcrun swiftc -swift-version 6 \
+  MiBar/Utilities/DataExtensions.swift \
+  MiBar/Models/LightModels.swift \
+  MiBar/Models/HotKeyShortcut.swift \
+  MiBar/Services/MiIO/MiIOCrypto.swift \
+  MiBar/Services/MiIO/MiIOPacket.swift \
+  MiBar/Services/MiIO/DatagramTransport.swift \
+  MiBar/Services/MiIO/MiIOClient.swift \
+  MiBar/Services/MiIO/MiIODeviceDiscovery.swift \
+  Tests/CoreTests.swift \
+  -o "$BINARY"
+
+"$BINARY"

@@ -24,17 +24,23 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
 actor MiIOClient {
     private let host: String
     private let token: Data
+    private let timeout: TimeInterval
     private var handshake: MiIOHandshake?
     private var requestID = Int.random(in: 1...9_000)
+    private var stateRequest: (profile: LightProfile, id: Int, task: Task<LightState, Error>)?
+    private var stateRequestID = 0
+    private var delayRequest: (profile: LightProfile, id: Int, task: Task<(enabled: Bool, minutes: Int, remain: Int), Error>)?
+    private var delayRequestID = 0
 
     /// 创建一个固定目标 IP 和设备 token 的本地 miIO 客户端。
-    init(host: String, tokenHex: String) throws {
+    init(host: String, tokenHex: String, timeout: TimeInterval = 3) throws {
         guard let token = Data(hexString: tokenHex), token.count == 16 else {
             logger.error("❌ [MiIOClient] 初始化失败: Token 无效（需为 32 位十六进制字符串）")
             throw MiIOCryptoError.invalidToken
         }
         self.host = host
         self.token = token
+        self.timeout = timeout
         logger.info("📱 [MiIOClient] 已配置目标台灯: IP=\(host), Token 长度=\(token.count) 字节")
     }
 
@@ -49,7 +55,43 @@ actor MiIOClient {
     }
 
     /// 读取台灯开关、亮度、色温，以及型号支持的模式与延时关灯状态。
+    /// 同一时刻相同型号的并发读取会合并为一次设备请求（single-flight），调用方取消不会中断共享请求。
     func getState(profile: LightProfile) async throws -> LightState {
+        if let existing = stateRequest, existing.profile == profile {
+            return try await existing.task.value
+        }
+        stateRequestID += 1
+        let requestID = stateRequestID
+        let task = Task { try await self.fetchState(profile: profile) }
+        stateRequest = (profile, requestID, task)
+        defer {
+            if stateRequest?.id == requestID {
+                stateRequest = nil
+            }
+        }
+        return try await task.value
+    }
+
+    /// 读取延时关灯状态（用于倒计时轮询，避免刷新整个状态干扰滑块操作）。
+    /// 并发调用同样会合并为一次设备请求。
+    func getDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
+        if let existing = delayRequest, existing.profile == profile {
+            return try await existing.task.value
+        }
+        delayRequestID += 1
+        let requestID = delayRequestID
+        let task = Task { try await self.fetchDelayState(profile: profile) }
+        delayRequest = (profile, requestID, task)
+        defer {
+            if delayRequest?.id == requestID {
+                delayRequest = nil
+            }
+        }
+        return try await task.value
+    }
+
+    /// 实际执行一次完整状态读取。
+    private func fetchState(profile: LightProfile) async throws -> LightState {
         logger.debug("🔄 [MiIOClient] 正在获取台灯状态 (get_properties)...")
         var params: [MiIOPropertyParameter] = [
             .init(did: "power", siid: 2, piid: 1, value: nil),
@@ -102,8 +144,8 @@ actor MiIOClient {
         return state
     }
 
-    /// 读取延时关灯状态（用于倒计时轮询，避免刷新整个状态干扰滑块操作）。
-    func getDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
+    /// 实际执行一次延时关灯状态读取。
+    private func fetchDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
         guard let delay = profile.delay else {
             throw MiIOClientError.unsupportedFeature("延时关灯")
         }
@@ -225,7 +267,7 @@ actor MiIOClient {
                     timestamp: timestamp
                 )
                 logger.debug("📤 [MiIOClient] 发送命令 (尝试 \(attempt + 1)): method=\(method), reqID=\(reqID), devID=\(activeHandshake.deviceID)")
-                let responseData = try await DatagramTransport.exchange(packet, host: host)
+                let responseData = try await DatagramTransport.exchange(packet, host: host, timeout: timeout)
                 let response = try MiIOPacket.parseResponse(responseData, token: token)
                 if let error = response.error {
                     logger.error("❌ [MiIOClient] 设备返回错误: code=\(error.code), msg=\(error.message ?? "")")
@@ -254,7 +296,7 @@ actor MiIOClient {
             return handshake
         }
         logger.debug("🤝 [MiIOClient] 发起 UDP Hello 握手 -> \(self.host)")
-        let data = try await DatagramTransport.exchange(MiIOPacket.hello, host: host)
+        let data = try await DatagramTransport.exchange(MiIOPacket.hello, host: host, timeout: timeout)
         let freshHandshake = try MiIOPacket.parseHandshake(data)
         handshake = freshHandshake
         logger.info("🤝 [MiIOClient] 握手成功! deviceID=\(freshHandshake.deviceID), timestamp=\(freshHandshake.timestamp)")

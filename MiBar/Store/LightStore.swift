@@ -36,6 +36,7 @@ final class LightStore {
     var cloudLoginStatus = ""
     var isCloudLoginActive = false
     var isWaitingExternalBrowserLogin = false
+    private(set) var isDiscovering = false
     var onThermometerDiscovered: (@MainActor (XiaomiCloudDevice, String) -> Void)?
     var onCloudThermometersDiscovered: (@MainActor ([CloudThermometerRecord]) -> Void)?
 
@@ -58,6 +59,7 @@ final class LightStore {
     private var backgroundSyncTask: Task<Void, Never>?
     private var consecutiveSyncFailures = 0
     private var lastLocalControlAt = Date.distantPast
+    private var lastAutoDiscoveryAt = Date.distantPast
     private var brightnessRevision = 0
     private var temperatureRevision = 0
     private var delayRevision = 0
@@ -106,6 +108,11 @@ final class LightStore {
     /// 当前型号是否支持延时关灯。
     var supportsDelayOff: Bool {
         profile.supportsDelayOff
+    }
+
+    /// 设备是否处于离线/不可达状态（后台连续失败或最近一次刷新失败）。
+    var isDeviceOffline: Bool {
+        consecutiveSyncFailures >= 3
     }
 
     /// 判断当前 IP 输入是否为有效 IPv4 地址。
@@ -176,6 +183,8 @@ final class LightStore {
         if normalizedHost.isEmpty {
             cancelPendingControlTasks()
             stopDelayRefreshTask()
+            consecutiveSyncFailures = 0
+            lastAutoDiscoveryAt = .distantPast
             client = nil
             isEditingConfiguration = true
             isConnected = false
@@ -221,6 +230,8 @@ final class LightStore {
         LocalConfigStore.saveToken(normalizedToken)
         UserDefaults.standard.set(normalizedHost, forKey: "deviceHost")
         client = newClient
+        consecutiveSyncFailures = 0
+        lastAutoDiscoveryAt = .distantPast
         if dismissConfiguration {
             isEditingConfiguration = false
         }
@@ -234,6 +245,7 @@ final class LightStore {
         cancelPendingControlTasks()
         stopDelayRefreshTask()
         consecutiveSyncFailures = 0
+        lastAutoDiscoveryAt = .distantPast
         host = ""
         tokenHex = ""
         model = ""
@@ -266,6 +278,8 @@ final class LightStore {
         if normalizedIP.isEmpty || !normalizedIP.isValidIPv4Address {
             cancelPendingControlTasks()
             stopDelayRefreshTask()
+            consecutiveSyncFailures = 0
+            lastAutoDiscoveryAt = .distantPast
             client = nil
             isConnected = false
             isWorking = false
@@ -384,6 +398,7 @@ final class LightStore {
             syncDelayRefreshTask()
         } catch {
             logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
+            consecutiveSyncFailures = max(consecutiveSyncFailures, 3)
             show(error)
         }
     }
@@ -728,6 +743,87 @@ final class LightStore {
         } catch {
             consecutiveSyncFailures += 1
             logger.debug("⚠️ [LightStore] 后台静默同步失败（连续第 \(self.consecutiveSyncFailures) 次）: \(error.localizedDescription)")
+            if consecutiveSyncFailures == 3 {
+                triggerAutoDiscoveryIfNeeded()
+            }
+        }
+    }
+
+    // MARK: - IP 自动发现与更新
+
+    /// 在局域网内自动查找当前台灯并更新保存的 IP；返回是否恢复连接。
+    /// `silent` 为 true 时用于后台自动触发，不显示忙碌状态、失败不覆盖状态栏文案。
+    @discardableResult
+    func discoverAndUpdateHost(silent: Bool = false) async -> Bool {
+        guard isConfigured, !isDiscovering else { return false }
+        let token = tokenHex
+        let expectedModel = model
+        let previousHost = host
+        isDiscovering = true
+        defer { isDiscovering = false }
+        if !silent {
+            beginOperation(message: "正在查找台灯…")
+        }
+        defer {
+            if !silent {
+                endOperation()
+            }
+        }
+
+        logger.info("🔎 [LightStore] 开始在局域网内查找台灯 (原 IP=\(previousHost))")
+        let foundHost = await MiIODeviceDiscovery.findLamp(
+            tokenHex: token,
+            expectedModel: expectedModel.isEmpty ? nil : expectedModel
+        )
+        // 查找期间用户可能修改/清空了配置，避免用旧配置覆盖新状态。
+        guard isConfigured, tokenHex == token, host == previousHost else {
+            logger.info("ℹ️ [LightStore] 查找期间配置已变化，忽略本次发现结果")
+            return false
+        }
+        guard let foundHost else {
+            if !silent {
+                statusText = "未找到台灯，请检查同一局域网或重新扫码"
+                isConnected = false
+            }
+            logger.warning("⚠️ [LightStore] 自动发现未找到台灯")
+            return false
+        }
+
+        do {
+            if foundHost != previousHost {
+                try applyConfiguration(
+                    host: foundHost,
+                    token: token,
+                    model: expectedModel.isEmpty ? nil : expectedModel,
+                    dismissConfiguration: false
+                )
+                logger.info("✅ [LightStore] 自动发现并更新台灯 IP: \(previousHost) -> \(foundHost)")
+            }
+            consecutiveSyncFailures = 0
+            await refresh()
+            if isConnected {
+                statusText = foundHost == previousHost
+                    ? "已找到台灯，连接正常"
+                    : "已找到台灯，IP 已更新为 \(foundHost)"
+                return true
+            }
+            return false
+        } catch {
+            logger.error("❌ [LightStore] 自动发现后更新配置失败: \(error.localizedDescription)")
+            if !silent {
+                show(error)
+            }
+            return false
+        }
+    }
+
+    /// 后台同步连续失败达到阈值时，限频自动尝试一次局域网发现。
+    private func triggerAutoDiscoveryIfNeeded() {
+        guard isConfigured, !isDiscovering, !isWorking else { return }
+        guard Date().timeIntervalSince(lastAutoDiscoveryAt) >= 60 else { return }
+        lastAutoDiscoveryAt = Date()
+        Task { [weak self] in
+            _ = await self?.discoverAndUpdateHost(silent: true)
         }
     }
 
@@ -737,6 +833,7 @@ final class LightStore {
         cancelPendingControlTasks()
         stopDelayRefreshTask()
         consecutiveSyncFailures = 0
+        lastAutoDiscoveryAt = .distantPast
         host = ""
         tokenHex = ""
         model = ""
