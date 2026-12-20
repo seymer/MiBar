@@ -250,9 +250,10 @@ extension LightControlCapsuleSlider {
         )
     }
 
-    /// 色温滑块样式 (2700K ~ 6500K 全光谱带)
+    /// 色温滑块样式（范围随型号色温区间变化）
     static func colorTemperature(
         value: Binding<Double>,
+        range: ClosedRange<Double>,
         isEnabled: Bool,
         onChanged: @escaping (Double) -> Void
     ) -> LightControlCapsuleSlider {
@@ -261,7 +262,7 @@ extension LightControlCapsuleSlider {
             systemImage: "thermometer.sun.fill",
             valueText: "\(Int(value.wrappedValue.rounded())) K",
             value: value,
-            range: 2_700...6_500,
+            range: range,
             step: 50,
             trackBackground: AnyShapeStyle(
                 LinearGradient(

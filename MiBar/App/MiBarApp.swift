@@ -160,7 +160,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await store.setPower(!store.state.isOn) }
     }
 
-    /// 面板打开时捕获键盘事件，提供空格开关、方向键调节与数字键预设。
+    /// 面板打开时捕获键盘事件，提供空格开关、方向键调节与数字键切换官方模式。
     private func installKeyboardMonitor() {
         keyEventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
@@ -194,21 +194,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return nil
         case kVK_LeftArrow:
             guard store.state.isOn else { return nil }
-            store.scheduleColorTemperature(max(store.state.colorTemperature - 250, 2_700))
+            let tempRange = store.colorTemperatureRange
+            store.scheduleColorTemperature(max(store.state.colorTemperature - 250, tempRange.lowerBound))
             return nil
         case kVK_RightArrow:
             guard store.state.isOn else { return nil }
-            store.scheduleColorTemperature(min(store.state.colorTemperature + 250, 6_500))
+            let tempRange = store.colorTemperatureRange
+            store.scheduleColorTemperature(min(store.state.colorTemperature + 250, tempRange.upperBound))
             return nil
         default:
-            guard let characters = event.charactersIgnoringModifiers,
+            let modes = store.profile.modes
+            guard !modes.isEmpty,
+                  let characters = event.charactersIgnoringModifiers,
                   let number = Int(characters),
-                  (1...LightPresetItem.allPresets.count).contains(number) else {
+                  (1...min(modes.count, 9)).contains(number) else {
                 return event
             }
             guard !event.isARepeat else { return nil }
-            let preset = LightPresetItem.allPresets[number - 1]
-            store.applyPreset(colorTemperature: preset.colorTemperature, brightness: preset.brightness)
+            store.selectMode(modes[number - 1].id)
             return nil
         }
     }

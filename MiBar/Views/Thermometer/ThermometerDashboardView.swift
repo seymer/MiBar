@@ -25,7 +25,9 @@ struct ThermometerDashboardView: View {
 
     /// 根据当前色温计算主磁贴的柔和光色（暖琥珀 -> 中性暖白 -> 清冷日光）
     private var lightTintColor: Color {
-        let ratio = Double(store.state.colorTemperature - 2_700) / 3_800.0
+        let range = store.colorTemperatureRange
+        let span = Double(max(range.upperBound - range.lowerBound, 1))
+        let ratio = Double(store.state.colorTemperature - range.lowerBound) / span
         if ratio < 0.35 {
             return Color(red: 1.0, green: 0.62, blue: 0.22)
         } else if ratio < 0.7 {

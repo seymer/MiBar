@@ -18,7 +18,7 @@
 
 ---
 
-**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，让你可以直接在 Mac 菜单栏中无缝调节**米家台灯2 清视版**（型号：`xiaomi.light.lamp38`，也兼容 `yeelink.light.lamp22`）的开关、亮度、色温以及预设情景模式，并支持全局快捷键 `⌃⌥L` 一键开关台灯。
+**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，让你可以直接在 Mac 菜单栏中无缝调节**米家台灯2 清视版**（型号：`xiaomi.light.lamp38`，也兼容 `yeelink.light.lamp22`）的开关、亮度、色温、官方灯光模式与延时关灯，并支持可自定义的全局快捷键（默认 `⌥⌘L`）一键开关台灯。
 
 - 🌐 **官方主页**：[https://mibar.pages.dev/](https://mibar.pages.dev/)
 - 📦 **最新发布**：[GitHub Releases](https://github.com/extrastu/MiBar/releases)
@@ -32,29 +32,42 @@
 - 🖥️ **纯正原生体验**：常驻 macOS 菜单栏，采用原生毛玻璃材质与丝滑弹簧动效，轻巧无感。
 - ⚡ **局域网直连控制（miIO）**：基于 local UDP 加密通信，低延迟秒级响应，无需依赖外网中转。
 - 🎛️ **细腻调节体验**：
-  - **开关控制**：一键点亮或熄灭台灯。
-  - **无级亮度调节**：1% ~ 100% 胶囊滑块平滑调节，支持滚轮/拖拽与快捷预设。
-  - **色温微调**：2700K 暖黄光到 6500K 冷白光自然渐变。
-  - **常用情景预设**：一键切换夜间、休闲、阅读、专注等模式。
-- ⌨️ **键盘快捷键**：全局 `⌃⌥L` 可直接开关台灯；面板打开时支持 `空格` 开关、`↑/↓` 调亮度、`←/→` 调色温、`1–4` 切换场景预设。
-- 📲 **米家扫码快速配对**：
-  - 支持米家账号二维码扫码登录，一键获取局域网内挂灯 IP 与 Token，免去繁琐抓包步骤。
-  - 临时会话，不保留账号密码，仅在内存中解析设备列表。
-- 🔒 **安全隐私**：
+  - **开关控制**：一键点亮或熄灭台灯，支持菜单栏图标点击与全局快捷键。
+  - **无级亮度调节**：1% ~ 100% 胶囊滑块平滑调节，支持滚轮/拖拽与快捷调节。
+  - **色温微调**：按型号自动匹配色温范围（台灯2 清视版 2700K–5100K，挂灯 1S 2700K–6500K），三档快捷标签随范围自适应。
+  - **官方灯光模式**：与米家 App 一致的模式切换（台灯2 清视版：自由调节、阅读、电脑、温馨、休闲、办公、娱乐；挂灯 1S：阅读、办公、休闲、温馨、电脑），切换后自动回读设备实际亮度与色温；手动拖动滑块时自动切回自由调节，保证写入值生效。
+  - **延时关灯**：支持 15 / 30 / 60 分钟延时关闭，面板内实时显示剩余时间并可随时取消，倒计时结束后自动同步关灯状态。
+- ⌨️ **键盘快捷键**：
+  - **全局快捷键**：默认 `⌥⌘L` 一键开关台灯，可在「设备」页点击录制自定义组合键（支持 F1–F20，Esc 取消，冲突时保留原快捷键并提示）。
+  - **面板内快捷键**：`空格` 开关、`↑/↓` 调亮度（每次 5%）、`←/→` 调色温（每次 250K）、`1–7` 切换官方灯光模式、`⌘,` 打开设备页、`⌘R` 刷新、`⌘Q` 退出。
+- 🎨 **菜单栏状态**：
+  - 开灯时显示双色灯泡图标，玻璃与底座颜色随系统深浅色菜单栏自动适配；关灯时为系统模板空心灯泡。
+  - 可选在菜单栏图标右侧显示主温湿度计的实时温度/湿度摘要，状态变化实时刷新。
+- 🌡️ **米家温湿度计支持**：
+  - 通过 BLE 米家广播（0xFE95）读取温湿度计数据，支持温度/湿度/电量、历史曲线与多设备房间切换。
+  - 支持米家扫码登录时一并获取温湿度计 BeaconKey，无需手动抓包。
+- 📲 **双路径添加设备**：
+  - 支持先选择「米家扫码登录」或「手动填写 IP + Token」两种添加方式，也可在配置页随时补充或修改。
+  - 米家账号二维码扫码登录，一键获取局域网内挂灯 IP 与 Token，免去繁琐抓包步骤；临时会话，不保留账号密码，仅在内存中解析设备列表。
+- 🔒 **安全隐私与本地优先**：
   - 设备 Token 采用系统级 macOS 钥匙串（Keychain）安全隔离存储。
-  - 局域网本地直连，数据不上报。
+  - 台灯控制仅通过局域网 miIO 直连，不提供云端控制回退，避免账号风控与数据上报；云端仅用于扫码登录时获取设备列表与温湿度计密钥。
 - 🛠️ **现代 Swift 架构**：
   - 纯 SwiftUI + Observation (`@Observable`) 数据流。
   - Swift Concurrency 严格并发安全（`Sendable`、`Actor`、`nonisolated`）。
+  - 本地调试使用自签名证书 `MiBar Local Dev` 签名，重新编译后读取钥匙串 Token 不再反复弹密码。
 
 ---
 
 ## 🛠️ 支持设备
 
-| 设备型号            | 型号标识 (Model Identifier) | 连接方式                |
-| :------------------ | :-------------------------- | :---------------------- |
-| **米家台灯2 清视版** | `xiaomi.light.lamp38`       | 局域网 miIO (UDP 54321) |
-| （兼容）米家智能显示器挂灯 1S | `yeelink.light.lamp22` | 局域网 miIO (UDP 54321) |
+| 设备型号 | 型号标识 (Model Identifier) | 色温范围 | 官方模式 | 延时关灯 | 连接方式 |
+| :-- | :-- | :-- | :-- | :-- | :-- |
+| **米家台灯2 清视版** | `xiaomi.light.lamp38` | 2700K–5100K | 7 个（自由调节 / 阅读 / 电脑 / 温馨 / 休闲 / 办公 / 娱乐） | 支持（1–60 分钟，可读剩余时间） | 局域网 miIO (UDP 54321) |
+| （兼容）米家智能显示器挂灯 1S | `yeelink.light.lamp22` | 2700K–6500K | 5 个（阅读 / 办公 / 休闲 / 温馨 / 电脑） | 支持（1–60 分钟，不读剩余时间） | 局域网 miIO (UDP 54321) |
+| 米家 BLE 温湿度计 | 米家 `0xFE95` 广播设备 | — | — | — | BLE 广播 |
+
+> 其他型号暂未内置能力描述（色温范围、模式枚举与延时属性）；如需扩展，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中按对应 MIoT 规格补充。
 
 ---
 
@@ -76,6 +89,28 @@
    - **设备 Token**：32 位十六进制字符串（由 16 字节密钥转换而来）。
 2. 点击 **「保存并连接」** 即可。
 
+### 3. 自定义全局快捷键
+
+1. 打开菜单栏面板，点击底部 **「设备」**（或按 `⌘,`）。
+2. 在设备列表底部找到 **「全局快捷键」** 行，点击右侧快捷键按钮进入录制状态。
+3. 按下新的组合键（至少一个 `⌘ ⌥ ⌃ ⇧` 修饰键，或 `F1–F20` 功能键）；按 `Esc` 取消录制，点击「恢复默认」回到 `⌥⌘L`。
+4. 若组合键已被系统或其他应用占用，MiBar 会提示并自动保留原快捷键。
+
+---
+
+## ⌨️ 快捷键一览
+
+| 范围 | 快捷键 | 功能 |
+| :-- | :-- | :-- |
+| 全局 | `⌥⌘L`（可自定义） | 切换台灯开关 |
+| 面板内 | `空格` | 切换台灯开关 |
+| 面板内 | `↑` / `↓` | 亮度 +5% / -5% |
+| 面板内 | `←` / `→` | 色温 -250K / +250K（按型号范围钳制） |
+| 面板内 | `1`–`7` | 切换当前型号对应的官方灯光模式 |
+| 面板内 | `⌘,` | 打开设备管理页 |
+| 面板内 | `⌘R` | 刷新台灯状态 |
+| 面板内 | `⌘Q` | 退出 MiBar |
+
 ---
 
 ## 🏗️ 架构设计与代码组织
@@ -83,39 +118,63 @@
 ```
 MiBar/
 ├── App/
-│   └── MiBarApp.swift               # 应用程序入口，配置 MenuBarExtra
+│   └── MiBarApp.swift                  # 应用入口、NSStatusItem 菜单栏图标与 NSPopover 弹窗
 ├── Models/
-│   ├── LightModels.swift            # 挂灯状态与 MIoT 属性数据模型
-│   └── XiaomiCloudModels.swift      # 小米云扫码与设备列表模型
+│   ├── LightModels.swift               # 台灯状态、型号能力描述（色温范围/模式/延时）与 MIoT 数据模型
+│   ├── HotKeyShortcut.swift            # 全局快捷键键码与修饰键模型
+│   ├── ThermometerModels.swift         # 温湿度计配置与读数模型
+│   ├── ThermometerHistoryModels.swift  # 温湿度历史记录模型
+│   └── XiaomiCloudModels.swift         # 小米云扫码与设备列表模型
 ├── Services/
+│   ├── Bluetooth/
+│   │   ├── BluetoothThermometerService.swift # BLE 扫描与米家广播读取
+│   │   ├── MiBeaconParser.swift              # 米家 0xFE95 广播解析
+│   │   └── AESCCM.swift                      # 广播数据 AES-CCM 解密
 │   ├── Cloud/
-│   │   ├── XiaomiCloudClient.swift  # 小米云扫码、轮询认证与设备拉取
-│   │   └── XiaomiCloudCrypto.swift  # 小米云协议加密与签名
+│   │   ├── XiaomiCloudClient.swift     # 小米云扫码、轮询认证与设备拉取
+│   │   └── XiaomiCloudCrypto.swift     # 小米云协议加密与签名
+│   ├── HotKey/
+│   │   ├── GlobalHotKey.swift          # Carbon 全局热键注册
+│   │   └── HotKeyCenter.swift          # 快捷键状态与持久化
 │   ├── MiIO/
-│   │   ├── MiIOClient.swift         # miIO 协议客户端，负责局域网握手与请求
-│   │   ├── MiIOCrypto.swift         # AES-128-CBC 与 MD5 报文加解密
-│   │   ├── MiIOPacket.swift         # miIO 报文帧编解码
-│   │   └── DatagramTransport.swift  # 基于 Network.framework 的 UDP 通信层
+│   │   ├── MiIOClient.swift            # miIO 客户端：状态读取、亮度/色温/模式/延时控制
+│   │   ├── MiIOCrypto.swift            # AES-128-CBC 与 MD5 报文加解密
+│   │   ├── MiIOPacket.swift            # miIO 报文帧编解码
+│   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层
 │   └── Storage/
-│       └── KeychainStore.swift      # 本地安全配置与 Token 存储 (LocalConfigStore)
+│       ├── KeychainStore.swift         # 本地安全配置与 Token 存储 (LocalConfigStore)
+│       └── ThermometerHistoryStore.swift # 温湿度历史数据持久化
 ├── Store/
-│   └── LightStore.swift             # 全局状态管理，串联 UI、本地 miIO 与云端登录
+│   ├── LightStore.swift                # 台灯全局状态，串联 UI、本地 miIO 与云端登录
+│   └── ThermometerStore.swift          # 温湿度计状态与历史数据管理
 ├── Views/
-│   ├── LightMenuView.swift          # 菜单栏主弹窗协调视图
-│   ├── Components/
-│   │   ├── LightMenuHeaderView.swift       # 顶部状态与总控开关
-│   │   ├── LightControlCapsuleSlider.swift # 自定义触控胶囊滑块
-│   │   ├── SceneGlassButton.swift          # 快捷场景毛玻璃按钮与区块
-│   │   ├── LightMenuFooterView.swift       # 底部设置与操作列表
-│   │   ├── LightConfigurationView.swift    # 设备参数配置与扫码导入页
-│   │   ├── MiBarButtonStyles.swift         # 全局通用按钮样式与菜单行
-│   │   └── LightPresetsView.swift          # 情景预设矩阵视图
+│   ├── LightMenuView.swift             # 菜单栏主弹窗协调视图
+│   ├── Common/
+│   │   ├── HotKeyRecorderButton.swift  # 快捷键录制按钮
+│   │   ├── LightMenuFooterView.swift   # 底部设置与操作栏
+│   │   └── MiBarButtonStyles.swift     # 通用按钮样式与菜单行
+│   ├── Configuration/
+│   │   ├── ConfigurationPage.swift     # 配置页容器
+│   │   ├── LightConfigurationView.swift # 台灯配置与扫码/手动添加
+│   │   ├── UnifiedDeviceListView.swift # 统一设备列表与设置项
+│   │   ├── UnifiedScanImportView.swift # 扫码导入设备页
+│   │   ├── LightDetailView.swift       # 台灯详情配置
+│   │   └── ThermometerDetailView.swift # 温湿度计详情配置
+│   ├── LightControl/
+│   │   ├── LightMenuHeaderView.swift   # 顶部状态与连接指示
+│   │   ├── LightControlCapsuleSlider.swift # 自定义胶囊滑块（亮度/色温）
+│   │   ├── SceneGlassButton.swift      # 官方灯光模式毛玻璃磁贴与区块
+│   │   └── LightDelayOffRow.swift      # 延时关灯控制行
+│   ├── Thermometer/
+│   │   ├── ThermometerDashboardView.swift # 主看板（温湿度 + 台灯电源磁贴）
+│   │   ├── ThermometerHistoryChartView.swift # 历史曲线
+│   │   └── ThermometerStatusViews.swift # 状态与等待广播提示
 │   └── MenuBar/
-│       ├── AboutModal.swift         # 关于 MiBar 弹窗视图
-│       ├── MenuBarModal.swift       # 菜单内嵌确认弹窗
-│       └── MenuBarWindowSizing.swift# 自适应窗口尺寸与毛玻璃适配
+│       ├── AboutModal.swift            # 关于 MiBar 弹窗
+│       ├── MenuBarModal.swift          # 菜单内嵌确认弹窗
+│       └── MenuBarWindowSizing.swift   # 自适应窗口尺寸与毛玻璃适配
 └── Utilities/
-    └── DataExtensions.swift         # Hex、Data 扩展工具函数
+    └── DataExtensions.swift            # Hex、Data 与 IPv4 校验扩展
 ```
 
 ---
@@ -181,11 +240,22 @@ open MiBar.xcodeproj
 
 ---
 
+## ❓ 常见问题与支持
+
+- **为什么只支持局域网控制，不做云端回退？** 云端控制存在账号风控和额外隐私暴露风险；MiBar 仅在扫码登录阶段访问小米云获取设备列表与 Token，日常控制全部走局域网 miIO。
+- **台灯显示连接失败？** 请确认 Mac 与台灯处于同一局域网、路由器未开启 AP 隔离，且允许 UDP 54321 通信；设备 IP 变化后可在设备页重新扫码或手动更新 IP。
+- **扫码后找不到设备？** 请确认设备已在米家 App 中绑定且支持上表中的型号；温湿度计需要至少完成一次米家绑定并开启蓝牙广播。
+- **温湿度计一直显示等待？** 米家温湿度计通过 BLE 广播上报，通常每 2–5 分钟一次，温度/湿度/电量可能拆分在相邻广播包中；请确认蓝牙已授权并保持开启。
+- **重新编译后反复要求输入钥匙串密码？** 请确认已按上方「构建步骤」创建并信任 `MiBar Local Dev` 自签名证书；若仍提示，可在终端执行一次 `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "MiBar Local Dev" ~/Library/Keychains/login.keychain-db`。
+- **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
+
+---
+
 ## 🌐 官方网站
 
 欢迎访问 MiBar 官方主页：**[https://mibar.pages.dev/](https://mibar.pages.dev/)**
 
-- 💡 **在线功能特性演示**：直观了解 UI 设计、滑动微调动效与情景模式。
+- 💡 **在线功能特性演示**：直观了解 UI 设计、滑动微调动效、官方灯光模式与延时关灯。
 - 📖 **配对与常见问题（FAQ）**：详细的扫码配对排查指引与 miIO 协议说明。
 - 📦 **快速下载**：一键获取适用于 macOS 的最新 DMG 安装镜像。
 

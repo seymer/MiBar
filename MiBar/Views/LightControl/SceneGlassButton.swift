@@ -1,20 +1,62 @@
 import SwiftUI
 
+// MARK: - Mode Presentation
+
+extension LightModeOption {
+    /// 官方模式对应的 SF Symbol 图标。
+    var icon: String {
+        switch title {
+        case "阅读":
+            return "book.fill"
+        case "电脑":
+            return "laptopcomputer"
+        case "温馨":
+            return "heart.fill"
+        case "休闲":
+            return "cup.and.saucer.fill"
+        case "办公":
+            return "briefcase.fill"
+        case "娱乐":
+            return "gamecontroller.fill"
+        default:
+            return "slider.horizontal.3"
+        }
+    }
+
+    /// 官方模式对应的磁贴强调色。
+    var accentColor: Color {
+        switch title {
+        case "阅读":
+            return .yellow
+        case "电脑":
+            return .cyan
+        case "温馨":
+            return .orange
+        case "休闲":
+            return .indigo
+        case "办公":
+            return .green
+        case "娱乐":
+            return .purple
+        default:
+            return .gray
+        }
+    }
+}
+
 // MARK: - Scene Glass Button (HomeView Squircle Tile)
 
-/// 参考 Apple HomeView 底部方格磁贴设计的快捷场景毛玻璃卡片
+/// 参考 Apple HomeView 底部方格磁贴设计的毛玻璃卡片
 struct SceneGlassButton: View {
-    let preset: LightPresetItem
+    let title: String
+    let icon: String
+    let accentColor: Color
     let isSelected: Bool
     let isEnabled: Bool
     var shortcutHint: String? = nil
     let action: () -> Void
 
     @State private var isHovered = false
-
-    private var compactMeta: String {
-        "\(preset.brightness)%"
-    }
 
     var body: some View {
         Button(action: action) {
@@ -23,41 +65,32 @@ struct SceneGlassButton: View {
                     Circle()
                         .fill(
                             isSelected
-                                ? preset.accentColor
-                                : (isHovered ? preset.accentColor.opacity(0.20) : Color.primary.opacity(0.08))
+                                ? accentColor
+                                : (isHovered ? accentColor.opacity(0.20) : Color.primary.opacity(0.08))
                         )
                         .frame(width: 28, height: 28)
                         .shadow(
-                            color: isSelected ? preset.accentColor.opacity(0.4) : .clear,
+                            color: isSelected ? accentColor.opacity(0.4) : .clear,
                             radius: 6,
                             y: 2
                         )
 
-                    Image(systemName: preset.icon)
+                    Image(systemName: icon)
                         .font(.system(size: 12.5, weight: .semibold))
                         .foregroundStyle(
                             isSelected
                                 ? Color.white
-                                : (isHovered ? preset.accentColor : .secondary)
+                                : (isHovered ? accentColor : .secondary)
                         )
                 }
 
-                VStack(spacing: 1) {
-                    Text(preset.title)
-                        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-                        .lineLimit(1)
-                        .foregroundStyle(
-                            isSelected || isHovered ? Color.primary : Color.primary.opacity(0.85)
-                        )
-
-                    Text(compactMeta)
-                        .font(.system(size: 9, weight: .medium, design: .rounded))
-                        .monospacedDigit()
-                        .lineLimit(1)
-                        .foregroundStyle(
-                            isSelected ? preset.accentColor : Color.secondary.opacity(0.8)
-                        )
-                }
+                Text(title)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                    .foregroundStyle(
+                        isSelected || isHovered ? Color.primary : Color.primary.opacity(0.85)
+                    )
             }
             .padding(.vertical, 9)
             .padding(.horizontal, 4)
@@ -72,8 +105,8 @@ struct SceneGlassButton: View {
                                 isSelected
                                     ? LinearGradient(
                                         colors: [
-                                            preset.accentColor.opacity(0.24),
-                                            preset.accentColor.opacity(0.10)
+                                            accentColor.opacity(0.24),
+                                            accentColor.opacity(0.10)
                                         ],
                                         startPoint: .topLeading,
                                         endPoint: .bottomTrailing
@@ -110,8 +143,8 @@ struct SceneGlassButton: View {
                         LinearGradient(
                             colors: isSelected
                                 ? [
-                                    preset.accentColor.opacity(0.65),
-                                    preset.accentColor.opacity(0.22)
+                                    accentColor.opacity(0.65),
+                                    accentColor.opacity(0.22)
                                 ]
                                 : [
                                     Color.primary.opacity(isHovered ? 0.22 : 0.12),
@@ -133,37 +166,43 @@ struct SceneGlassButton: View {
         .onHover { hovering in
             isHovered = isEnabled && hovering
         }
-        .help(shortcutHint.map { "\(preset.title) · \(preset.subtitle)（快捷键 \($0)）" } ?? "\(preset.title) · \(preset.subtitle)")
+        .help(shortcutHint.map { "\(title)（快捷键 \($0)）" } ?? title)
     }
 }
 
-// MARK: - Light Menu Presets Section
+// MARK: - Light Menu Modes Section
 
-/// HomeView 风格四列场景方格磁贴区块
-struct LightMenuPresetsSection: View {
+/// HomeView 风格四列官方灯光模式方格磁贴区块
+struct LightMenuModesSection: View {
     let store: LightStore
 
-    var body: some View {
-        HStack(spacing: 8) {
-            ForEach(Array(LightPresetItem.allPresets.enumerated()), id: \.element.id) { index, preset in
-                let isSelected =
-                    store.state.isOn
-                    && abs(store.state.brightness - preset.brightness) <= 5
-                    && abs(store.state.colorTemperature - preset.colorTemperature) <= 150
+    private let columns = [
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+        GridItem(.flexible(), spacing: 8),
+    ]
 
-                SceneGlassButton(
-                    preset: preset,
-                    isSelected: isSelected,
-                    isEnabled: store.isConfigured,
-                    shortcutHint: "\(index + 1)"
-                ) {
-                    store.applyPreset(
-                        colorTemperature: preset.colorTemperature,
-                        brightness: preset.brightness
-                    )
+    var body: some View {
+        let modes = store.profile.modes
+        if !modes.isEmpty {
+            LazyVGrid(columns: columns, spacing: 8) {
+                ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in
+                    let isSelected = store.state.isOn && store.state.mode == mode.id
+
+                    SceneGlassButton(
+                        title: mode.title,
+                        icon: mode.icon,
+                        accentColor: mode.accentColor,
+                        isSelected: isSelected,
+                        isEnabled: store.isConfigured,
+                        shortcutHint: index < 9 ? "\(index + 1)" : nil
+                    ) {
+                        store.selectMode(mode.id)
+                    }
                 }
             }
+            .opacity(store.isConfigured ? (store.state.isOn ? 1 : 0.88) : 0.5)
         }
-        .opacity(store.isConfigured ? (store.state.isOn ? 1 : 0.88) : 0.5)
     }
 }

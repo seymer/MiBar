@@ -90,8 +90,8 @@ struct LightMenuView: View {
             // MARK: - Lighting Sliders Glass Card
             lightingControlCard
 
-            // MARK: - HomeView Squircle Scene Tiles
-            LightMenuPresetsSection(store: store)
+            // MARK: - HomeView Squircle Mode Tiles
+            LightMenuModesSection(store: store)
 
             // MARK: - Compact Utility Bar Footer
             LightMenuFooterView(
@@ -108,6 +108,11 @@ struct LightMenuView: View {
         VStack(spacing: 14) {
             brightnessSection
             temperatureSection
+            if store.supportsDelayOff {
+                Divider()
+                    .overlay(Color.primary.opacity(0.08))
+                LightDelayOffRow(store: store)
+            }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
@@ -166,16 +171,22 @@ struct LightMenuView: View {
     // MARK: - Temperature Section
 
     private var temperatureSection: some View {
-        VStack(spacing: 6) {
+        let range = store.colorTemperatureRange
+        let middle = range.lowerBound + (range.upperBound - range.lowerBound) / 2
+        return VStack(spacing: 6) {
             LightControlCapsuleSlider.colorTemperature(
                 value: Binding(
                     get: {
                         Double(store.state.colorTemperature)
                     },
                     set: {
-                        store.state.colorTemperature = min(max(Int($0.rounded()), 2_700), 6_500)
+                        store.state.colorTemperature = min(
+                            max(Int($0.rounded()), range.lowerBound),
+                            range.upperBound
+                        )
                     }
                 ),
+                range: Double(range.lowerBound)...Double(range.upperBound),
                 isEnabled: store.state.isOn,
                 onChanged: { newValue in
                     store.scheduleColorTemperature(
@@ -186,11 +197,11 @@ struct LightMenuView: View {
             .help("调节色温（← / →，每次 250K）")
 
             HStack {
-                colorTempPresetLabel("暖 2700K", kelvin: 2_700)
+                colorTempPresetLabel("暖 \(range.lowerBound)K", kelvin: range.lowerBound)
                 Spacer()
-                colorTempPresetLabel("中性 4000K", kelvin: 4_000)
+                colorTempPresetLabel("中性 \(middle)K", kelvin: middle)
                 Spacer()
-                colorTempPresetLabel("冷 6500K", kelvin: 6_500)
+                colorTempPresetLabel("冷 \(range.upperBound)K", kelvin: range.upperBound)
             }
             .font(.system(size: 9.5))
         }

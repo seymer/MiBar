@@ -1,10 +1,53 @@
 import Foundation
 
-/// 挂灯当前可控状态。
+/// 台灯当前可控状态。
 nonisolated struct LightState: Sendable, Equatable {
     var isOn = false
     var brightness = 50
     var colorTemperature = 4_000
+    /// 设备当前灯光模式值（见 `LightProfile.modes`），设备不支持或尚未读取时为 nil。
+    var mode: Int?
+    /// 是否已开启延时关灯。
+    var delayEnabled = false
+    /// 用户设置的延时关灯时长（分钟）。
+    var delayMinutes = 30
+    /// 距离延时关灯的剩余分钟数，未开启时为 0。
+    var delayRemainMinutes = 0
+}
+
+/// 设备支持的灯光模式选项（对应 MIoT 的 mode 属性枚举）。
+nonisolated struct LightModeOption: Identifiable, Sendable, Equatable {
+    let id: Int
+    let title: String
+}
+
+/// 延时关灯相关 MIoT 属性位置（不同型号属性编号不同）。
+nonisolated struct LightDelayCapability: Sendable, Equatable {
+    let enableSiid: Int
+    let enablePiid: Int
+    let timeSiid: Int
+    let timePiid: Int
+    let remainSiid: Int?
+    let remainPiid: Int?
+}
+
+/// 单个台灯型号的能力描述：色温范围、模式枚举与延时关灯属性。
+nonisolated struct LightProfile: Sendable, Equatable {
+    let colorTemperatureRange: ClosedRange<Int>
+    let modeSiid: Int
+    let modePiid: Int?
+    let modes: [LightModeOption]
+    /// 手动调节亮度/色温时应切回的“自由调节”模式值；无此概念的型号为 nil。
+    let freeModeValue: Int?
+    let delay: LightDelayCapability?
+
+    var supportsModes: Bool {
+        modePiid != nil && !modes.isEmpty
+    }
+
+    var supportsDelayOff: Bool {
+        delay != nil
+    }
 }
 
 /// MIoT 请求和响应使用的 JSON 值。
@@ -180,6 +223,68 @@ nonisolated enum LightHardwareModel {
             return "挂灯 1S"
         default:
             return "米家台灯"
+        }
+    }
+
+    /// 根据型号返回色温范围、官方模式枚举与延时关灯属性定义。
+    /// 规格来源：https://miot-spec.org/miot-spec-v2/instance?type=...
+    static func profile(for identifier: String) -> LightProfile {
+        switch identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "xiaomi.light.lamp38":
+            return LightProfile(
+                colorTemperatureRange: 2_700...5_100,
+                modeSiid: 2,
+                modePiid: 15,
+                modes: [
+                    LightModeOption(id: 0, title: "自由调节"),
+                    LightModeOption(id: 1, title: "阅读"),
+                    LightModeOption(id: 2, title: "电脑"),
+                    LightModeOption(id: 3, title: "温馨"),
+                    LightModeOption(id: 4, title: "休闲"),
+                    LightModeOption(id: 5, title: "办公"),
+                    LightModeOption(id: 6, title: "娱乐"),
+                ],
+                freeModeValue: 0,
+                delay: LightDelayCapability(
+                    enableSiid: 4,
+                    enablePiid: 1,
+                    timeSiid: 4,
+                    timePiid: 2,
+                    remainSiid: 4,
+                    remainPiid: 3
+                )
+            )
+        case "yeelink.light.lamp22":
+            return LightProfile(
+                colorTemperatureRange: 2_700...6_500,
+                modeSiid: 2,
+                modePiid: 5,
+                modes: [
+                    LightModeOption(id: 5, title: "阅读"),
+                    LightModeOption(id: 6, title: "办公"),
+                    LightModeOption(id: 7, title: "休闲"),
+                    LightModeOption(id: 8, title: "温馨"),
+                    LightModeOption(id: 9, title: "电脑"),
+                ],
+                freeModeValue: nil,
+                delay: LightDelayCapability(
+                    enableSiid: 3,
+                    enablePiid: 4,
+                    timeSiid: 3,
+                    timePiid: 2,
+                    remainSiid: nil,
+                    remainPiid: nil
+                )
+            )
+        default:
+            return LightProfile(
+                colorTemperatureRange: 2_700...6_500,
+                modeSiid: 2,
+                modePiid: nil,
+                modes: [],
+                freeModeValue: nil,
+                delay: nil
+            )
         }
     }
 }

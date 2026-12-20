@@ -6,6 +6,7 @@ private let logger = Logger(subsystem: "MiBar", category: "MiIOClient")
 nonisolated enum MiIOClientError: LocalizedError, Sendable {
     case commandFailed(code: Int, message: String?)
     case propertyMissing(String)
+    case unsupportedFeature(String)
 
     /// 返回适合界面展示的设备命令错误说明。
     var errorDescription: String? {
@@ -14,6 +15,8 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
             return "台灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")"
         case let .propertyMissing(name):
             return "响应缺少属性：\(name)"
+        case let .unsupportedFeature(feature):
+            return "当前台灯型号不支持\(feature)"
         }
     }
 }
@@ -45,17 +48,25 @@ actor MiIOClient {
         return info
     }
 
-    /// 读取挂灯开关、亮度和色温。
-    func getState() async throws -> LightState {
-        logger.debug("🔄 [MiIOClient] 正在获取挂灯状态 (get_properties)...")
-        let response = try await send(
-            method: "get_properties",
-            params: [
-                .init(did: "power", siid: 2, piid: 1, value: nil),
-                .init(did: "brightness", siid: 2, piid: 2, value: nil),
-                .init(did: "color-temperature", siid: 2, piid: 3, value: nil),
-            ]
-        )
+    /// 读取台灯开关、亮度、色温，以及型号支持的模式与延时关灯状态。
+    func getState(profile: LightProfile) async throws -> LightState {
+        logger.debug("🔄 [MiIOClient] 正在获取台灯状态 (get_properties)...")
+        var params: [MiIOPropertyParameter] = [
+            .init(did: "power", siid: 2, piid: 1, value: nil),
+            .init(did: "brightness", siid: 2, piid: 2, value: nil),
+            .init(did: "color-temperature", siid: 2, piid: 3, value: nil),
+        ]
+        if let modePiid = profile.modePiid {
+            params.append(.init(did: "mode", siid: profile.modeSiid, piid: modePiid, value: nil))
+        }
+        if let delay = profile.delay {
+            params.append(.init(did: "delay", siid: delay.enableSiid, piid: delay.enablePiid, value: nil))
+            params.append(.init(did: "delay-time", siid: delay.timeSiid, piid: delay.timePiid, value: nil))
+            if let remainSiid = delay.remainSiid, let remainPiid = delay.remainPiid {
+                params.append(.init(did: "delay-remain-time", siid: remainSiid, piid: remainPiid, value: nil))
+            }
+        }
+        let response = try await send(method: "get_properties", params: params)
         let isOn = try propertyValue(in: response, siid: 2, piid: 1, name: "开关").boolValue
         let brightness = try propertyValue(in: response, siid: 2, piid: 2, name: "亮度").intValue
         let colorTemperature = try propertyValue(in: response, siid: 2, piid: 3, name: "色温").intValue
@@ -63,81 +74,136 @@ actor MiIOClient {
             logger.error("❌ [MiIOClient] 属性类型不匹配: isOn=\(String(describing: isOn)), brightness=\(String(describing: brightness)), colorTemp=\(String(describing: colorTemperature))")
             throw MiIOClientError.propertyMissing("状态类型不匹配")
         }
-        let state = LightState(
+
+        let tempRange = profile.colorTemperatureRange
+        var state = LightState(
             isOn: isOn,
             brightness: min(max(brightness, 1), 100),
-            colorTemperature: min(max(colorTemperature, 2_700), 6_500)
+            colorTemperature: min(max(colorTemperature, tempRange.lowerBound), tempRange.upperBound)
         )
-        logger.info("💡 [MiIOClient] 成功获取状态: 电源=\(state.isOn ? "开" : "关"), 亮度=\(state.brightness)%, 色温=\(state.colorTemperature)K")
+        if let modePiid = profile.modePiid,
+           let mode = optionalValue(in: response, siid: profile.modeSiid, piid: modePiid)?.intValue {
+            state.mode = mode
+        }
+        if let delay = profile.delay {
+            let enabled = optionalValue(in: response, siid: delay.enableSiid, piid: delay.enablePiid)?.boolValue ?? false
+            let minutes = optionalValue(in: response, siid: delay.timeSiid, piid: delay.timePiid)?.intValue
+            let remain: Int? = {
+                guard let remainSiid = delay.remainSiid, let remainPiid = delay.remainPiid else { return nil }
+                return optionalValue(in: response, siid: remainSiid, piid: remainPiid)?.intValue
+            }()
+            state.delayEnabled = enabled
+            state.delayMinutes = min(max(minutes ?? 30, 1), 60)
+            state.delayRemainMinutes = enabled
+                ? max(remain ?? state.delayMinutes, 1)
+                : 0
+        }
+        logger.info("💡 [MiIOClient] 成功获取状态: 电源=\(state.isOn ? "开" : "关"), 亮度=\(state.brightness)%, 色温=\(state.colorTemperature)K, 模式=\(state.mode.map(String.init) ?? "未知"), 延时关灯=\(state.delayEnabled ? "\(state.delayRemainMinutes)分钟" : "关")")
         return state
     }
 
-    /// 设置挂灯电源状态。
+    /// 读取延时关灯状态（用于倒计时轮询，避免刷新整个状态干扰滑块操作）。
+    func getDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
+        guard let delay = profile.delay else {
+            throw MiIOClientError.unsupportedFeature("延时关灯")
+        }
+        var params: [MiIOPropertyParameter] = [
+            .init(did: "delay", siid: delay.enableSiid, piid: delay.enablePiid, value: nil),
+            .init(did: "delay-time", siid: delay.timeSiid, piid: delay.timePiid, value: nil),
+        ]
+        if let remainSiid = delay.remainSiid, let remainPiid = delay.remainPiid {
+            params.append(.init(did: "delay-remain-time", siid: remainSiid, piid: remainPiid, value: nil))
+        }
+        let response = try await send(method: "get_properties", params: params)
+        let enabled = optionalValue(in: response, siid: delay.enableSiid, piid: delay.enablePiid)?.boolValue ?? false
+        let minutes = min(max(optionalValue(in: response, siid: delay.timeSiid, piid: delay.timePiid)?.intValue ?? 30, 1), 60)
+        let remain: Int? = {
+            guard let remainSiid = delay.remainSiid, let remainPiid = delay.remainPiid else { return nil }
+            return optionalValue(in: response, siid: remainSiid, piid: remainPiid)?.intValue
+        }()
+        return (enabled, minutes, enabled ? max(remain ?? minutes, 1) : 0)
+    }
+
+    /// 设置台灯电源状态。
     func setPower(_ isOn: Bool) async throws {
         logger.info("⚡️ [MiIOClient] 设置电源: \(isOn ? "开启" : "关闭")")
-        _ = try await setProperty(did: "set-power", piid: 1, value: .bool(isOn))
+        try await setProperty(did: "set-power", piid: 1, value: .bool(isOn))
     }
 
-    /// 设置 1 到 100 的挂灯亮度。
-    func setBrightness(_ brightness: Int) async throws {
+    /// 设置 1 到 100 的台灯亮度；`resetMode` 为真时在同一次请求中切回自由调节模式，避免设备停留在固定模式。
+    func setBrightness(_ brightness: Int, profile: LightProfile, resetMode: Bool) async throws {
         let clamped = min(max(brightness, 1), 100)
-        logger.info("☀️ [MiIOClient] 设置亮度: \(clamped)%")
-        _ = try await setProperty(did: "set-brightness", piid: 2, value: .int(clamped))
+        logger.info("☀️ [MiIOClient] 设置亮度: \(clamped)%, 切回自由模式=\(resetMode)")
+        // 先切回自由模式再写亮度/色温，避免设备先应用模式预设而覆盖本次写入值。
+        var params: [MiIOPropertyParameter] = []
+        if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
+            params.append(.init(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(freeMode)))
+        }
+        params.append(.init(did: "set-brightness", siid: 2, piid: 2, value: .int(clamped)))
+        try await setProperties(params)
     }
 
-    /// 设置 2700K 到 6500K 的挂灯色温。
-    func setColorTemperature(_ temperature: Int) async throws {
-        let clamped = min(max(temperature, 2_700), 6_500)
-        logger.info("🌡️ [MiIOClient] 设置色温: \(clamped)K")
-        _ = try await setProperty(
-            did: "set-color-temperature",
-            piid: 3,
-            value: .int(clamped)
-        )
+    /// 设置型号允许范围内的色温；`resetMode` 为真时在同一次请求中切回自由调节模式。
+    func setColorTemperature(_ temperature: Int, profile: LightProfile, resetMode: Bool) async throws {
+        let range = profile.colorTemperatureRange
+        let clamped = min(max(temperature, range.lowerBound), range.upperBound)
+        logger.info("🌡️ [MiIOClient] 设置色温: \(clamped)K, 切回自由模式=\(resetMode)")
+        // 先切回自由模式再写色温，避免设备先应用模式预设而覆盖本次写入值。
+        var params: [MiIOPropertyParameter] = []
+        if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
+            params.append(.init(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(freeMode)))
+        }
+        params.append(.init(did: "set-color-temperature", siid: 2, piid: 3, value: .int(clamped)))
+        try await setProperties(params)
     }
 
-    /// 一键应用预设：如需开灯则先开灯，再一次性写入色温与亮度，避免并发乱序与多余防抖延迟。
-    func applyPreset(ensurePowerOn: Bool, brightness: Int, colorTemperature: Int) async throws {
-        let clampedBrightness = min(max(brightness, 1), 100)
-        let clampedTemp = min(max(colorTemperature, 2_700), 6_500)
-        logger.info("🎬 [MiIOClient] 应用预设: ensurePowerOn=\(ensurePowerOn), 亮度=\(clampedBrightness)%, 色温=\(clampedTemp)K")
-        if ensurePowerOn {
-            try await setPower(true)
+    /// 切换官方灯光模式，由设备应用该模式对应的亮度与色温。
+    func setMode(_ mode: Int, profile: LightProfile) async throws {
+        guard let modePiid = profile.modePiid else {
+            throw MiIOClientError.unsupportedFeature("灯光模式")
         }
-        let response = try await send(
-            method: "set_properties",
-            params: [
-                .init(did: "set-color-temperature", siid: 2, piid: 3, value: .int(clampedTemp)),
-                .init(did: "set-brightness", siid: 2, piid: 2, value: .int(clampedBrightness)),
-            ]
-        )
-        guard let results = response.result, !results.isEmpty else {
-            throw MiIOClientError.propertyMissing("preset")
+        logger.info("🎛️ [MiIOClient] 切换灯光模式: \(mode)")
+        try await setProperty(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(mode))
+    }
+
+    /// 开启延时关灯：先写入时长再开启倒计时，避免设备按旧时长开始计时。
+    func setDelayOff(minutes: Int, profile: LightProfile) async throws {
+        guard let delay = profile.delay else {
+            throw MiIOClientError.unsupportedFeature("延时关灯")
         }
-        if let failed = results.first(where: { $0.code != 0 }) {
-            let code = failed.code ?? -1
-            logger.error("❌ [MiIOClient] 应用预设被设备拒绝，错误代码: \(code)")
-            throw MiIOClientError.commandFailed(code: code, message: nil)
+        let clamped = min(max(minutes, 1), 60)
+        logger.info("⏱️ [MiIOClient] 开启延时关灯: \(clamped) 分钟")
+        try await setProperty(did: "set-delay-time", siid: delay.timeSiid, piid: delay.timePiid, value: .int(clamped))
+        try await setProperty(did: "set-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(true))
+    }
+
+    /// 取消延时关灯。
+    func cancelDelayOff(profile: LightProfile) async throws {
+        guard let delay = profile.delay else {
+            throw MiIOClientError.unsupportedFeature("延时关灯")
         }
+        logger.info("⏱️ [MiIOClient] 取消延时关灯")
+        try await setProperty(did: "cancel-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(false))
     }
 
     /// 写入 light 服务中的一个属性并验证设备返回码。
-    @discardableResult
-    private func setProperty(did: String, piid: Int, value: JSONValue) async throws -> MiIOResponse {
-        let response = try await send(
-            method: "set_properties",
-            params: [.init(did: did, siid: 2, piid: piid, value: value)]
-        )
-        guard let result = response.result?.first else {
-            logger.error("❌ [MiIOClient] 写入属性 \(did) 失败: 响应缺少 result")
-            throw MiIOClientError.propertyMissing(did)
+    private func setProperty(did: String, siid: Int = 2, piid: Int, value: JSONValue) async throws {
+        try await setProperties([.init(did: did, siid: siid, piid: piid, value: value)])
+    }
+
+    /// 写入一个或多个属性，并逐项验证设备返回码。
+    private func setProperties(_ params: [MiIOPropertyParameter]) async throws {
+        let response = try await send(method: "set_properties", params: params)
+        guard let results = response.result, !results.isEmpty else {
+            let name = params.first?.did ?? "属性"
+            logger.error("❌ [MiIOClient] 写入属性 \(name) 失败: 响应缺少 result")
+            throw MiIOClientError.propertyMissing(name)
         }
-        guard result.code == 0 else {
-            let code = result.code ?? -1
-            logger.error("❌ [MiIOClient] 写入属性 \(did) 被设备拒绝，错误代码: \(code)")
+        if let failed = results.first(where: { $0.code != 0 }) {
+            let code = failed.code ?? -1
+            logger.error("❌ [MiIOClient] 写入属性被设备拒绝，错误代码: \(code)")
             throw MiIOClientError.commandFailed(code: code, message: nil)
         }
-        return response
     }
 
     /// 发送命令；首次因网络/握手过期失败时重新握手并仅重试一次，设备明确拒绝或任务取消时不重试。
@@ -220,5 +286,14 @@ actor MiIOClient {
             throw MiIOClientError.propertyMissing(name)
         }
         return value
+    }
+
+    /// 读取可选属性：设备不支持或返回错误码时返回 nil，不影响核心状态读取。
+    private func optionalValue(in response: MiIOResponse, siid: Int, piid: Int) -> JSONValue? {
+        guard let result = response.result?.first(where: { $0.siid == siid && $0.piid == piid }),
+              result.code == 0 else {
+            return nil
+        }
+        return result.value
     }
 }

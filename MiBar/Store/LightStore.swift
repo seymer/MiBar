@@ -53,9 +53,11 @@ final class LightStore {
     private var activeOperations = 0
     private var brightnessTask: Task<Void, Never>?
     private var temperatureTask: Task<Void, Never>?
-    private var presetTask: Task<Void, Never>?
+    private var modeTask: Task<Void, Never>?
+    private var delayRefreshTask: Task<Void, Never>?
     private var brightnessRevision = 0
     private var temperatureRevision = 0
+    private var delayRevision = 0
     private var cloudLoginTask: Task<Void, Never>?
     private var activeCloudClient: XiaomiCloudClient?
     private var cloudLoginGeneration = 0
@@ -86,6 +88,21 @@ final class LightStore {
     /// 根据识别到的型号展示对应名称。
     var displayName: String {
         LightHardwareModel.displayName(for: model)
+    }
+
+    /// 当前型号的能力描述（色温范围、官方模式、延时关灯）。
+    var profile: LightProfile {
+        LightHardwareModel.profile(for: model)
+    }
+
+    /// 当前型号支持的色温范围。
+    var colorTemperatureRange: ClosedRange<Int> {
+        profile.colorTemperatureRange
+    }
+
+    /// 当前型号是否支持延时关灯。
+    var supportsDelayOff: Bool {
+        profile.supportsDelayOff
     }
 
     /// 判断当前 IP 输入是否为有效 IPv4 地址。
@@ -154,6 +171,7 @@ final class LightStore {
 
         if normalizedHost.isEmpty {
             cancelPendingControlTasks()
+            stopDelayRefreshTask()
             client = nil
             isEditingConfiguration = true
             isConnected = false
@@ -210,6 +228,7 @@ final class LightStore {
         logger.info("🗑️ [LightStore] 正在清除本机配置...")
         cancelCloudQRLogin()
         cancelPendingControlTasks()
+        stopDelayRefreshTask()
         host = ""
         tokenHex = ""
         model = ""
@@ -241,6 +260,7 @@ final class LightStore {
 
         if normalizedIP.isEmpty || !normalizedIP.isValidIPv4Address {
             cancelPendingControlTasks()
+            stopDelayRefreshTask()
             client = nil
             isConnected = false
             isWorking = false
@@ -343,13 +363,19 @@ final class LightStore {
         beginOperation(message: "正在连接…")
         defer { endOperation() }
         do {
-            state = try await client.getState()
+            state = try await client.getState(profile: profile)
             isConnected = true
             statusText = "已通过局域网连接"
             logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
             if model.isEmpty {
                 await detectModelIfNeeded(using: client)
+                // 首次识别出型号后补读模式、延时关灯等型号相关属性。
+                if !model.isEmpty, profile.supportsModes || profile.supportsDelayOff,
+                   let enriched = try? await client.getState(profile: profile) {
+                    state = enriched
+                }
             }
+            syncDelayRefreshTask()
         } catch {
             logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
             show(error)
@@ -391,80 +417,116 @@ final class LightStore {
     /// 防抖安排亮度写入，避免拖动滑块时持续轰炸设备。
     func scheduleBrightness(_ value: Int) {
         let clamped = min(max(value, 1), 100)
+        let resetsMode = shouldResetModeForManualAdjustment
         state.brightness = clamped
+        if resetsMode, let freeMode = profile.freeModeValue {
+            state.mode = freeMode
+        }
         brightnessRevision += 1
         let revision = brightnessRevision
+        modeTask?.cancel()
+        modeTask = nil
         brightnessTask?.cancel()
         brightnessTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
-            await self?.commitBrightness(clamped, revision: revision)
+            await self?.commitBrightness(clamped, revision: revision, resetMode: resetsMode)
         }
     }
 
     /// 防抖安排色温写入，避免拖动滑块时持续轰炸设备。
     func scheduleColorTemperature(_ value: Int) {
-        let clamped = min(max(value, 2_700), 6_500)
+        let range = colorTemperatureRange
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        let resetsMode = shouldResetModeForManualAdjustment
         state.colorTemperature = clamped
+        if resetsMode, let freeMode = profile.freeModeValue {
+            state.mode = freeMode
+        }
         temperatureRevision += 1
         let revision = temperatureRevision
+        modeTask?.cancel()
+        modeTask = nil
         temperatureTask?.cancel()
         temperatureTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(180))
             guard !Task.isCancelled else { return }
-            await self?.commitColorTemperature(clamped, revision: revision)
+            await self?.commitColorTemperature(clamped, revision: revision, resetMode: resetsMode)
         }
     }
 
-    /// 一键应用场景预设（色温与亮度），并在挂灯未开启时自动先开灯，避免防抖延迟与并发乱序。
-    func applyPreset(colorTemperature: Int, brightness: Int) {
-        let clampedBrightness = min(max(brightness, 1), 100)
-        let clampedTemp = min(max(colorTemperature, 2_700), 6_500)
+    /// 设备处于固定灯光模式时，手动调亮度/色温需同时切回自由调节模式，设备才会按写入值生效。
+    private var shouldResetModeForManualAdjustment: Bool {
+        guard let freeMode = profile.freeModeValue else { return false }
+        return state.mode != freeMode
+    }
 
+    /// 切换官方灯光模式：必要时先开灯，写入 mode 后回读设备实际应用的亮度与色温。
+    func selectMode(_ value: Int) {
+        guard profile.supportsModes else { return }
         cancelPendingControlTasks()
         brightnessRevision += 1
         temperatureRevision += 1
         let expectedBrightnessRev = brightnessRevision
         let expectedTempRev = temperatureRevision
-
         let needsPowerOn = !state.isOn
-        state.brightness = clampedBrightness
-        state.colorTemperature = clampedTemp
+        let previousMode = state.mode
+        let previousPower = state.isOn
+        let title = profile.modes.first(where: { $0.id == value })?.title ?? "灯光模式"
+        state.mode = value
+        state.isOn = true
 
-        presetTask = Task { [weak self] in
+        modeTask = Task { [weak self] in
             guard let self, let client = self.client else { return }
-            self.beginOperation(message: "正在应用场景…")
+            self.beginOperation(message: "正在切换到\(title)…")
             defer { self.endOperation() }
+            var didTurnOn = false
             do {
-                try await client.applyPreset(
-                    ensurePowerOn: needsPowerOn,
-                    brightness: clampedBrightness,
-                    colorTemperature: clampedTemp
-                )
+                if needsPowerOn {
+                    try await client.setPower(true)
+                    didTurnOn = true
+                }
+                try await client.setMode(value, profile: self.profile)
+                // 设备应用模式可能异步更新亮度与色温：短轮询直到回读到目标模式或重试耗尽。
+                var syncedState: LightState?
+                for attempt in 0..<3 {
+                    try? await Task.sleep(for: .milliseconds(attempt == 0 ? 350 : 300))
+                    guard !Task.isCancelled,
+                          expectedBrightnessRev == self.brightnessRevision,
+                          expectedTempRev == self.temperatureRevision else { return }
+                    guard let candidate = try? await client.getState(profile: self.profile) else { continue }
+                    syncedState = candidate
+                    if candidate.mode == value { break }
+                }
                 guard !Task.isCancelled,
                       expectedBrightnessRev == self.brightnessRevision,
                       expectedTempRev == self.temperatureRevision else { return }
-                self.state.isOn = true
+                if let syncedState {
+                    self.state = syncedState
+                }
                 self.isConnected = true
                 self.lastRefreshAt = Date()
-                self.statusText = "\(clampedTemp)K · \(clampedBrightness)%"
+                self.statusText = title
             } catch is CancellationError {
                 return
             } catch {
                 guard expectedBrightnessRev == self.brightnessRevision,
                       expectedTempRev == self.temperatureRevision else { return }
+                self.state.mode = previousMode
+                // 开灯请求已成功时保留真实电源状态，避免界面显示与设备不一致。
+                self.state.isOn = didTurnOn ? true : previousPower
                 self.show(error)
             }
         }
     }
 
     /// 将最终亮度写入设备，并阻止旧任务覆盖新状态。
-    private func commitBrightness(_ value: Int, revision: Int) async {
+    private func commitBrightness(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == brightnessRevision, let client else { return }
         beginOperation(message: "正在调整亮度…")
         defer { endOperation() }
         do {
-            try await client.setBrightness(value)
+            try await client.setBrightness(value, profile: profile, resetMode: resetMode)
             guard revision == brightnessRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
@@ -476,12 +538,12 @@ final class LightStore {
     }
 
     /// 将最终色温写入设备，并阻止旧任务覆盖新状态。
-    private func commitColorTemperature(_ value: Int, revision: Int) async {
+    private func commitColorTemperature(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == temperatureRevision, let client else { return }
         beginOperation(message: "正在调整色温…")
         defer { endOperation() }
         do {
-            try await client.setColorTemperature(value)
+            try await client.setColorTemperature(value, profile: profile, resetMode: resetMode)
             guard revision == temperatureRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
@@ -492,10 +554,107 @@ final class LightStore {
         }
     }
 
+    // MARK: - 延时关灯
+
+    /// 开启延时关灯（1–60 分钟），需在台灯开启状态下使用。
+    func setDelayOff(minutes: Int) async {
+        guard let client, profile.supportsDelayOff, state.isOn else { return }
+        let clamped = min(max(minutes, 1), 60)
+        delayRevision += 1
+        let revision = delayRevision
+        beginOperation(message: "正在开启延时关灯…")
+        defer { endOperation() }
+        do {
+            try await client.setDelayOff(minutes: clamped, profile: profile)
+            guard revision == delayRevision else { return }
+            state.delayEnabled = true
+            state.delayMinutes = clamped
+            state.delayRemainMinutes = clamped
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "\(clamped) 分钟后关灯"
+            syncDelayRefreshTask()
+        } catch {
+            guard revision == delayRevision else { return }
+            show(error)
+        }
+    }
+
+    /// 取消延时关灯。
+    func cancelDelayOff() async {
+        guard let client, profile.supportsDelayOff else { return }
+        delayRevision += 1
+        let revision = delayRevision
+        beginOperation(message: "正在取消延时关灯…")
+        defer { endOperation() }
+        do {
+            try await client.cancelDelayOff(profile: profile)
+            guard revision == delayRevision else { return }
+            state.delayEnabled = false
+            state.delayRemainMinutes = 0
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "已取消延时关灯"
+            stopDelayRefreshTask()
+        } catch {
+            guard revision == delayRevision else { return }
+            show(error)
+        }
+    }
+
+    /// 延时关灯开启期间定时轮询剩余时间，结束后自动刷新整灯状态。
+    private func syncDelayRefreshTask() {
+        if state.delayEnabled {
+            guard delayRefreshTask == nil else { return }
+            delayRefreshTask = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(15))
+                    guard !Task.isCancelled else { return }
+                    guard let self else { return }
+                    await self.pollDelayState()
+                }
+            }
+        } else {
+            stopDelayRefreshTask()
+        }
+    }
+
+    private func stopDelayRefreshTask() {
+        delayRefreshTask?.cancel()
+        delayRefreshTask = nil
+    }
+
+    private func pollDelayState() async {
+        guard let client, profile.supportsDelayOff else {
+            stopDelayRefreshTask()
+            return
+        }
+        let revision = delayRevision
+        do {
+            let status = try await client.getDelayState(profile: profile)
+            guard revision == delayRevision else { return }
+            let wasEnabled = state.delayEnabled
+            state.delayEnabled = status.enabled
+            state.delayMinutes = status.minutes
+            state.delayRemainMinutes = status.remain
+            if wasEnabled && !status.enabled {
+                // 倒计时结束设备已自动关灯，异步刷新完整状态（避免取消当前轮询任务影响刷新）。
+                Task { [weak self] in
+                    await self?.refresh()
+                }
+            } else if !status.enabled {
+                stopDelayRefreshTask()
+            }
+        } catch {
+            logger.warning("⚠️ [LightStore] 轮询延时关灯状态失败: \(error.localizedDescription)")
+        }
+    }
+
     /// 移除当前台灯设备配置
     func removeLightDevice() {
         cancelCloudQRLogin(silent: true)
         cancelPendingControlTasks()
+        stopDelayRefreshTask()
         host = ""
         tokenHex = ""
         model = ""
@@ -517,8 +676,8 @@ final class LightStore {
         brightnessTask = nil
         temperatureTask?.cancel()
         temperatureTask = nil
-        presetTask?.cancel()
-        presetTask = nil
+        modeTask?.cancel()
+        modeTask = nil
     }
 
     /// 完成二维码展示、授权轮询与挂灯及温湿度计设备筛选。
