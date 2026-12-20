@@ -13,17 +13,17 @@ nonisolated enum XiaomiCloudError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case let .invalidResponse(message):
-            return "小米云响应异常：\(message)"
+            return String(localized: "小米云响应异常：\(message)")
         case let .httpFailure(status):
-            return "小米云请求失败（HTTP \(status)）"
+            return String(localized: "小米云请求失败（HTTP \(status)）")
         case .qrExpired:
-            return "二维码已过期，请重新扫码"
+            return String(localized: "二维码已过期，请重新扫码")
         case .loginCancelled:
-            return "扫码登录已取消"
+            return String(localized: "扫码登录已取消")
         case .missingServiceToken:
-            return "小米云没有返回登录凭据"
+            return String(localized: "小米云没有返回登录凭据")
         case .deviceNotFound:
-            return "账号中没有找到灯具或温湿度计设备"
+            return String(localized: "账号中没有找到灯具或温湿度计设备")
         }
     }
 }
@@ -67,13 +67,13 @@ actor XiaomiCloudClient {
         do {
             let data = try JSONEncoder().encode(value)
             guard let text = String(data: data, encoding: .utf8) else {
-                throw XiaomiCloudError.invalidResponse("请求体编码失败")
+                throw XiaomiCloudError.invalidResponse(String(localized: "请求体编码失败"))
             }
             return text
         } catch let error as XiaomiCloudError {
             throw error
         } catch {
-            throw XiaomiCloudError.invalidResponse("请求体编码失败")
+            throw XiaomiCloudError.invalidResponse(String(localized: "请求体编码失败"))
         }
     }
 
@@ -97,7 +97,7 @@ actor XiaomiCloudClient {
             .init(name: "_dc", value: String(Int(Date().timeIntervalSince1970 * 1_000))),
         ]
         guard let url = components.url else {
-            throw XiaomiCloudError.invalidResponse("二维码地址无效")
+            throw XiaomiCloudError.invalidResponse(String(localized: "二维码地址无效"))
         }
 
         Self.logger.info("二维码申请开始，URL=\(Self.redactedURL(url), privacy: .public)")
@@ -131,7 +131,7 @@ actor XiaomiCloudClient {
                 request.timeoutInterval = 20
                 let (data, response) = try await session.data(for: request)
                 guard let httpResponse = response as? HTTPURLResponse else {
-                    throw XiaomiCloudError.invalidResponse("登录轮询缺少 HTTP 状态")
+                    throw XiaomiCloudError.invalidResponse(String(localized: "登录轮询缺少 HTTP 状态"))
                 }
                 pollCount += 1
                 let status = httpResponse.statusCode
@@ -220,7 +220,7 @@ actor XiaomiCloudClient {
             ("_nonce", nonce),
         ]
         guard let body = XiaomiCloudCrypto.formEncodedData(requestFields) else {
-            throw XiaomiCloudError.invalidResponse("请求体编码失败")
+            throw XiaomiCloudError.invalidResponse(String(localized: "请求体编码失败"))
         }
 
         var request = URLRequest(url: endpoint)
@@ -242,7 +242,7 @@ actor XiaomiCloudClient {
         }
         try validate(response)
         guard let encodedResponse = String(data: data, encoding: .utf8) else {
-            throw XiaomiCloudError.invalidResponse("响应不是文本")
+            throw XiaomiCloudError.invalidResponse(String(localized: "响应不是文本"))
         }
         return try XiaomiCloudCrypto.unseal(
             signedNonce: signedNonce,
@@ -324,24 +324,24 @@ actor XiaomiCloudClient {
     /// 去除固定前缀后解码 JSON。
     private func decodeGuardedJSON<T: Decodable & Sendable>(_ data: Data) throws -> T {
         guard var text = String(data: data, encoding: .utf8) else {
-            throw XiaomiCloudError.invalidResponse("登录响应不是 UTF-8")
+            throw XiaomiCloudError.invalidResponse(String(localized: "登录响应不是 UTF-8"))
         }
         text = text.replacingOccurrences(of: "&&&START&&&", with: "")
         guard let cleaned = text.data(using: .utf8) else {
-            throw XiaomiCloudError.invalidResponse("登录响应无法转换")
+            throw XiaomiCloudError.invalidResponse(String(localized: "登录响应无法转换"))
         }
         do {
             return try JSONDecoder().decode(T.self, from: cleaned)
         } catch {
             Self.logger.error("JSON 解码失败，body=\(Self.bodyPreview(data), privacy: .public)，error=\(error.localizedDescription, privacy: .public)")
-            throw XiaomiCloudError.invalidResponse("登录字段缺失")
+            throw XiaomiCloudError.invalidResponse(String(localized: "登录字段缺失"))
         }
     }
 
     /// 验证 URLSession 返回了成功的 HTTP 状态。
     private func validate(_ response: URLResponse) throws {
         guard let httpResponse = response as? HTTPURLResponse else {
-            throw XiaomiCloudError.invalidResponse("缺少 HTTP 状态")
+            throw XiaomiCloudError.invalidResponse(String(localized: "缺少 HTTP 状态"))
         }
         guard (200..<300).contains(httpResponse.statusCode) else {
             Self.logger.error("HTTP 请求失败，status=\(httpResponse.statusCode, privacy: .public)，URL=\(Self.redactedURL(httpResponse.url), privacy: .public)")

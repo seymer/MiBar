@@ -492,14 +492,14 @@ nonisolated enum LightHardwareModel {
         let normalized = normalize(identifier)
         switch normalized {
         case "xiaomi.light.lamp38":
-            return "米家台灯2 清视版"
+            return String(localized: "米家台灯2 清视版")
         case "yeelink.light.lamp22":
-            return "挂灯 1S"
+            return String(localized: "挂灯 1S")
         case "":
-            return "米家台灯"
+            return String(localized: "米家台灯")
         default:
             let short = normalized.split(separator: ".").last.map(String.init) ?? normalized
-            return "米家台灯 \(short)"
+            return String(localized: "米家台灯 \(short)")
         }
     }
 
@@ -515,13 +515,13 @@ nonisolated enum LightHardwareModel {
                 modeSiid: 2,
                 modePiid: 15,
                 modes: [
-                    LightModeOption(id: 0, title: "自由调节"),
-                    LightModeOption(id: 1, title: "阅读"),
-                    LightModeOption(id: 2, title: "电脑"),
-                    LightModeOption(id: 3, title: "温馨"),
-                    LightModeOption(id: 4, title: "休闲"),
-                    LightModeOption(id: 5, title: "办公"),
-                    LightModeOption(id: 6, title: "娱乐"),
+                    LightModeOption(id: 0, title: String(localized: "自由调节")),
+                    LightModeOption(id: 1, title: String(localized: "阅读")),
+                    LightModeOption(id: 2, title: String(localized: "电脑")),
+                    LightModeOption(id: 3, title: String(localized: "温馨")),
+                    LightModeOption(id: 4, title: String(localized: "休闲")),
+                    LightModeOption(id: 5, title: String(localized: "办公")),
+                    LightModeOption(id: 6, title: String(localized: "娱乐")),
                 ],
                 freeModeValue: 0,
                 delay: LightDelayCapability(
@@ -543,9 +543,9 @@ nonisolated enum LightHardwareModel {
                     siid: 2,
                     piid: 12,
                     options: [
-                        LightPowerOnStateOption(id: 0, title: "断电记忆"),
-                        LightPowerOnStateOption(id: 1, title: "上电打开"),
-                        LightPowerOnStateOption(id: 2, title: "上电关闭"),
+                        LightPowerOnStateOption(id: 0, title: String(localized: "断电记忆")),
+                        LightPowerOnStateOption(id: 1, title: String(localized: "上电打开")),
+                        LightPowerOnStateOption(id: 2, title: String(localized: "上电关闭")),
                     ]
                 ),
                 focusMode: LightFocusModeCapability(
@@ -572,11 +572,11 @@ nonisolated enum LightHardwareModel {
                 modeSiid: 2,
                 modePiid: 5,
                 modes: [
-                    LightModeOption(id: 5, title: "阅读"),
-                    LightModeOption(id: 6, title: "办公"),
-                    LightModeOption(id: 7, title: "休闲"),
-                    LightModeOption(id: 8, title: "温馨"),
-                    LightModeOption(id: 9, title: "电脑"),
+                    LightModeOption(id: 5, title: String(localized: "阅读")),
+                    LightModeOption(id: 6, title: String(localized: "办公")),
+                    LightModeOption(id: 7, title: String(localized: "休闲")),
+                    LightModeOption(id: 8, title: String(localized: "温馨")),
+                    LightModeOption(id: 9, title: String(localized: "电脑")),
                 ],
                 freeModeValue: nil,
                 delay: LightDelayCapability(

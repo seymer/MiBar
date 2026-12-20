@@ -11,11 +11,11 @@ nonisolated enum XiaomiCloudCryptoError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidBase64:
-            return "小米云返回了无效的登录密钥"
+            return String(localized: "小米云返回了无效的登录密钥")
         case .invalidEndpoint:
-            return "无法生成小米云请求签名"
+            return String(localized: "无法生成小米云请求签名")
         case let .randomGenerationFailed(status):
-            return "无法生成安全随机数（\(status)）"
+            return String(localized: "无法生成安全随机数（\(status)）")
         }
     }
 }

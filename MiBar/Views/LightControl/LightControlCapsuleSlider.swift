@@ -230,7 +230,7 @@ extension LightControlCapsuleSlider {
         onChanged: @escaping (Double) -> Void
     ) -> LightControlCapsuleSlider {
         LightControlCapsuleSlider(
-            title: "亮度",
+            title: String(localized: "亮度"),
             systemImage: systemImage,
             valueText: "\(Int(value.wrappedValue.rounded()))%",
             value: value,
@@ -258,7 +258,7 @@ extension LightControlCapsuleSlider {
         onChanged: @escaping (Double) -> Void
     ) -> LightControlCapsuleSlider {
         LightControlCapsuleSlider(
-            title: "色温",
+            title: String(localized: "色温"),
             systemImage: "thermometer.sun.fill",
             valueText: "\(Int(value.wrappedValue.rounded())) K",
             value: value,

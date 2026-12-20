@@ -9,11 +9,11 @@ nonisolated enum MiIOPacketError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .malformedPacket:
-            return "台灯返回了无效的 miIO 数据包"
+            return String(localized: "台灯返回了无效的 miIO 数据包")
         case .invalidChecksum:
-            return "响应校验失败，请检查设备 token"
+            return String(localized: "响应校验失败，请检查设备 token")
         case .invalidResponse:
-            return "无法解析台灯响应"
+            return String(localized: "无法解析台灯响应")
         }
     }
 }

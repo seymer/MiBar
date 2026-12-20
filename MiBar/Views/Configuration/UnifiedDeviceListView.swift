@@ -78,7 +78,7 @@ struct UnifiedDeviceListView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("完成")
+                    Text(String(localized: "完成"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -92,7 +92,7 @@ struct UnifiedDeviceListView: View {
             .buttonStyle(.plain)
             .onHover { isBackHovered = $0 }
 
-            Text("已连接设备 (\(totalDeviceCount))")
+            Text(String(localized: "已连接设备 (\(totalDeviceCount))"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -111,7 +111,7 @@ struct UnifiedDeviceListView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "qrcode.viewfinder")
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text("扫码添加")
+                        Text(String(localized: "扫码添加"))
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundStyle(Color.accentColor)
@@ -124,7 +124,7 @@ struct UnifiedDeviceListView: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { isAddHovered = $0 }
-                .help("使用米家扫码自动获取设备 Token")
+                .help(String(localized: "使用米家扫码自动获取设备 Token"))
 
                 Button {
                     withAnimation {
@@ -135,7 +135,7 @@ struct UnifiedDeviceListView: View {
                     HStack(spacing: 3) {
                         Image(systemName: "keyboard")
                             .font(.system(size: 10.5, weight: .semibold))
-                        Text("手动添加")
+                        Text(String(localized: "手动添加"))
                             .font(.system(size: 11, weight: .medium))
                     }
                     .foregroundStyle(Color.accentColor)
@@ -148,7 +148,7 @@ struct UnifiedDeviceListView: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { isManualAddHovered = $0 }
-                .help("手动输入台灯 IPv4 地址与 Token（本地直连）")
+                .help(String(localized: "手动输入台灯 IPv4 地址与 Token（本地直连）"))
             }
         }
     }
@@ -195,14 +195,14 @@ struct UnifiedDeviceListView: View {
 
                 // 第二行：IP 地址 ---------------------> 开关状态与亮度
                 HStack(alignment: .firstTextBaseline) {
-                    Text("IP: \(store.host.isEmpty ? "未配置" : store.host)")
+                    Text("IP: \(store.host.isEmpty ? String(localized: "未配置") : store.host)")
                         .font(.system(size: 9.5, design: .monospaced))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
 
                     Spacer(minLength: 8)
 
-                    Text(store.isConnected ? (store.state.isOn ? "已开灯 · 亮度 \(store.state.brightness)%" : "已关灯 (待机)") : "未连接")
+                    Text(store.isConnected ? (store.state.isOn ? String(localized: "已开灯 · 亮度 \(store.state.brightness)%") : String(localized: "已关灯 (待机)")) : String(localized: "未连接"))
                         .font(.system(size: 10))
                         .monospacedDigit()
                         .foregroundStyle(store.isConnected ? Color.secondary : Color.orange)
@@ -242,7 +242,7 @@ struct UnifiedDeviceListView: View {
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 4)
-            Button("重试") {
+            Button(String(localized: "重试")) {
                 Task { await store.retryProfileResolution() }
             }
             .buttonStyle(.plain)
@@ -263,13 +263,13 @@ struct UnifiedDeviceListView: View {
     private var lightDiscoveryRow: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("IP 自动发现")
+                Text(String(localized: "IP 自动发现"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.primary)
                 Text(
                     store.isDeviceOffline
-                        ? "台灯当前离线，可在局域网内自动查找并更新 IP"
-                        : "台灯 IP 变化时在局域网内自动查找并更新"
+                        ? String(localized: "台灯当前离线，可在局域网内自动查找并更新 IP")
+                        : String(localized: "台灯 IP 变化时在局域网内自动查找并更新")
                 )
                 .font(.system(size: 9.5))
                 .foregroundStyle(store.isDeviceOffline ? Color.orange : Color.secondary)
@@ -287,7 +287,7 @@ struct UnifiedDeviceListView: View {
                             .controlSize(.mini)
                             .scaleEffect(0.7)
                     }
-                    Text(store.isDiscovering ? "查找中…" : "查找设备")
+                    Text(store.isDiscovering ? String(localized: "查找中…") : String(localized: "查找设备"))
                         .font(.system(size: 10.5, weight: .medium))
                         .lineLimit(1)
                 }
@@ -316,7 +316,7 @@ struct UnifiedDeviceListView: View {
                         .frame(width: 16)
 
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("型号专属设置")
+                        Text(String(localized: "型号专属设置"))
                             .font(.system(size: 11.5, weight: .medium))
                             .foregroundStyle(.primary)
                         Text(capabilitySummary)
@@ -355,15 +355,15 @@ struct UnifiedDeviceListView: View {
     private var capabilitySummary: String {
         let profile = store.profile
         if profile.focusMode != nil {
-            return "渐变时间、上电默认状态、专注模式、设备端动作"
+            return String(localized: "渐变时间、上电默认状态、专注模式、设备端动作")
         }
         if profile.vendor != nil {
-            return "自定义模式、双击行为、设备端番茄钟、断电记忆"
+            return String(localized: "自定义模式、双击行为、设备端番茄钟、断电记忆")
         }
         if !profile.actions.isEmpty {
-            return "设备端动作"
+            return String(localized: "设备端动作")
         }
-        return "当前型号暂无专属能力"
+        return String(localized: "当前型号暂无专属能力")
     }
 
     // MARK: - Thermometer Device Row
@@ -402,7 +402,7 @@ struct UnifiedDeviceListView: View {
                         .background(Capsule().fill(Color.primary.opacity(0.06)))
 
                     if isPrimary {
-                        Text("主显示")
+                        Text(String(localized: "主显示"))
                             .font(.system(size: 8.5, weight: .semibold))
                             .foregroundStyle(Color.blue)
                             .padding(.horizontal, 4)
@@ -498,7 +498,7 @@ struct UnifiedDeviceListView: View {
                     Image(systemName: "dot.radiowaves.left.and.right")
                         .font(.system(size: 10))
                         .foregroundStyle(.cyan)
-                    Text("附近发现的新设备 (\(unaddedBLE.count))")
+                    Text(String(localized: "附近发现的新设备 (\(unaddedBLE.count))"))
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                 }
@@ -514,7 +514,7 @@ struct UnifiedDeviceListView: View {
 
                         Spacer()
 
-                        Button("一键添加") {
+                        Button(String(localized: "一键添加")) {
                             thermometerStore.addFromDiscoveredBLE(bleDev)
                         }
                         .font(.system(size: 10.5, weight: .medium))
@@ -547,7 +547,7 @@ struct UnifiedDeviceListView: View {
                     .frame(width: 16)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("菜单栏显示与外观")
+                    Text(String(localized: "菜单栏显示与外观"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.primary)
                     Text(menuBarSummaryText)
@@ -584,14 +584,14 @@ struct UnifiedDeviceListView: View {
 
     private var menuBarSummaryText: String {
         let preferences = menuBarPreferences.preferences
-        var parts = ["\(preferences.iconStyle.title)图标", preferences.activeColor.title]
+        var parts = [String(localized: "\(preferences.iconStyle.title)图标"), preferences.activeColor.title]
         if thermometerStore.configuration.showInMenuBar {
-            parts.append("\(preferences.thermometerFormat.title)摘要")
+            parts.append(String(localized: "\(preferences.thermometerFormat.title)摘要"))
         } else {
-            parts.append("不显示温湿度")
+            parts.append(String(localized: "不显示温湿度"))
         }
         if preferences.showDelayCountdown {
-            parts.append("延时倒计时")
+            parts.append(String(localized: "延时倒计时"))
         }
         return parts.joined(separator: " · ")
     }
@@ -600,10 +600,10 @@ struct UnifiedDeviceListView: View {
 
     private var toolsRow: some View {
         HStack(spacing: 8) {
-            toolButton(title: "使用统计", icon: "chart.bar.xaxis") {
+            toolButton(title: String(localized: "使用统计"), icon: "chart.bar.xaxis") {
                 onNavigate(.usageStatistics)
             }
-            toolButton(title: "诊断信息", icon: "stethoscope") {
+            toolButton(title: String(localized: "诊断信息"), icon: "stethoscope") {
                 onNavigate(.diagnostics)
             }
         }
@@ -639,10 +639,10 @@ struct UnifiedDeviceListView: View {
     private var hotKeyRow: some View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("全局快捷键")
+                Text(String(localized: "全局快捷键"))
                     .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.primary)
-                Text("在任意应用中切换台灯开关")
+                Text(String(localized: "在任意应用中切换台灯开关"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
             }

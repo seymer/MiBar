@@ -45,9 +45,9 @@ struct LightMenuView: View {
         .overlay {
             if isConfirmingClearConfiguration {
                 MenuBarModal(
-                    title: "删除本机配置",
-                    message: "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。",
-                    confirmTitle: "删除配置",
+                    title: String(localized: "删除本机配置"),
+                    message: String(localized: "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。"),
+                    confirmTitle: String(localized: "删除配置"),
                     isDestructive: true,
                     onCancel: { isConfirmingClearConfiguration = false },
                     onConfirm: {
@@ -115,11 +115,11 @@ struct LightMenuView: View {
                 .foregroundStyle(.orange)
 
             VStack(alignment: .leading, spacing: 1) {
-                Text("台灯离线，可能 IP 已变化")
+                Text(String(localized: "台灯离线，可能 IP 已变化"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.primary)
                     .lineLimit(1)
-                Text("可在局域网内自动查找并更新 IP")
+                Text(String(localized: "可在局域网内自动查找并更新 IP"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
@@ -136,7 +136,7 @@ struct LightMenuView: View {
                             .controlSize(.mini)
                             .scaleEffect(0.7)
                     }
-                    Text(store.isDiscovering ? "查找中…" : "查找设备")
+                    Text(store.isDiscovering ? String(localized: "查找中…") : String(localized: "查找设备"))
                         .font(.system(size: 10.5, weight: .medium))
                         .lineLimit(1)
                 }
@@ -231,7 +231,7 @@ struct LightMenuView: View {
                 store.scheduleBrightness(Int(newValue.rounded()))
             }
         )
-        .help("调节亮度（↑ / ↓，每次 5%）")
+        .help(String(localized: "调节亮度（↑ / ↓，每次 5%）"))
     }
 
     // MARK: - Temperature Section
@@ -260,14 +260,14 @@ struct LightMenuView: View {
                     )
                 }
             )
-            .help("调节色温（← / →，每次 250K）")
+            .help(String(localized: "调节色温（← / →，每次 250K）"))
 
             HStack {
-                colorTempPresetLabel("暖 \(range.lowerBound)K", kelvin: range.lowerBound)
+                colorTempPresetLabel(String(localized: "暖 \(range.lowerBound)K"), kelvin: range.lowerBound)
                 Spacer()
-                colorTempPresetLabel("中性 \(middle)K", kelvin: middle)
+                colorTempPresetLabel(String(localized: "中性 \(middle)K"), kelvin: middle)
                 Spacer()
-                colorTempPresetLabel("冷 \(range.upperBound)K", kelvin: range.upperBound)
+                colorTempPresetLabel(String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound)
             }
             .font(.system(size: 9.5))
         }

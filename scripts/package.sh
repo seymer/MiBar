@@ -87,6 +87,13 @@ done
 
 cd "${PROJECT_DIR}"
 
+# 0. 检查 Xcode 命令行工具
+if ! command -v xcodebuild >/dev/null 2>&1 || [[ "$(xcode-select -p 2>/dev/null || true)" == *CommandLineTools* ]]; then
+    error "未检测到完整的 Xcode 开发环境（当前 xcode-select 指向 CommandLineTools）。"
+    error "请先执行: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+    exit 1
+fi
+
 # 1. 查找签名证书
 info "正在检查代码签名证书..."
 if [[ -n "${CUSTOM_IDENTITY}" ]]; then
@@ -110,11 +117,17 @@ success "使用签名证书: ${SIGNING_IDENTITY}"
 
 # 2. 读取版本号
 info "正在读取应用版本号..."
-VERSION=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/MARKETING_VERSION/ {print $2}' | tr -d '[:space:]')
+VERSION=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/MARKETING_VERSION/ {print $2}' | tr -d '[:space:]' | head -n 1 || true)
+if [[ -z "${VERSION}" ]]; then
+    VERSION=$(grep -m1 'MARKETING_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/' | tr -d '[:space:]' || true)
+fi
 if [[ -z "${VERSION}" ]]; then
     VERSION="1.0"
 fi
-BUILD_NUMBER=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/CURRENT_PROJECT_VERSION/ {print $2}' | tr -d '[:space:]')
+BUILD_NUMBER=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/CURRENT_PROJECT_VERSION/ {print $2}' | tr -d '[:space:]' | head -n 1 || true)
+if [[ -z "${BUILD_NUMBER}" ]]; then
+    BUILD_NUMBER=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*CURRENT_PROJECT_VERSION = ([^;]+);/\1/' | tr -d '[:space:]' || true)
+fi
 if [[ -z "${BUILD_NUMBER}" ]]; then
     BUILD_NUMBER="1"
 fi
@@ -131,18 +144,38 @@ mkdir -p "${BUILD_DIR}" "${APP_EXPORT_DIR}" "${OUTPUT_DIR}"
 
 # 4. 编译 Archive
 info "正在编译并生成 Archive..."
-xcodebuild clean archive \
-    -project "${PROJECT_DIR}/MiBar.xcodeproj" \
-    -scheme "${SCHEME}" \
-    -configuration "${CONFIGURATION}" \
-    -destination "generic/platform=macOS" \
-    -archivePath "${ARCHIVE_PATH}" \
-    CODE_SIGNING_REQUIRED=NO \
-    CODE_SIGN_IDENTITY="" \
-    | xcbeautify 2>/dev/null || true
+BUILD_LOG="${BUILD_DIR}/archive.log"
+set +e
+if command -v xcbeautify >/dev/null 2>&1; then
+    xcodebuild clean archive \
+        -project "${PROJECT_DIR}/MiBar.xcodeproj" \
+        -scheme "${SCHEME}" \
+        -configuration "${CONFIGURATION}" \
+        -destination "generic/platform=macOS" \
+        -archivePath "${ARCHIVE_PATH}" \
+        CODE_SIGNING_REQUIRED=NO \
+        CODE_SIGN_IDENTITY="" \
+        OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
+        2>&1 | tee "${BUILD_LOG}" | xcbeautify
+    BUILD_STATUS=${PIPESTATUS[0]}
+else
+    xcodebuild clean archive \
+        -project "${PROJECT_DIR}/MiBar.xcodeproj" \
+        -scheme "${SCHEME}" \
+        -configuration "${CONFIGURATION}" \
+        -destination "generic/platform=macOS" \
+        -archivePath "${ARCHIVE_PATH}" \
+        CODE_SIGNING_REQUIRED=NO \
+        CODE_SIGN_IDENTITY="" \
+        OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
+        2>&1 | tee "${BUILD_LOG}"
+    BUILD_STATUS=${PIPESTATUS[0]}
+fi
+set -e
 
-if [[ ! -d "${ARCHIVE_PATH}" ]]; then
-    error "Archive 构建失败，未生成 ${ARCHIVE_PATH}"
+if [[ ${BUILD_STATUS} -ne 0 || ! -d "${ARCHIVE_PATH}" ]]; then
+    error "Archive 构建失败（退出码 ${BUILD_STATUS}），未生成 ${ARCHIVE_PATH}"
+    error "构建日志: ${BUILD_LOG}"
     exit 1
 fi
 success "Archive 生成成功: ${ARCHIVE_PATH}"
@@ -247,6 +280,14 @@ if [[ "${FORMAT}" == "zip" || "${FORMAT}" == "all" ]]; then
     create_zip "${ZIP_FILE}" "${APP_PATH}"
 fi
 
+# 8.1 生成 SHA256 校验文件（<文件名>.sha256，便于 Homebrew Cask 与发布校验）
+if [[ -f "${DMG_FILE}" ]]; then
+    (cd "${OUTPUT_DIR}" && shasum -a 256 "$(basename "${DMG_FILE}")" > "$(basename "${DMG_FILE}").sha256")
+fi
+if [[ -f "${ZIP_FILE}" ]]; then
+    (cd "${OUTPUT_DIR}" && shasum -a 256 "$(basename "${ZIP_FILE}")" > "$(basename "${ZIP_FILE}").sha256")
+fi
+
 # 9. 输出结果摘要
 echo ""
 echo -e "${CYAN}${BOLD}======================================================${NC}"
@@ -262,6 +303,7 @@ if [[ -f "${DMG_FILE}" ]]; then
     echo -e "   路径: ${DMG_FILE}"
     echo -e "   大小: ${DMG_SIZE}"
     echo -e "   SHA256: ${DMG_SHA}"
+    echo -e "   校验文件: ${DMG_FILE}.sha256"
     echo ""
 fi
 
@@ -272,6 +314,7 @@ if [[ -f "${ZIP_FILE}" ]]; then
     echo -e "   路径: ${ZIP_FILE}"
     echo -e "   大小: ${ZIP_SIZE}"
     echo -e "   SHA256: ${ZIP_SHA}"
+    echo -e "   校验文件: ${ZIP_FILE}.sha256"
     echo ""
 fi
 

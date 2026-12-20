@@ -131,13 +131,13 @@ final class BluetoothThermometerService: NSObject, @unchecked Sendable {
 
     private func stateDescription(_ state: CBManagerState) -> String {
         switch state {
-        case .unknown: return "unknown (正在初始化)"
-        case .resetting: return "resetting (蓝牙连接重置中)"
-        case .unsupported: return "unsupported (此 Mac 不支持 BLE)"
-        case .unauthorized: return "unauthorized (缺少蓝牙访问权限，请在系统设置-隐私中检查)"
-        case .poweredOff: return "poweredOff (系统蓝牙已关闭，请打开蓝牙)"
-        case .poweredOn: return "poweredOn (正常运行)"
-        @unknown default: return "未知状态 (\(state.rawValue))"
+        case .unknown: return String(localized: "unknown (正在初始化)")
+        case .resetting: return String(localized: "resetting (蓝牙连接重置中)")
+        case .unsupported: return String(localized: "unsupported (此 Mac 不支持 BLE)")
+        case .unauthorized: return String(localized: "unauthorized (缺少蓝牙访问权限，请在系统设置-隐私中检查)")
+        case .poweredOff: return String(localized: "poweredOff (系统蓝牙已关闭，请打开蓝牙)")
+        case .poweredOn: return String(localized: "poweredOn (正常运行)")
+        @unknown default: return String(localized: "未知状态 (\(state.rawValue))")
         }
     }
 }

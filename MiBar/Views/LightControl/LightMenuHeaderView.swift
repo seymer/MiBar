@@ -28,7 +28,7 @@ struct LightMenuHeaderView: View {
                         .frame(width: 6, height: 6)
                 }
 
-                Text(store.isConnected ? "局域网已连接" : store.statusText)
+                Text(store.isConnected ? String(localized: "局域网已连接") : store.statusText)
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(.secondary)
                     .lineLimit(1)

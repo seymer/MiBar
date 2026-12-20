@@ -6,17 +6,17 @@ extension LightModeOption {
     /// 官方模式对应的 SF Symbol 图标。
     var icon: String {
         switch title {
-        case "阅读":
+        case String(localized: "阅读"):
             return "book.fill"
-        case "电脑":
+        case String(localized: "电脑"):
             return "laptopcomputer"
-        case "温馨":
+        case String(localized: "温馨"):
             return "heart.fill"
-        case "休闲":
+        case String(localized: "休闲"):
             return "cup.and.saucer.fill"
-        case "办公":
+        case String(localized: "办公"):
             return "briefcase.fill"
-        case "娱乐":
+        case String(localized: "娱乐"):
             return "gamecontroller.fill"
         default:
             return "slider.horizontal.3"
@@ -26,17 +26,17 @@ extension LightModeOption {
     /// 官方模式对应的磁贴强调色。
     var accentColor: Color {
         switch title {
-        case "阅读":
+        case String(localized: "阅读"):
             return .yellow
-        case "电脑":
+        case String(localized: "电脑"):
             return .cyan
-        case "温馨":
+        case String(localized: "温馨"):
             return .orange
-        case "休闲":
+        case String(localized: "休闲"):
             return .indigo
-        case "办公":
+        case String(localized: "办公"):
             return .green
-        case "娱乐":
+        case String(localized: "娱乐"):
             return .purple
         default:
             return .gray
@@ -166,7 +166,7 @@ struct SceneGlassButton: View {
         .onHover { hovering in
             isHovered = isEnabled && hovering
         }
-        .help(shortcutHint.map { "\(title)（快捷键 \($0)）" } ?? title)
+        .help(shortcutHint.map { String(localized: "\(title)（快捷键 \($0)）") } ?? title)
     }
 }
 

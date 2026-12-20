@@ -10,9 +10,9 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
 
     var title: String {
         switch self {
-        case .bulb: return "灯泡"
-        case .bar: return "灯条"
-        case .dot: return "圆点"
+        case .bulb: return String(localized: "灯泡")
+        case .bar: return String(localized: "灯条")
+        case .dot: return String(localized: "圆点")
         }
     }
 
@@ -46,10 +46,10 @@ nonisolated enum MenuBarActiveColor: String, Codable, Sendable, CaseIterable, Id
 
     var title: String {
         switch self {
-        case .warm: return "暖黄"
-        case .amber: return "琥珀"
-        case .blue: return "天蓝"
-        case .green: return "薄荷"
+        case .warm: return String(localized: "暖黄")
+        case .amber: return String(localized: "琥珀")
+        case .blue: return String(localized: "天蓝")
+        case .green: return String(localized: "薄荷")
         }
     }
 }
@@ -64,9 +64,9 @@ nonisolated enum ThermometerMenuBarFormat: String, Codable, Sendable, CaseIterab
 
     var title: String {
         switch self {
-        case .both: return "温湿度"
-        case .temperature: return "温度"
-        case .humidity: return "湿度"
+        case .both: return String(localized: "温湿度")
+        case .temperature: return String(localized: "温度")
+        case .humidity: return String(localized: "湿度")
         }
     }
 }

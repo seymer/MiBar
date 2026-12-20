@@ -43,7 +43,7 @@ struct DiagnosticsView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("列表")
+                    Text(String(localized: "列表"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -59,7 +59,7 @@ struct DiagnosticsView: View {
 
             Spacer(minLength: 4)
 
-            Text("诊断信息")
+            Text(String(localized: "诊断信息"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -79,7 +79,7 @@ struct DiagnosticsView: View {
                     }
             }
             .buttonStyle(.plain)
-            .help("刷新请求记录")
+            .help(String(localized: "刷新请求记录"))
         }
     }
 
@@ -91,16 +91,16 @@ struct DiagnosticsView: View {
                 Image(systemName: "lightbulb")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text("当前设备")
+                Text(String(localized: "当前设备"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
 
-            infoRow(title: "型号", value: store.model.isEmpty ? "未知" : "\(store.displayName)（\(store.model)）")
-            infoRow(title: "连接", value: connectionText)
-            infoRow(title: "状态", value: stateText)
+            infoRow(title: String(localized: "型号"), value: store.model.isEmpty ? String(localized: "未知") : "\(store.displayName)（\(store.model)）")
+            infoRow(title: String(localized: "连接"), value: connectionText)
+            infoRow(title: String(localized: "状态"), value: stateText)
             if let notice = store.profileResolutionNotice {
-                infoRow(title: "规格解析", value: notice, isWarning: true)
+                infoRow(title: String(localized: "规格解析"), value: notice, isWarning: true)
             }
         }
         .padding(10)
@@ -131,21 +131,21 @@ struct DiagnosticsView: View {
     }
 
     private var connectionText: String {
-        let base = store.isConnected ? "已连接" : "未连接"
-        let offlineSuffix = store.isDeviceOffline ? "（后台同步连续失败）" : ""
+        let base = store.isConnected ? String(localized: "已连接") : String(localized: "未连接")
+        let offlineSuffix = store.isDeviceOffline ? String(localized: "（后台同步连续失败）") : ""
         return base + offlineSuffix
     }
 
     private var stateText: String {
-        let power = store.state.isOn ? "开灯" : "关灯"
+        let power = store.state.isOn ? String(localized: "开灯") : String(localized: "关灯")
         let modeText: String
         if let mode = store.state.mode {
-            modeText = store.profile.modes.first(where: { $0.id == mode })?.title ?? "模式 \(mode)"
+            modeText = store.profile.modes.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
         } else {
-            modeText = "未知"
+            modeText = String(localized: "未知")
         }
-        let delayText = store.state.delayEnabled ? " · 延时剩余 \(store.state.delayRemainMinutes) 分钟" : ""
-        return "\(power) · 亮度 \(store.state.brightness)% · 色温 \(store.state.colorTemperature)K · 模式 \(modeText)\(delayText)"
+        let delayText = store.state.delayEnabled ? String(localized: " · 延时剩余 \(store.state.delayRemainMinutes) 分钟") : ""
+        return String(localized: "\(power) · 亮度 \(store.state.brightness)% · 色温 \(store.state.colorTemperature)K · 模式 \(modeText)\(delayText)")
     }
 
     // MARK: - Actions
@@ -158,7 +158,7 @@ struct DiagnosticsView: View {
                 HStack(spacing: 5) {
                     Image(systemName: "doc.on.doc")
                         .font(.system(size: 10.5, weight: .semibold))
-                    Text(copyFeedback ?? "复制诊断信息")
+                    Text(copyFeedback ?? String(localized: "复制诊断信息"))
                         .font(.system(size: 11, weight: .medium))
                 }
                 .frame(maxWidth: .infinity)
@@ -169,7 +169,7 @@ struct DiagnosticsView: View {
                 MiIODiagnostics.shared.clear()
                 reloadEntries()
             } label: {
-                Text("清空记录")
+                Text(String(localized: "清空记录"))
                     .font(.system(size: 11, weight: .medium))
                     .padding(.horizontal, 8)
             }
@@ -186,17 +186,17 @@ struct DiagnosticsView: View {
                 Image(systemName: "waveform.path.ecg")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text("最近 miIO 请求")
+                Text(String(localized: "最近 miIO 请求"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
-                Text("\(entries.count) 条")
+                Text(String(localized: "\(entries.count) 条"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.tertiary)
             }
 
             if entries.isEmpty {
-                Text("暂无请求记录")
+                Text(String(localized: "暂无请求记录"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
                     .padding(.vertical, 6)
@@ -204,7 +204,7 @@ struct DiagnosticsView: View {
                 ForEach(entries) { entry in
                     entryRow(entry)
                 }
-                Text("仅记录方法、siid/piid、耗时与错误码，不包含 Token。")
+                Text(String(localized: "仅记录方法、siid/piid、耗时与错误码，不包含 Token。"))
                     .font(.system(size: 9))
                     .foregroundStyle(.tertiary)
                     .padding(.top, 2)
@@ -262,10 +262,10 @@ struct DiagnosticsView: View {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(makeReport(), forType: .string)
-        copyFeedback = "已复制"
+        copyFeedback = String(localized: "已复制")
         Task {
             try? await Task.sleep(for: .seconds(1.6))
-            if copyFeedback == "已复制" {
+            if copyFeedback == String(localized: "已复制") {
                 copyFeedback = nil
             }
         }
@@ -279,15 +279,15 @@ struct DiagnosticsView: View {
 
     private var deviceLines: [String] {
         var lines: [String] = [
-            "型号: \(store.model.isEmpty ? "未知" : store.model)",
-            "名称: \(store.displayName)",
-            "IP: \(store.host.isEmpty ? "未配置" : store.host)",
-            "连接: \(connectionText)",
-            "状态: \(stateText)",
-            "延时关灯: \(store.state.delayEnabled ? "剩余 \(store.state.delayRemainMinutes) 分钟（设定 \(store.state.delayMinutes) 分钟）" : "未开启")",
+            String(localized: "型号: \(store.model.isEmpty ? String(localized: "未知") : store.model)"),
+            String(localized: "名称: \(store.displayName)"),
+            "IP: \(store.host.isEmpty ? String(localized: "未配置") : store.host)",
+            String(localized: "连接: \(connectionText)"),
+            String(localized: "状态: \(stateText)"),
+            String(localized: "延时关灯: \(store.state.delayEnabled ? String(localized: "剩余 \(store.state.delayRemainMinutes) 分钟（设定 \(store.state.delayMinutes) 分钟）") : String(localized: "未开启"))"),
         ]
         if let notice = store.profileResolutionNotice {
-            lines.append("规格解析提示: \(notice)")
+            lines.append(String(localized: "规格解析提示: \(notice)"))
         }
         return lines
     }
@@ -295,19 +295,19 @@ struct DiagnosticsView: View {
     private var profileLines: [String] {
         let profile = store.profile
         var lines: [String] = [
-            "色温范围: \(profile.colorTemperatureRange.lowerBound)–\(profile.colorTemperatureRange.upperBound)K",
-            "模式: \(profile.modes.isEmpty ? "无" : profile.modes.map { "\($0.id):\($0.title)" }.joined(separator: ", "))",
-            "延时关灯: \(profile.supportsDelayOff ? "支持" : "不支持")",
+            String(localized: "色温范围: \(profile.colorTemperatureRange.lowerBound)–\(profile.colorTemperatureRange.upperBound)K"),
+            String(localized: "模式: \(profile.modes.isEmpty ? String(localized: "无") : profile.modes.map { "\($0.id):\($0.title)" }.joined(separator: ", "))"),
+            String(localized: "延时关灯: \(profile.supportsDelayOff ? String(localized: "支持") : String(localized: "不支持"))"),
         ]
         var extras: [String] = []
-        if profile.gradientTime != nil { extras.append("渐变时间") }
-        if profile.powerOnState != nil { extras.append("上电状态") }
-        if profile.focusMode != nil { extras.append("专注模式") }
-        if profile.vendor != nil { extras.append("vendor 扩展") }
+        if profile.gradientTime != nil { extras.append(String(localized: "渐变时间")) }
+        if profile.powerOnState != nil { extras.append(String(localized: "上电状态")) }
+        if profile.focusMode != nil { extras.append(String(localized: "专注模式")) }
+        if profile.vendor != nil { extras.append(String(localized: "vendor 扩展")) }
         if !profile.actions.isEmpty {
-            extras.append("设备端动作(\(profile.actions.map(\.id).joined(separator: "/")))")
+            extras.append(String(localized: "设备端动作(\(profile.actions.map(\.id).joined(separator: "/")))"))
         }
-        lines.append("专属能力: \(extras.isEmpty ? "无" : extras.joined(separator: "、"))")
+        lines.append(String(localized: "专属能力: \(extras.isEmpty ? String(localized: "无") : extras.joined(separator: "、"))"))
         return lines
     }
 

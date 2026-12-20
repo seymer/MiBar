@@ -33,6 +33,15 @@ enum HistoryTimeRange: String, CaseIterable, Sendable {
     case last7Days = "7天"
     case last30Days = "30天"
 
+    var title: String {
+        switch self {
+        case .last1Hour: return String(localized: "1小时")
+        case .last24Hours: return String(localized: "24小时")
+        case .last7Days: return String(localized: "7天")
+        case .last30Days: return String(localized: "30天")
+        }
+    }
+
     var timeInterval: TimeInterval {
         switch self {
         case .last1Hour: return 3600

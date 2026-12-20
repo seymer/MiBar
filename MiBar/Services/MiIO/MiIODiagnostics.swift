@@ -41,15 +41,15 @@ nonisolated struct MiIODiagnosticEntry: Identifiable, Sendable, Equatable {
     var outcomeText: String {
         switch outcome {
         case .success:
-            return "成功"
+            return String(localized: "成功")
         case let .deviceError(code, message):
-            return "设备错误 \(code)" + (message.map { "：\($0)" } ?? "")
+            return String(localized: "设备错误 \(code)") + (message.map { "：\($0)" } ?? "")
         case let .clientError(message):
-            return "客户端错误：\(message)"
+            return String(localized: "客户端错误：\(message)")
         case let .transportError(message):
-            return "通信失败：\(message)"
+            return String(localized: "通信失败：\(message)")
         case .cancelled:
-            return "已取消"
+            return String(localized: "已取消")
         }
     }
 }
@@ -175,20 +175,20 @@ nonisolated enum MiIODiagnosticReport {
         clockFormatter.dateFormat = "HH:mm:ss"
 
         var lines: [String] = []
-        lines.append("MiBar 诊断信息")
-        lines.append("生成时间: \(timestampFormatter.string(from: generatedAt))")
-        lines.append("应用版本: \(appVersion)")
-        lines.append("系统版本: \(systemVersion)")
+        lines.append(String(localized: "MiBar 诊断信息"))
+        lines.append(String(localized: "生成时间: \(timestampFormatter.string(from: generatedAt))"))
+        lines.append(String(localized: "应用版本: \(appVersion)"))
+        lines.append(String(localized: "系统版本: \(systemVersion)"))
         lines.append("")
-        lines.append("== 设备 ==")
-        lines.append(contentsOf: deviceLines.isEmpty ? ["(无)"] : deviceLines)
+        lines.append(String(localized: "== 设备 =="))
+        lines.append(contentsOf: deviceLines.isEmpty ? [String(localized: "(无)")] : deviceLines)
         lines.append("")
-        lines.append("== 型号能力 ==")
-        lines.append(contentsOf: profileLines.isEmpty ? ["(无)"] : profileLines)
+        lines.append(String(localized: "== 型号能力 =="))
+        lines.append(contentsOf: profileLines.isEmpty ? [String(localized: "(无)")] : profileLines)
         lines.append("")
-        lines.append("== 最近 miIO 请求（\(entries.count) 条）==")
+        lines.append(String(localized: "== 最近 miIO 请求（\(entries.count) 条）=="))
         if entries.isEmpty {
-            lines.append("(暂无记录)")
+            lines.append(String(localized: "(暂无记录)"))
         } else {
             for entry in entries {
                 let time = clockFormatter.string(from: entry.timestamp)
@@ -196,7 +196,7 @@ nonisolated enum MiIODiagnosticReport {
             }
         }
         lines.append("")
-        lines.append("说明: 本报告仅包含局域网请求元数据与错误码，不包含设备 Token。")
+        lines.append(String(localized: "说明: 本报告仅包含局域网请求元数据与错误码，不包含设备 Token。"))
         return sanitize(lines.joined(separator: "\n"), secrets: secrets)
     }
 }

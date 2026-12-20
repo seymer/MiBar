@@ -57,7 +57,7 @@ nonisolated struct ThermometerReading: Sendable, Equatable {
         return ""
     }
 
-    /// 相对更新时间，例如 "刚刚更新"、"1 分钟前"。
+    /// 相对更新时间，例如 String(localized: "刚刚更新")、"1 分钟前"。
     var relativeTimeString: String {
         Self.relativeTimeString(from: timestamp)
     }
@@ -66,13 +66,13 @@ nonisolated struct ThermometerReading: Sendable, Equatable {
     nonisolated static func relativeTimeString(from timestamp: Date, to now: Date = Date()) -> String {
         let diff = max(0, now.timeIntervalSince(timestamp))
         if diff < 15 {
-            return "刚刚更新"
+            return String(localized: "刚刚更新")
         } else if diff < 60 {
-            return "\(Int(diff)) 秒前"
+            return String(localized: "\(Int(diff)) 秒前")
         } else if diff < 3600 {
-            return "\(Int(diff / 60)) 分钟前"
+            return String(localized: "\(Int(diff / 60)) 分钟前")
         } else {
-            return "\(Int(diff / 3600)) 小时前"
+            return String(localized: "\(Int(diff / 3600)) 小时前")
         }
     }
 }
@@ -87,9 +87,9 @@ nonisolated enum ThermometerModelType: String, Codable, Sendable, CaseIterable {
     var shortName: String {
         switch self {
         case .v3Mini: return "3 mini"
-        case .v3: return "3 代"
-        case .v2: return "2 代"
-        case .custom: return "温湿度计"
+        case .v3: return String(localized: "3 代")
+        case .v2: return String(localized: "2 代")
+        case .custom: return String(localized: "温湿度计")
         }
     }
 
@@ -134,7 +134,7 @@ nonisolated struct ThermometerDevice: Identifiable, Codable, Sendable, Equatable
     var isPrimary: Bool
 
     init(
-        name: String = "米家温湿度计",
+        name: String = String(localized: "米家温湿度计"),
         mac: String = "",
         bindKey: String = "",
         modelType: ThermometerModelType = .v3Mini,
@@ -188,7 +188,7 @@ nonisolated struct ThermometerConfiguration: Codable, Sendable, Equatable {
     init(
         mac: String = "",
         bindKey: String = "",
-        name: String = "米家智能温湿度计 3 mini",
+        name: String = String(localized: "米家智能温湿度计 3 mini"),
         showInMenuBar: Bool = true
     ) {
         self.showInMenuBar = showInMenuBar
@@ -232,7 +232,7 @@ nonisolated struct ThermometerConfiguration: Codable, Sendable, Equatable {
     }
 
     var name: String {
-        get { primaryDevice?.name ?? "米家智能温湿度计" }
+        get { primaryDevice?.name ?? String(localized: "米家智能温湿度计") }
         set {
             if devices.isEmpty {
                 devices.append(ThermometerDevice(name: newValue, isPrimary: true))
@@ -272,10 +272,10 @@ nonisolated struct DiscoveredBLEDevice: Identifiable, Sendable, Equatable {
 
     /// 信号强弱中文描述
     var signalDescription: String {
-        if rssi >= -50 { return "极强" }
-        else if rssi >= -65 { return "良好" }
-        else if rssi >= -80 { return "一般" }
-        else { return "微弱" }
+        if rssi >= -50 { return String(localized: "极强") }
+        else if rssi >= -65 { return String(localized: "良好") }
+        else if rssi >= -80 { return String(localized: "一般") }
+        else { return String(localized: "微弱") }
     }
 }
 

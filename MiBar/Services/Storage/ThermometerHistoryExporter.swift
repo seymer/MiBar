@@ -91,7 +91,7 @@ nonisolated enum ThermometerHistoryExporter {
         let day = LightUsageTracker.dayKey(for: date)
         let safeName = sanitizeFileName(deviceName)
         let safeMAC = mac.replacingOccurrences(of: ":", with: "").uppercased()
-        var parts = ["MiBar", "温湿度"]
+        var parts = ["MiBar", String(localized: "温湿度")]
         if !safeName.isEmpty { parts.append(safeName) }
         if !safeMAC.isEmpty { parts.append(safeMAC) }
         parts.append(day)

@@ -13,13 +13,13 @@ nonisolated enum MiIOSpecError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case let .httpFailure(status):
-            return "MIoT 规格服务请求失败（HTTP \(status)）"
+            return String(localized: "MIoT 规格服务请求失败（HTTP \(status)）")
         case let .invalidResponse(message):
-            return "MIoT 规格解析失败：\(message)"
+            return String(localized: "MIoT 规格解析失败：\(message)")
         case let .modelNotFound(model):
-            return "MIoT 规格库中未找到型号 \(model)"
+            return String(localized: "MIoT 规格库中未找到型号 \(model)")
         case let .unsupportedDevice(model):
-            return "型号 \(model) 不是受支持的灯具"
+            return String(localized: "型号 \(model) 不是受支持的灯具")
         }
     }
 }
@@ -283,7 +283,7 @@ nonisolated struct MiIOSpecValueNode: Decodable, Sendable {
             throw DecodingError.dataCorruptedError(
                 forKey: .value,
                 in: container,
-                debugDescription: "无效的模式值"
+                debugDescription: String(localized: "无效的模式值")
             )
         }
         description = try? container.decodeIfPresent(String.self, forKey: .description)
@@ -333,7 +333,7 @@ nonisolated enum MiIOSpecParser {
         } else if let array = try? decoder.decode([MiIOSpecLossy<MiIOSpecInstanceSummary>].self, from: data) {
             summaries = array.compactMap(\.value)
         } else {
-            throw MiIOSpecError.invalidResponse("设备索引解析失败")
+            throw MiIOSpecError.invalidResponse(String(localized: "设备索引解析失败"))
         }
         var map: [String: String] = [:]
         for summary in summaries {
@@ -351,7 +351,7 @@ nonisolated enum MiIOSpecParser {
         do {
             instance = try JSONDecoder().decode(MiIOSpecInstance.self, from: data)
         } catch {
-            throw MiIOSpecError.invalidResponse("规格 JSON 解析失败")
+            throw MiIOSpecError.invalidResponse(String(localized: "规格 JSON 解析失败"))
         }
         return parseProfile(from: instance, model: model)
     }
@@ -441,7 +441,7 @@ nonisolated enum MiIOSpecParser {
         var modes: [LightModeOption] = []
         for entry in list {
             guard seen.insert(entry.value).inserted else { continue }
-            let title = entry.displayTitle ?? "模式 \(entry.value)"
+            let title = entry.displayTitle ?? String(localized: "模式 \(entry.value)")
             modes.append(LightModeOption(id: entry.value, title: title))
         }
         return modes.sorted { $0.id < $1.id }
@@ -573,17 +573,17 @@ actor MiIOSpecService {
 
     private func fetchInstance(type: String) async throws -> MiIOSpecInstance {
         guard var components = URLComponents(url: instanceBaseURL, resolvingAgainstBaseURL: false) else {
-            throw MiIOSpecError.invalidResponse("无效的规格地址")
+            throw MiIOSpecError.invalidResponse(String(localized: "无效的规格地址"))
         }
         components.queryItems = [URLQueryItem(name: "type", value: type)]
         guard let url = components.url else {
-            throw MiIOSpecError.invalidResponse("无效的规格地址")
+            throw MiIOSpecError.invalidResponse(String(localized: "无效的规格地址"))
         }
         let data = try await fetchData(from: url)
         do {
             return try JSONDecoder().decode(MiIOSpecInstance.self, from: data)
         } catch {
-            throw MiIOSpecError.invalidResponse("规格 JSON 解析失败")
+            throw MiIOSpecError.invalidResponse(String(localized: "规格 JSON 解析失败"))
         }
     }
 

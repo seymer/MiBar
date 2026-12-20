@@ -33,9 +33,9 @@ struct UnifiedScanImportView: View {
     }
 
     private var headerTitle: String {
-        if hasDiscoveredItems { return "选择要添加的设备" }
-        if isChoosingMethod { return "添加设备" }
-        return "米家扫码获取"
+        if hasDiscoveredItems { return String(localized: "选择要添加的设备") }
+        if isChoosingMethod { return String(localized: "添加设备") }
+        return String(localized: "米家扫码获取")
     }
 
     var body: some View {
@@ -85,7 +85,7 @@ struct UnifiedScanImportView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("列表")
+                        Text(String(localized: "列表"))
                             .font(.system(size: 12, weight: .medium))
                     }
                     .foregroundStyle(.primary)
@@ -121,8 +121,8 @@ struct UnifiedScanImportView: View {
             methodOptionButton(
                 option: .manual,
                 icon: "keyboard",
-                title: "手动输入 IP / Token",
-                subtitle: "本地直连，不联网；需要台灯的 IPv4 地址和 32 位 Token"
+                title: String(localized: "手动输入 IP / Token"),
+                subtitle: String(localized: "本地直连，不联网；需要台灯的 IPv4 地址和 32 位 Token")
             ) {
                 store.cancelCloudQRLogin(silent: true)
                 withAnimation { onManualEntry() }
@@ -131,8 +131,8 @@ struct UnifiedScanImportView: View {
             methodOptionButton(
                 option: .qr,
                 icon: "qrcode.viewfinder",
-                title: "米家扫码获取",
-                subtitle: "用米家 App 扫码临时登录，自动读取账号下的台灯 Token 与温湿度计 BindKey"
+                title: String(localized: "米家扫码获取"),
+                subtitle: String(localized: "用米家 App 扫码临时登录，自动读取账号下的台灯 Token 与温湿度计 BindKey")
             ) {
                 store.startCloudQRLogin()
             }
@@ -218,11 +218,11 @@ struct UnifiedScanImportView: View {
                     Spacer()
                 }
 
-                Text("请使用米家 App 扫码并确认登录")
+                Text(String(localized: "请使用米家 App 扫码并确认登录"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.primary)
 
-                Text("系统将自动读取你名下的台灯与温湿度计密钥")
+                Text(String(localized: "系统将自动读取你名下的台灯与温湿度计密钥"))
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
@@ -230,10 +230,10 @@ struct UnifiedScanImportView: View {
         } else if store.isCloudLoginActive {
             // 尚未拿到二维码（申请中）或授权成功后正在读取设备。
             VStack(alignment: .leading, spacing: 6) {
-                Text("米家扫码获取")
+                Text(String(localized: "米家扫码获取"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.primary)
-                Text(store.qrLoginURL == nil ? "正在向小米申请二维码…" : "授权成功，正在读取账号下的设备…")
+                Text(store.qrLoginURL == nil ? String(localized: "正在向小米申请二维码…") : String(localized: "授权成功，正在读取账号下的设备…"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -241,10 +241,10 @@ struct UnifiedScanImportView: View {
             .padding(.vertical, 2)
         } else {
             VStack(alignment: .leading, spacing: 6) {
-                Text("米家扫码获取")
+                Text(String(localized: "米家扫码获取"))
                     .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.primary)
-                Text("请使用米家 App 扫描二维码并确认登录，系统会临时读取账号下的台灯与温湿度计信息。")
+                Text(String(localized: "请使用米家 App 扫描二维码并确认登录，系统会临时读取账号下的台灯与温湿度计信息。"))
                     .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -289,7 +289,7 @@ struct UnifiedScanImportView: View {
 
     private var candidatesSelectionList: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("请选择需要添加的设备：")
+            Text(String(localized: "请选择需要添加的设备："))
                 .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.primary)
                 .padding(.top, 4)
@@ -304,7 +304,7 @@ struct UnifiedScanImportView: View {
                         Text(light.name)
                             .font(.system(size: 11.5, weight: .medium))
                             .lineLimit(1)
-                        Text(light.localIP.isEmpty ? "由米家云端提供" : light.localIP)
+                        Text(light.localIP.isEmpty ? String(localized: "由米家云端提供") : light.localIP)
                             .font(.system(size: 9.5))
                             .foregroundStyle(.secondary)
                             .lineLimit(1)
@@ -313,11 +313,11 @@ struct UnifiedScanImportView: View {
                     Spacer()
 
                     if isAdded {
-                        Text("已添加")
+                        Text(String(localized: "已添加"))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     } else {
-                        Button("添加") {
+                        Button(String(localized: "添加")) {
                             Task {
                                 await store.importCloudDevice(light)
                                 withAnimation { onDeviceAdded() }
@@ -355,11 +355,11 @@ struct UnifiedScanImportView: View {
                     Spacer()
 
                     if isAdded {
-                        Text("已添加")
+                        Text(String(localized: "已添加"))
                             .font(.system(size: 10))
                             .foregroundStyle(.secondary)
                     } else {
-                        Button("添加") {
+                        Button(String(localized: "添加")) {
                             thermometerStore.addFromCloudRecord(record)
                             withAnimation { onDeviceAdded() }
                         }
@@ -375,7 +375,7 @@ struct UnifiedScanImportView: View {
                 Button {
                     withAnimation { onBack() }
                 } label: {
-                    Text("进入列表")
+                    Text(String(localized: "进入列表"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MiBarSecondaryButtonStyle())
@@ -395,7 +395,7 @@ struct UnifiedScanImportView: View {
                             store.markExternalBrowserLoginOpened()
                             NSWorkspace.shared.open(loginURL)
                         } label: {
-                            Label("浏览器打开", systemImage: "safari")
+                            Label(String(localized: "浏览器打开"), systemImage: "safari")
                                 .frame(maxWidth: .infinity)
                         }
                         .buttonStyle(MiBarSecondaryButtonStyle())
@@ -404,7 +404,7 @@ struct UnifiedScanImportView: View {
                     Button {
                         store.cancelCloudQRLogin(silent: true)
                     } label: {
-                        Text("取消")
+                        Text(String(localized: "取消"))
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(MiBarSecondaryButtonStyle())
@@ -413,7 +413,7 @@ struct UnifiedScanImportView: View {
                 Button {
                     store.startCloudQRLogin()
                 } label: {
-                    Label("重新扫码", systemImage: "qrcode.viewfinder")
+                    Label(String(localized: "重新扫码"), systemImage: "qrcode.viewfinder")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MiBarPrimaryButtonStyle())
@@ -422,7 +422,7 @@ struct UnifiedScanImportView: View {
                     store.cancelCloudQRLogin(silent: true)
                     withAnimation { onManualEntry() }
                 } label: {
-                    Label("手动输入 IP / Token（本地直连）", systemImage: "keyboard")
+                    Label(String(localized: "手动输入 IP / Token（本地直连）"), systemImage: "keyboard")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MiBarSecondaryButtonStyle())

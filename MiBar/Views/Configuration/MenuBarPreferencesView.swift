@@ -12,6 +12,10 @@ struct MenuBarPreferencesView: View {
         preferencesStore.preferences
     }
 
+    private var syncStore: PreferencesSyncStore {
+        .shared
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             headerBar
@@ -21,9 +25,13 @@ struct MenuBarPreferencesView: View {
                     thermometerSection
                     iconSection
                     delaySection
+                    syncSection
                 }
             }
             .frame(maxHeight: 420)
+        }
+        .task {
+            syncStore.refreshAvailability()
         }
     }
 
@@ -37,7 +45,7 @@ struct MenuBarPreferencesView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("列表")
+                    Text(String(localized: "列表"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -53,7 +61,7 @@ struct MenuBarPreferencesView: View {
 
             Spacer(minLength: 4)
 
-            Text("菜单栏显示与外观")
+            Text(String(localized: "菜单栏显示与外观"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -68,13 +76,13 @@ struct MenuBarPreferencesView: View {
     // MARK: - 温湿度摘要
 
     private var thermometerSection: some View {
-        sectionCard(title: "温湿度摘要", icon: "thermometer.medium") {
+        sectionCard(title: String(localized: "温湿度摘要"), icon: "thermometer.medium") {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("在菜单栏显示主设备温湿度")
+                    Text(String(localized: "在菜单栏显示主设备温湿度"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.primary)
-                    Text("在顶部状态栏图标旁常驻呈现温湿度数值")
+                    Text(String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.secondary)
                 }
@@ -94,11 +102,11 @@ struct MenuBarPreferencesView: View {
             }
 
             HStack(spacing: 8) {
-                Text("摘要格式")
+                Text(String(localized: "摘要格式"))
                     .font(.system(size: 11))
                     .foregroundStyle(thermometerStore.configuration.showInMenuBar ? .primary : .secondary)
                 Spacer(minLength: 6)
-                Picker("摘要格式", selection: Binding(
+                Picker(String(localized: "摘要格式"), selection: Binding(
                     get: { preferences.thermometerFormat },
                     set: { newValue in
                         preferencesStore.update { $0.thermometerFormat = newValue }
@@ -115,7 +123,7 @@ struct MenuBarPreferencesView: View {
                 .disabled(!thermometerStore.configuration.showInMenuBar)
             }
 
-            Text("示例：\(sampleSummary)")
+            Text(String(localized: "示例：\(sampleSummary)"))
                 .font(.system(size: 9.5, design: .rounded))
                 .foregroundStyle(.tertiary)
         }
@@ -130,13 +138,13 @@ struct MenuBarPreferencesView: View {
     // MARK: - 图标与配色
 
     private var iconSection: some View {
-        sectionCard(title: "菜单栏图标", icon: "lightbulb") {
+        sectionCard(title: String(localized: "菜单栏图标"), icon: "lightbulb") {
             HStack(spacing: 8) {
-                Text("图标样式")
+                Text(String(localized: "图标样式"))
                     .font(.system(size: 11))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 6)
-                Picker("图标样式", selection: Binding(
+                Picker(String(localized: "图标样式"), selection: Binding(
                     get: { preferences.iconStyle },
                     set: { newValue in
                         preferencesStore.update { $0.iconStyle = newValue }
@@ -153,7 +161,7 @@ struct MenuBarPreferencesView: View {
             }
 
             HStack(spacing: 8) {
-                Text("开灯配色")
+                Text(String(localized: "开灯配色"))
                     .font(.system(size: 11))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 6)
@@ -186,7 +194,7 @@ struct MenuBarPreferencesView: View {
                 }
             }
 
-            Text("仅影响菜单栏开灯时的图标颜色；关灯时始终跟随系统深浅色。")
+            Text(String(localized: "仅影响菜单栏开灯时的图标颜色；关灯时始终跟随系统深浅色。"))
                 .font(.system(size: 9.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -196,13 +204,13 @@ struct MenuBarPreferencesView: View {
     // MARK: - 延时倒计时
 
     private var delaySection: some View {
-        sectionCard(title: "延时关灯", icon: "timer") {
+        sectionCard(title: String(localized: "延时关灯"), icon: "timer") {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("在菜单栏显示剩余分钟")
+                    Text(String(localized: "在菜单栏显示剩余分钟"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.primary)
-                    Text("延时关灯开启时在图标旁显示剩余时间")
+                    Text(String(localized: "延时关灯开启时在图标旁显示剩余时间"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.secondary)
                 }
@@ -218,10 +226,56 @@ struct MenuBarPreferencesView: View {
                 .controlSize(.mini)
             }
 
-            Text("延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。")
+            Text(String(localized: "延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。"))
                 .font(.system(size: 9.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    // MARK: - 跨设备同步
+
+    private var syncSection: some View {
+        sectionCard(title: String(localized: "跨设备同步"), icon: "icloud") {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(String(localized: "iCloud 偏好同步"))
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(syncStore.isCloudAvailable ? .primary : .secondary)
+                    Text(syncStatusText)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 6)
+                Toggle("", isOn: Binding(
+                    get: { syncStore.isEnabled && syncStore.isCloudAvailable },
+                    set: { syncStore.setEnabled($0) }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.mini)
+                .disabled(!syncStore.isCloudAvailable)
+            }
+
+            Text(String(localized: "仅同步菜单栏显示偏好与全局快捷键；不包含台灯 Token、设备 IP、温湿度计密钥与历史数据。"))
+                .font(.system(size: 9.5))
+                .foregroundStyle(.tertiary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var syncStatusText: String {
+        switch syncStore.state {
+        case .unavailable:
+            return String(localized: "当前构建未启用 iCloud 能力，偏好同步不可用")
+        case .disabled:
+            return String(localized: "已关闭")
+        case .enabled(let lastSyncedAt):
+            if let lastSyncedAt {
+                return String(localized: "已开启 · 最近同步 \(lastSyncedAt.formatted(date: .omitted, time: .shortened))")
+            }
+            return String(localized: "已开启")
         }
     }
 

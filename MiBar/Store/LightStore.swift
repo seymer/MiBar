@@ -11,9 +11,9 @@ nonisolated enum LightConfigurationError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidHost:
-            return "请输入有效的 IPv4 地址，例如 192.168.1.100"
+            return String(localized: "请输入有效的 IPv4 地址，例如 192.168.1.100")
         case .invalidToken:
-            return "Token 应为 32 位十六进制字符"
+            return String(localized: "Token 应为 32 位十六进制字符")
         }
     }
 }
@@ -25,7 +25,7 @@ final class LightStore {
     var tokenHex: String
     var model: String
     var state = LightState()
-    var statusText = "尚未连接"
+    var statusText = String(localized: "尚未连接")
     var isConnected = false
     var isWorking = false
     var isEditingConfiguration: Bool
@@ -206,7 +206,7 @@ final class LightStore {
             state = LightState()
             resetResolvedProfile()
             lastRefreshAt = .distantPast
-            statusText = "尚未连接"
+            statusText = String(localized: "尚未连接")
             host = normalizedHost
             tokenHex = normalizedToken
             model = ""
@@ -281,7 +281,7 @@ final class LightStore {
         UserDefaults.standard.removeObject(forKey: "deviceHost")
         LocalConfigStore.deleteToken()
         LocalConfigStore.deleteDeviceModel()
-        statusText = "已删除本机配置"
+        statusText = String(localized: "已删除本机配置")
         logger.info("✅ [LightStore] 已成功清除本地配置")
     }
 
@@ -308,7 +308,7 @@ final class LightStore {
             state = LightState()
             resetResolvedProfile()
             lastRefreshAt = .distantPast
-            statusText = "请先填写设备配置"
+            statusText = String(localized: "请先填写设备配置")
             host = normalizedIP
             tokenHex = normalizedToken
             model = normalizedModel
@@ -320,7 +320,7 @@ final class LightStore {
                 LocalConfigStore.deleteToken()
             }
             LocalConfigStore.saveDeviceModel(normalizedModel)
-            cloudLoginStatus = "已导入 \(device.name) 的 token，请填写有效的 IPv4 地址后保存"
+            cloudLoginStatus = String(localized: "已导入 \(device.name) 的 token，请填写有效的 IPv4 地址后保存")
             return
         }
 
@@ -331,7 +331,7 @@ final class LightStore {
                 model: normalizedModel,
                 dismissConfiguration: false
             )
-            cloudLoginStatus = "已导入 \(device.name)"
+            cloudLoginStatus = String(localized: "已导入 \(device.name)")
             await refresh()
         } catch {
             host = normalizedIP
@@ -339,7 +339,7 @@ final class LightStore {
             model = normalizedModel
             isEditingConfiguration = true
             LocalConfigStore.saveDeviceModel(normalizedModel)
-            cloudLoginStatus = "已填入 \(device.name) 的 IP 和 token，请点击保存并连接"
+            cloudLoginStatus = String(localized: "已填入 \(device.name) 的 IP 和 token，请点击保存并连接")
             logger.error("❌ [LightStore] 导入云端台灯失败: \(error.localizedDescription)")
             show(error)
         }
@@ -359,7 +359,7 @@ final class LightStore {
         qrLoginURL = nil
         cloudDevices = []
         scannedCloudThermometers = []
-        cloudLoginStatus = "正在向小米获取二维码…"
+        cloudLoginStatus = String(localized: "正在向小米获取二维码…")
         isCloudLoginActive = true
         isWaitingExternalBrowserLogin = false
         cloudLoginTask = Task { [weak self] in
@@ -386,7 +386,7 @@ final class LightStore {
         qrLoginURL = nil
         cloudDevices = []
         scannedCloudThermometers = []
-        cloudLoginStatus = silent ? "" : "扫码登录已取消"
+        cloudLoginStatus = silent ? "" : String(localized: "扫码登录已取消")
         isCloudLoginActive = false
         isWaitingExternalBrowserLogin = false
     }
@@ -395,13 +395,13 @@ final class LightStore {
     func refresh() async {
         guard let client else {
             isEditingConfiguration = true
-            statusText = "请先填写设备配置"
+            statusText = String(localized: "请先填写设备配置")
             logger.warning("⚠️ [LightStore] 尝试刷新但客户端未初始化 (client == nil)")
             return
         }
         lastRefreshAt = Date()
         logger.info("🔄 [LightStore] 开始刷新台灯状态...")
-        beginOperation(message: "正在连接…")
+        beginOperation(message: String(localized: "正在连接…"))
         defer { endOperation() }
         // 首次连接先识别型号，动态型号再解析规格，确保后续读取使用正确的 siid/piid 与能力。
         if model.isEmpty {
@@ -424,7 +424,7 @@ final class LightStore {
             state = fresh
             consecutiveSyncFailures = 0
             isConnected = true
-            statusText = "已通过局域网连接"
+            statusText = String(localized: "已通过局域网连接")
             logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
             syncDelayRefreshTask()
             syncDelayReminder()
@@ -489,7 +489,7 @@ final class LightStore {
         } catch {
             guard LightHardwareModel.normalize(model) == normalizedModel else { return }
             resolvedProfile = nil
-            profileResolutionNotice = "未获取到该型号的 MIoT 规格，部分功能不可用（仅支持开关/亮度/色温）"
+            profileResolutionNotice = String(localized: "未获取到该型号的 MIoT 规格，部分功能不可用（仅支持开关/亮度/色温）")
             logger.warning("⚠️ [LightStore] 解析型号规格失败: model=\(normalizedModel), \(error.localizedDescription)")
         }
     }
@@ -506,14 +506,14 @@ final class LightStore {
     /// 切换台灯电源，并只在设备确认后更新界面状态。
     func setPower(_ isOn: Bool) async {
         guard let client else { return }
-        beginOperation(message: isOn ? "正在开灯…" : "正在关灯…")
+        beginOperation(message: isOn ? String(localized: "正在开灯…") : String(localized: "正在关灯…"))
         defer { endOperation() }
         do {
             try await client.setPower(isOn, profile: profile)
             state.isOn = isOn
             isConnected = true
             lastRefreshAt = Date()
-            statusText = isOn ? "台灯已开启" : "台灯已关闭"
+            statusText = isOn ? String(localized: "台灯已开启") : String(localized: "台灯已关闭")
             if !isOn {
                 // 提前关灯时撤销尚未触发的延时提醒（设备通常也会同步取消延时）。
                 resetDelayReminder()
@@ -584,13 +584,13 @@ final class LightStore {
         let needsPowerOn = !state.isOn
         let previousMode = state.mode
         let previousPower = state.isOn
-        let title = profile.modes.first(where: { $0.id == value })?.title ?? "灯光模式"
+        let title = profile.modes.first(where: { $0.id == value })?.title ?? String(localized: "灯光模式")
         state.mode = value
         state.isOn = true
 
         modeTask = Task { [weak self] in
             guard let self, let client = self.client else { return }
-            self.beginOperation(message: "正在切换到\(title)…")
+            self.beginOperation(message: String(localized: "正在切换到\(title)…"))
             defer { self.endOperation() }
             var didTurnOn = false
             do {
@@ -635,14 +635,14 @@ final class LightStore {
     /// 将最终亮度写入设备，并阻止旧任务覆盖新状态。
     private func commitBrightness(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == brightnessRevision, let client else { return }
-        beginOperation(message: "正在调整亮度…")
+        beginOperation(message: String(localized: "正在调整亮度…"))
         defer { endOperation() }
         do {
             try await client.setBrightness(value, profile: profile, resetMode: resetMode)
             guard revision == brightnessRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "亮度 \(value)%"
+            statusText = String(localized: "亮度 \(value)%")
         } catch {
             guard revision == brightnessRevision else { return }
             show(error)
@@ -652,14 +652,14 @@ final class LightStore {
     /// 将最终色温写入设备，并阻止旧任务覆盖新状态。
     private func commitColorTemperature(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == temperatureRevision, let client else { return }
-        beginOperation(message: "正在调整色温…")
+        beginOperation(message: String(localized: "正在调整色温…"))
         defer { endOperation() }
         do {
             try await client.setColorTemperature(value, profile: profile, resetMode: resetMode)
             guard revision == temperatureRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "色温 \(value)K"
+            statusText = String(localized: "色温 \(value)K")
         } catch {
             guard revision == temperatureRevision else { return }
             show(error)
@@ -674,7 +674,7 @@ final class LightStore {
         let clamped = min(max(minutes, 1), 60)
         delayRevision += 1
         let revision = delayRevision
-        beginOperation(message: "正在开启延时关灯…")
+        beginOperation(message: String(localized: "正在开启延时关灯…"))
         defer { endOperation() }
         do {
             try await client.setDelayOff(minutes: clamped, profile: profile)
@@ -684,7 +684,7 @@ final class LightStore {
             state.delayRemainMinutes = clamped
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "\(clamped) 分钟后关灯"
+            statusText = String(localized: "\(clamped) 分钟后关灯")
             syncDelayRefreshTask()
             syncDelayReminder()
         } catch {
@@ -698,7 +698,7 @@ final class LightStore {
         guard let client, profile.supportsDelayOff else { return }
         delayRevision += 1
         let revision = delayRevision
-        beginOperation(message: "正在取消延时关灯…")
+        beginOperation(message: String(localized: "正在取消延时关灯…"))
         defer { endOperation() }
         do {
             try await client.cancelDelayOff(profile: profile)
@@ -707,7 +707,7 @@ final class LightStore {
             state.delayRemainMinutes = 0
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "已取消延时关灯"
+            statusText = String(localized: "已取消延时关灯")
             stopDelayRefreshTask()
             resetDelayReminder()
         } catch {
@@ -787,14 +787,14 @@ final class LightStore {
     /// 当前模式名称（用于使用统计）；未读取到模式时返回 nil。
     private var currentModeTitle: String? {
         guard let mode = state.mode else { return nil }
-        return profile.modes.first(where: { $0.id == mode })?.title ?? "模式 \(mode)"
+        return profile.modes.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
     }
 
     /// 记录一次开灯/模式采样（约每 5 秒一次，用于近似使用统计）。
     private func recordUsageSample() {
         LightUsageStore.shared.recordSample(
             isOn: state.isOn,
-            modeTitle: state.isOn ? (currentModeTitle ?? "未识别模式") : nil,
+            modeTitle: state.isOn ? (currentModeTitle ?? String(localized: "未识别模式")) : nil,
             at: Date()
         )
     }
@@ -812,14 +812,14 @@ final class LightStore {
         state.offGradientTime = targetOff
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: "正在设置渐变时间…")
+        beginOperation(message: String(localized: "正在设置渐变时间…"))
         defer { endOperation() }
         do {
             try await client.setGradientTime(on: targetOn, off: targetOff, profile: profile)
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "渐变时间已更新"
+            statusText = String(localized: "渐变时间已更新")
         } catch {
             guard revision == settingsRevision else { return }
             state.onGradientTime = previousOn
@@ -835,14 +835,14 @@ final class LightStore {
         state.powerOnState = value
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: "正在设置上电状态…")
+        beginOperation(message: String(localized: "正在设置上电状态…"))
         defer { endOperation() }
         do {
             try await client.setPowerOnState(value, profile: profile)
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "上电状态已更新"
+            statusText = String(localized: "上电状态已更新")
         } catch {
             guard revision == settingsRevision else { return }
             state.powerOnState = previous
@@ -872,7 +872,7 @@ final class LightStore {
         state.focusRecycleCount = targetRecycle
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: targetEnabled ? "正在开启专注模式…" : "正在设置专注模式…")
+        beginOperation(message: targetEnabled ? String(localized: "正在开启专注模式…") : String(localized: "正在设置专注模式…"))
         defer { endOperation() }
         do {
             try await client.setFocusMode(
@@ -885,7 +885,7 @@ final class LightStore {
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = targetEnabled ? "专注模式已开启" : "专注模式已关闭"
+            statusText = targetEnabled ? String(localized: "专注模式已开启") : String(localized: "专注模式已关闭")
         } catch {
             guard revision == settingsRevision else { return }
             state.focusModeEnabled = previousEnabled
@@ -903,14 +903,14 @@ final class LightStore {
         state.saveStateEnabled = enabled
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: "正在设置断电记忆…")
+        beginOperation(message: String(localized: "正在设置断电记忆…"))
         defer { endOperation() }
         do {
             try await client.setSaveState(enabled, profile: profile)
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = enabled ? "已开启断电记忆" : "已关闭断电记忆"
+            statusText = enabled ? String(localized: "已开启断电记忆") : String(localized: "已关闭断电记忆")
         } catch {
             guard revision == settingsRevision else { return }
             state.saveStateEnabled = previous
@@ -930,14 +930,14 @@ final class LightStore {
         state.doubleClickMode = targetMode
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: "正在设置双击行为…")
+        beginOperation(message: String(localized: "正在设置双击行为…"))
         defer { endOperation() }
         do {
             try await client.setDoubleClick(enabled: targetEnabled, mode: targetMode, profile: profile)
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "双击行为已更新"
+            statusText = String(localized: "双击行为已更新")
         } catch {
             guard revision == settingsRevision else { return }
             state.doubleClickEnabled = previousEnabled
@@ -960,7 +960,7 @@ final class LightStore {
         state.pomodoroBreakMinutes = targetBreak
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: targetEnabled ? "正在开启番茄钟…" : "正在设置番茄钟…")
+        beginOperation(message: targetEnabled ? String(localized: "正在开启番茄钟…") : String(localized: "正在设置番茄钟…"))
         defer { endOperation() }
         do {
             try await client.setPomodoro(
@@ -972,7 +972,7 @@ final class LightStore {
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = targetEnabled ? "番茄钟已开启" : "番茄钟已关闭"
+            statusText = targetEnabled ? String(localized: "番茄钟已开启") : String(localized: "番茄钟已关闭")
         } catch {
             guard revision == settingsRevision else { return }
             state.pomodoroEnabled = previousEnabled
@@ -1000,14 +1000,14 @@ final class LightStore {
         state.customModes = modes
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: "正在保存自定义模式…")
+        beginOperation(message: String(localized: "正在保存自定义模式…"))
         defer { endOperation() }
         do {
             try await client.setCustomMode(brightness: targetBrightness, temperature: targetTemperature, capability: capability)
             guard revision == settingsRevision else { return }
             isConnected = true
             lastRefreshAt = Date()
-            statusText = "自定义模式 \(id) 已保存"
+            statusText = String(localized: "自定义模式 \(id) 已保存")
         } catch {
             guard revision == settingsRevision else { return }
             state.customModes = previousModes
@@ -1018,13 +1018,13 @@ final class LightStore {
     /// 执行设备端无参动作（当前用于验证 toggle），完成后刷新完整状态。
     func performDeviceAction(_ actionID: String) async {
         guard let client, let action = profile.actions.first(where: { $0.id == actionID }) else { return }
-        beginOperation(message: "正在执行设备动作…")
+        beginOperation(message: String(localized: "正在执行设备动作…"))
         defer { endOperation() }
         do {
             try await client.performAction(action)
             await refresh()
             if isConnected {
-                statusText = "已执行设备动作：\(actionID)"
+                statusText = String(localized: "已执行设备动作：\(actionID)")
             }
         } catch {
             show(error)
@@ -1123,7 +1123,7 @@ final class LightStore {
         isDiscovering = true
         defer { isDiscovering = false }
         if !silent {
-            beginOperation(message: "正在查找台灯…")
+            beginOperation(message: String(localized: "正在查找台灯…"))
         }
         defer {
             if !silent {
@@ -1143,7 +1143,7 @@ final class LightStore {
         }
         guard let foundHost else {
             if !silent {
-                statusText = "未找到台灯，请检查同一局域网或重新扫码"
+                statusText = String(localized: "未找到台灯，请检查同一局域网或重新扫码")
                 isConnected = false
             }
             logger.warning("⚠️ [LightStore] 自动发现未找到台灯")
@@ -1164,8 +1164,8 @@ final class LightStore {
             await refresh()
             if isConnected {
                 statusText = foundHost == previousHost
-                    ? "已找到台灯，连接正常"
-                    : "已找到台灯，IP 已更新为 \(foundHost)"
+                    ? String(localized: "已找到台灯，连接正常")
+                    : String(localized: "已找到台灯，IP 已更新为 \(foundHost)")
                 return true
             }
             return false
@@ -1209,7 +1209,7 @@ final class LightStore {
         lastRefreshAt = .distantPast
         state = LightState()
         resetResolvedProfile()
-        statusText = "未配置"
+        statusText = String(localized: "未配置")
         logger.info("🗑️ [LightStore] 已移除台灯设备配置")
     }
 
@@ -1240,13 +1240,13 @@ final class LightStore {
             guard generation == cloudLoginGeneration else { return }
             qrImageData = challenge.imageData
             qrLoginURL = challenge.loginURL
-            cloudLoginStatus = "等待扫码确认…"
+            cloudLoginStatus = String(localized: "等待扫码确认…")
 
             let cloudSession = try await cloudClient.waitForAuthorization(challenge)
             guard generation == cloudLoginGeneration else { return }
             // 二维码已完成授权，清掉二维码并进入读取设备阶段。
             qrImageData = nil
-            cloudLoginStatus = "授权成功，正在读取设备…"
+            cloudLoginStatus = String(localized: "授权成功，正在读取设备…")
 
             let devices = try await cloudClient.fetchDevices(using: cloudSession)
             guard generation == cloudLoginGeneration else { return }
@@ -1300,7 +1300,7 @@ final class LightStore {
                 LocalConfigStore.saveCachedCloudThermometers(records)
                 onCloudThermometersDiscovered?(records)
             }
-            cloudLoginStatus = "已获取到设备列表，请选择要添加的设备"
+            cloudLoginStatus = String(localized: "已获取到设备列表，请选择要添加的设备")
         } catch {
             guard generation == cloudLoginGeneration else { return }
             qrImageData = nil

@@ -13,7 +13,7 @@ struct HotKeyRecorderButton: View {
 
     private var warningMessage: String? {
         if let hintMessage { return hintMessage }
-        if center.registrationFailed { return "该组合可能已被系统或其他应用占用" }
+        if center.registrationFailed { return String(localized: "该组合可能已被系统或其他应用占用") }
         return nil
     }
 
@@ -21,14 +21,14 @@ struct HotKeyRecorderButton: View {
         VStack(alignment: .trailing, spacing: 4) {
             HStack(spacing: 6) {
                 if !isRecording, center.shortcut != .default {
-                    Button("恢复默认") {
+                    Button(String(localized: "恢复默认")) {
                         hintMessage = nil
                         center.updateShortcut(.default)
                     }
                     .font(.system(size: 9.5))
                     .foregroundStyle(.secondary)
                     .buttonStyle(.plain)
-                    .help("恢复默认快捷键 \(HotKeyShortcut.default.displayString)")
+                    .help(String(localized: "恢复默认快捷键 \(HotKeyShortcut.default.displayString)"))
                 }
 
                 Button {
@@ -37,7 +37,7 @@ struct HotKeyRecorderButton: View {
                     HStack(spacing: 4) {
                         Image(systemName: isRecording ? "record.circle" : "keyboard")
                             .font(.system(size: 10, weight: .semibold))
-                        Text(isRecording ? "请按新组合…" : center.shortcut.displayString)
+                        Text(isRecording ? String(localized: "请按新组合…") : center.shortcut.displayString)
                             .font(.system(size: 11, weight: .medium, design: .rounded))
                             .monospacedDigit()
                             .lineLimit(1)
@@ -70,7 +70,7 @@ struct HotKeyRecorderButton: View {
                 }
                 .buttonStyle(.plain)
                 .onHover { isHovered = $0 }
-                .help("点击后按下新的组合键，Esc 取消")
+                .help(String(localized: "点击后按下新的组合键，Esc 取消"))
             }
 
             if let warningMessage {
@@ -121,13 +121,13 @@ struct HotKeyRecorderButton: View {
             return nil
         }
         guard let shortcut = HotKeyShortcut(event: event) else {
-            hintMessage = "请至少按住一个修饰键（⌘ ⌥ ⌃ ⇧），或使用 F1–F20"
+            hintMessage = String(localized: "请至少按住一个修饰键（⌘ ⌥ ⌃ ⇧），或使用 F1–F20")
             return nil
         }
         let succeeded = center.updateShortcut(shortcut)
         stopRecording()
         if !succeeded {
-            hintMessage = "该组合可能已被占用，已保留原快捷键"
+            hintMessage = String(localized: "该组合可能已被占用，已保留原快捷键")
         }
         return nil
     }

@@ -64,6 +64,10 @@
 - 🧩 **更多型号自动适配**：
   - 手动填写 IP + Token 或米家扫码添加非内置灯具型号时，自动从公开的 miot-spec.org 拉取 MIoT 规格（仅公开元数据，控制仍纯局域网），解析基础开关/亮度/色温属性位置、色温范围、官方模式与延时关灯能力。
   - 规格按型号缓存到本地（设备索引 7 天、型号配置 30 天），离线时使用缓存或内置能力；解析失败回退基础 light 服务（siid 2 / piid 1-3）并提示「部分功能不可用」，可在设备页手动重试。
+- 🧷 **桌面小组件**：内置 WidgetKit 扩展（小号 / 中号），展示台灯开关、亮度与主温湿度计读数，并可直接在小组件中切换台灯（主应用运行期间执行命令）。
+- 🌐 **简体中文 / English**：基于 String Catalog 的本地化，跟随系统语言自动切换（应用与小组件均已覆盖）。
+- ☁️ **iCloud 偏好同步（可选）**：登录 iCloud 后可跨设备同步菜单栏显示偏好与全局快捷键；仅同步白名单内的界面偏好，绝不同步 Token、IP、BindKey、历史或统计数据。
+- 🔔 **手动检查更新**：关于弹窗可一键检查 GitHub Releases 最新版本，发现新版本时跳转下载页。
 - 🔒 **安全隐私与本地优先**：
   - 设备 Token 采用系统级 macOS 钥匙串（Keychain）安全隔离存储。
   - 台灯控制仅通过局域网 miIO 直连，不提供云端控制回退，避免账号风控与数据上报；云端仅用于扫码登录时获取设备列表与温湿度计密钥。
@@ -144,6 +148,8 @@ MiBar/
 │   ├── MenuBarPreferences.swift        # 菜单栏图标样式、配色、摘要格式偏好
 │   ├── DelayOffReminderPolicy.swift    # 延时关灯提醒时间与文案策略
 │   ├── LightUsageModels.swift          # 每日使用统计累计器与格式化
+│   ├── PreferencesSyncModels.swift     # 偏好同步白名单与时间戳合并策略
+│   ├── UpdateModels.swift              # 语义化版本比较与 GitHub Release 解析
 │   └── XiaomiCloudModels.swift         # 小米云扫码与设备列表模型
 ├── Services/
 │   ├── Bluetooth/
@@ -166,6 +172,10 @@ MiBar/
 │   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层（含广播发现）
 │   ├── Notifications/
 │   │   └── LightNotificationCenter.swift # 延时关灯本地通知调度（结束前 1 分钟提醒）
+│   ├── Sync/
+│   │   └── PreferencesSyncService.swift  # NSUbiquitousKeyValueStore 封装与外部变更监听
+│   ├── Widget/
+│   │   └── WidgetBridge.swift          # 主应用写入小组件快照并轮询执行小组件命令
 │   └── Storage/
 │       ├── KeychainStore.swift         # 本地安全配置与 Token 存储 (LocalConfigStore)
 │       ├── ThermometerHistoryStore.swift # 温湿度历史数据持久化
@@ -174,6 +184,8 @@ MiBar/
 │   ├── LightStore.swift                # 台灯全局状态，串联 UI、本地 miIO 与云端登录
 │   ├── ThermometerStore.swift          # 温湿度计状态与历史数据管理
 │   ├── MenuBarPreferencesStore.swift   # 菜单栏显示偏好存储
+│   ├── PreferencesSyncStore.swift      # iCloud 偏好同步状态与合并
+│   ├── UpdateStore.swift               # 手动检查更新状态
 │   └── LightUsageStore.swift           # 台灯使用统计采样与持久化
 ├── Views/
 │   ├── LightMenuView.swift             # 菜单栏主弹窗协调视图
@@ -207,6 +219,10 @@ MiBar/
 │       └── MenuBarWindowSizing.swift   # 自适应窗口尺寸与毛玻璃适配
 └── Utilities/
     └── DataExtensions.swift            # Hex、Data 与 IPv4 校验扩展
+MiBarWidget/                            # WidgetKit 扩展（小组件视图、时间线与切换台灯 Intent）
+Shared/
+└── WidgetShared.swift                  # 主应用与小组件共享的快照 / 命令模型与偏好域读写
+MiBar/Localizable.xcstrings             # 简体中文（源语言）与 English 字符串目录
 ```
 
 ---
@@ -230,7 +246,18 @@ cd MiBar
 open MiBar.xcodeproj
 ```
 
-在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试。
+在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 266 项）。
+
+命令行完整构建（含小组件扩展）可执行：
+
+```bash
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
+  -project MiBar.xcodeproj -scheme MiBar -configuration Debug \
+  -destination 'platform=macOS' -derivedDataPath /tmp/mibar_dd \
+  OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' build
+```
+
+> 若命令行构建出现 `ObservationMacros ... malformed response` / `sandbox-exec: Operation not permitted`，是 Swift 宏插件在沙盒外无法启动所致，`-disable-sandbox` 用于绕过该环境限制。
 
 > 本地调试构建使用自签名证书 `MiBar Local Dev` 签名（`CODE_SIGN_IDENTITY = "MiBar Local Dev"`，Manual，无 Team），不再使用 ad-hoc 签名。这样 Keychain 项的 ACL 会锚定证书指纹而不是每次编译都会变化的 cdhash，重新编译后读取设备 Token 不会反复弹出钥匙串密码。
 >
@@ -268,7 +295,13 @@ open MiBar.xcodeproj
 ./scripts/package.sh --format dmg --skip-notarize
 ```
 
-打包产物将自动输出至 `./dist` 目录，命名遵循 `<AppName>-<Version>.<ext>`（如 `MiBar-1.0.dmg`、`MiBar-1.0.zip`）。
+打包产物将自动输出至 `./dist` 目录，命名遵循 `<AppName>-<Version>.<ext>`（如 `MiBar-1.0.dmg`、`MiBar-1.0.zip`），并生成对应的 `.sha256` 校验文件。
+
+### 发布流程
+
+- 版本号来自 `MiBar.xcodeproj` 的 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`。
+- 一键发布（检查工作区与标签、跑测试、打包、生成 appcast、创建 GitHub Release）：`./scripts/release.sh`（支持 `--dry-run`、`--skip-notarize` 等）。
+- 发布说明、CI 工作流、Sparkle 更新源（需正式 Developer ID）与 Homebrew Cask 模板见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ---
 

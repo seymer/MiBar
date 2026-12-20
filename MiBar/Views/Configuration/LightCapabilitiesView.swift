@@ -60,7 +60,7 @@ struct LightCapabilitiesView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("列表")
+                    Text(String(localized: "列表"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -76,7 +76,7 @@ struct LightCapabilitiesView: View {
 
             Spacer(minLength: 4)
 
-            Text("\(store.displayName) · 专属设置")
+            Text(String(localized: "\(store.displayName) · 专属设置"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -98,7 +98,7 @@ struct LightCapabilitiesView: View {
             }
             .buttonStyle(.plain)
             .disabled(store.isWorking)
-            .help("重新读取台灯设置")
+            .help(String(localized: "重新读取台灯设置"))
         }
     }
 
@@ -106,7 +106,7 @@ struct LightCapabilitiesView: View {
         HStack(spacing: 6) {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 10, weight: .semibold))
-            Text("台灯未连接，暂时无法读取或修改专属设置")
+            Text(String(localized: "台灯未连接，暂时无法读取或修改专属设置"))
                 .font(.system(size: 10.5))
             Spacer(minLength: 0)
         }
@@ -122,19 +122,19 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 渐变时间
 
     private func gradientSection(_ capability: LightGradientTimeCapability) -> some View {
-        sectionCard(title: "开关灯渐变", icon: "sun.horizon.fill") {
+        sectionCard(title: String(localized: "开关灯渐变"), icon: "sun.horizon.fill") {
             if let on = store.state.onGradientTime, let off = store.state.offGradientTime {
-                gradientRow(title: "开灯渐变", value: on, range: capability.range, isEnabled: !isBusy) { newValue in
+                gradientRow(title: String(localized: "开灯渐变"), value: on, range: capability.range, isEnabled: !isBusy) { newValue in
                     Task { await store.setGradientTime(on: newValue) }
                 }
-                gradientRow(title: "关灯渐变", value: off, range: capability.range, isEnabled: !isBusy) { newValue in
+                gradientRow(title: String(localized: "关灯渐变"), value: off, range: capability.range, isEnabled: !isBusy) { newValue in
                     Task { await store.setGradientTime(off: newValue) }
                 }
-                Text("0–5 秒，步进 0.5 秒；时间越短开关灯变化越迅速。")
+                Text(String(localized: "0–5 秒，步进 0.5 秒；时间越短开关灯变化越迅速。"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.tertiary)
             } else {
-                missingHint("未读取到渐变时间设置")
+                missingHint(String(localized: "未读取到渐变时间设置"))
             }
         }
     }
@@ -154,7 +154,7 @@ struct LightCapabilitiesView: View {
                 .font(.system(size: 11))
                 .foregroundStyle(.primary)
             Spacer(minLength: 6)
-            Text(String(format: "%.1f 秒", value))
+            Text(String(format: String(localized: "%.1f 秒"), value))
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
@@ -189,7 +189,7 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 上电默认状态
 
     private func powerOnSection(_ capability: LightPowerOnStateCapability) -> some View {
-        sectionCard(title: "上电默认状态", icon: "power") {
+        sectionCard(title: String(localized: "上电默认状态"), icon: "power") {
             if let current = store.state.powerOnState {
                 Picker("", selection: Binding(
                     get: { current },
@@ -205,7 +205,7 @@ struct LightCapabilitiesView: View {
                 .labelsHidden()
                 .disabled(isBusy)
             } else {
-                missingHint("未读取到上电默认状态")
+                missingHint(String(localized: "未读取到上电默认状态"))
             }
         }
     }
@@ -213,13 +213,13 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 专注模式
 
     private func focusSection(_ capability: LightFocusModeCapability) -> some View {
-        sectionCard(title: "专注模式", icon: "timer") {
+        sectionCard(title: String(localized: "专注模式"), icon: "timer") {
             if let enabled = store.state.focusModeEnabled,
                let focus = store.state.focusMinutes,
                let rest = store.state.restMinutes,
                let recycle = store.state.focusRecycleCount {
                 HStack {
-                    Text("开启专注模式")
+                    Text(String(localized: "开启专注模式"))
                         .font(.system(size: 11))
                         .foregroundStyle(.primary)
                     Spacer()
@@ -235,37 +235,37 @@ struct LightCapabilitiesView: View {
                     .disabled(isBusy)
                 }
                 stepperRow(
-                    title: "专注时长",
+                    title: String(localized: "专注时长"),
                     value: focus,
                     range: capability.focusTimeRange,
-                    valueText: "\(focus) 分钟",
+                    valueText: String(localized: "\(focus) 分钟"),
                     isEnabled: !isBusy
                 ) { newValue in
                     Task { await store.setFocusMode(focusMinutes: newValue) }
                 }
                 stepperRow(
-                    title: "休息时长",
+                    title: String(localized: "休息时长"),
                     value: rest,
                     range: capability.restTimeRange,
-                    valueText: "\(rest) 分钟",
+                    valueText: String(localized: "\(rest) 分钟"),
                     isEnabled: !isBusy
                 ) { newValue in
                     Task { await store.setFocusMode(restMinutes: newValue) }
                 }
                 stepperRow(
-                    title: "循环次数",
+                    title: String(localized: "循环次数"),
                     value: recycle,
                     range: capability.recycleRange,
-                    valueText: "\(recycle) 次",
+                    valueText: String(localized: "\(recycle) 次"),
                     isEnabled: !isBusy
                 ) { newValue in
                     Task { await store.setFocusMode(recycleCount: newValue) }
                 }
-                Text("专注模式由台灯固件执行，本应用仅同步配置。")
+                Text(String(localized: "专注模式由台灯固件执行，本应用仅同步配置。"))
                     .font(.system(size: 9.5))
                     .foregroundStyle(.tertiary)
             } else {
-                missingHint("未读取到专注模式设置")
+                missingHint(String(localized: "未读取到专注模式设置"))
             }
         }
     }
@@ -273,13 +273,13 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 设备端动作
 
     private func actionSection(_ action: LightDeviceAction) -> some View {
-        sectionCard(title: "设备端动作", icon: "bolt.fill") {
+        sectionCard(title: String(localized: "设备端动作"), icon: "bolt.fill") {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("设备端开关（toggle）")
+                    Text(String(localized: "设备端开关（toggle）"))
                         .font(.system(size: 11))
                         .foregroundStyle(.primary)
-                    Text("直接发送 miIO action 报文，用于验证固件支持")
+                    Text(String(localized: "直接发送 miIO action 报文，用于验证固件支持"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.secondary)
                 }
@@ -287,7 +287,7 @@ struct LightCapabilitiesView: View {
                 Button {
                     Task { await store.performDeviceAction(action.id) }
                 } label: {
-                    Text("执行")
+                    Text(String(localized: "执行"))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 10)
@@ -305,10 +305,10 @@ struct LightCapabilitiesView: View {
     @ViewBuilder
     private func vendorSections(_ vendor: LightVendorCapability) -> some View {
         if vendor.saveStatePiid != nil {
-            sectionCard(title: "断电记忆", icon: "memorychip") {
+            sectionCard(title: String(localized: "断电记忆"), icon: "memorychip") {
                 if let enabled = store.state.saveStateEnabled {
                     HStack {
-                        Text("保存当前灯光状态")
+                        Text(String(localized: "保存当前灯光状态"))
                             .font(.system(size: 11))
                             .foregroundStyle(.primary)
                         Spacer()
@@ -324,16 +324,16 @@ struct LightCapabilitiesView: View {
                         .disabled(isBusy)
                     }
                 } else {
-                    missingHint("未读取到断电记忆设置")
+                    missingHint(String(localized: "未读取到断电记忆设置"))
                 }
             }
         }
 
         if let doubleClick = vendor.doubleClick {
-            sectionCard(title: "双击行为", icon: "cursorarrow.click.2") {
+            sectionCard(title: String(localized: "双击行为"), icon: "cursorarrow.click.2") {
                 if let enabled = store.state.doubleClickEnabled, let mode = store.state.doubleClickMode {
                     HStack {
-                        Text("启用双击功能")
+                        Text(String(localized: "启用双击功能"))
                             .font(.system(size: 11))
                             .foregroundStyle(.primary)
                         Spacer()
@@ -354,25 +354,25 @@ struct LightCapabilitiesView: View {
                             Task { await store.setDoubleClick(mode: newValue) }
                         }
                     )) {
-                        Text("番茄钟").tag(doubleClick.pomodoroValue)
-                        Text("延时关灯").tag(doubleClick.delayOffValue)
+                        Text(String(localized: "番茄钟")).tag(doubleClick.pomodoroValue)
+                        Text(String(localized: "延时关灯")).tag(doubleClick.delayOffValue)
                     }
                     .pickerStyle(.segmented)
                     .labelsHidden()
                     .disabled(isBusy)
                 } else {
-                    missingHint("未读取到双击行为设置")
+                    missingHint(String(localized: "未读取到双击行为设置"))
                 }
             }
         }
 
         if let pomodoro = vendor.pomodoro {
-            sectionCard(title: "设备端番茄钟", icon: "timer.circle") {
+            sectionCard(title: String(localized: "设备端番茄钟"), icon: "timer.circle") {
                 if let enabled = store.state.pomodoroEnabled,
                    let work = store.state.pomodoroWorkMinutes,
                    let rest = store.state.pomodoroBreakMinutes {
                     HStack {
-                        Text("启用番茄钟")
+                        Text(String(localized: "启用番茄钟"))
                             .font(.system(size: 11))
                             .foregroundStyle(.primary)
                         Spacer()
@@ -388,25 +388,25 @@ struct LightCapabilitiesView: View {
                         .disabled(isBusy)
                     }
                     stepperRow(
-                        title: "工作时长",
+                        title: String(localized: "工作时长"),
                         value: work,
                         range: pomodoro.workRange,
-                        valueText: "\(work) 分钟",
+                        valueText: String(localized: "\(work) 分钟"),
                         isEnabled: !isBusy
                     ) { newValue in
                         Task { await store.setPomodoro(workMinutes: newValue) }
                     }
                     stepperRow(
-                        title: "休息时长",
+                        title: String(localized: "休息时长"),
                         value: rest,
                         range: pomodoro.breakRange,
-                        valueText: "\(rest) 分钟",
+                        valueText: String(localized: "\(rest) 分钟"),
                         isEnabled: !isBusy
                     ) { newValue in
                         Task { await store.setPomodoro(breakMinutes: newValue) }
                     }
                 } else {
-                    missingHint("未读取到番茄钟设置")
+                    missingHint(String(localized: "未读取到番茄钟设置"))
                 }
             }
         }
@@ -417,7 +417,7 @@ struct LightCapabilitiesView: View {
     }
 
     private func customModesSection(_ vendor: LightVendorCapability) -> some View {
-        sectionCard(title: "自定义模式", icon: "slider.horizontal.2.square") {
+        sectionCard(title: String(localized: "自定义模式"), icon: "slider.horizontal.2.square") {
             if let modes = store.state.customModes, !modes.isEmpty {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
@@ -425,7 +425,7 @@ struct LightCapabilitiesView: View {
                     }
                 } label: {
                     HStack(spacing: 5) {
-                        Text(isCustomModesExpanded ? "收起 My Mode 1–\(modes.count)" : "编辑 My Mode 1–\(modes.count)")
+                        Text(isCustomModesExpanded ? String(localized: "收起 My Mode 1–\(modes.count)") : String(localized: "编辑 My Mode 1–\(modes.count)"))
                             .font(.system(size: 11, weight: .medium))
                             .foregroundStyle(.primary)
                         Spacer()
@@ -443,23 +443,23 @@ struct LightCapabilitiesView: View {
                             customModeEditor(capability: capability, current: current)
                         }
                     }
-                    Text("仅保存自定义模式预设值；激活方式待真机验证。")
+                    Text(String(localized: "仅保存自定义模式预设值；激活方式待真机验证。"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.tertiary)
                 }
             } else {
-                missingHint("未读取到自定义模式设置")
+                missingHint(String(localized: "未读取到自定义模式设置"))
             }
         }
     }
 
     private func customModeEditor(capability: LightCustomModeCapability, current: LightCustomModeState) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text("模式 \(capability.id)")
+            Text(String(localized: "模式 \(capability.id)"))
                 .font(.system(size: 10.5, weight: .semibold))
                 .foregroundStyle(.secondary)
             stepperRow(
-                title: "亮度",
+                title: String(localized: "亮度"),
                 value: current.brightness,
                 range: capability.brightnessRange,
                 valueText: "\(current.brightness)%",
@@ -473,7 +473,7 @@ struct LightCapabilitiesView: View {
                 }
             }
             stepperRow(
-                title: "色温",
+                title: String(localized: "色温"),
                 value: current.temperature,
                 range: capability.temperatureRange,
                 step: 100,
@@ -528,7 +528,7 @@ struct LightCapabilitiesView: View {
             Text(text)
                 .font(.system(size: 10))
             Spacer(minLength: 4)
-            Button("重试") {
+            Button(String(localized: "重试")) {
                 Task { await store.refresh() }
             }
             .buttonStyle(.plain)

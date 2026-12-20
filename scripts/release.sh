@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# ==============================================================================
+# MiBar 一键发布脚本
+#
+# 流程：校验工作区与远程同步 → 运行核心测试 → 调用 package.sh 打包/签名/公证
+#       → 生成 SHA256 与 Sparkle appcast（可选）→ 通过 gh 创建 GitHub Release。
+#
+# 前置条件：
+#   - 已安装并登录 GitHub CLI（gh auth login）
+#   - 已配置 Developer ID Application 证书（或在 package.sh 中通过 --identity 指定）
+#   - 公证需先执行 xcrun notarytool store-credentials <profile> ...
+#   - Sparkle appcast 需要 Sparkle 的 sign_update 工具（SPARKLE_SIGN_UPDATE 或 PATH）
+#
+# 用法:
+#   ./scripts/release.sh [--skip-notarize] [--profile <name>] [--skip-tests]
+#                        [--no-appcast] [--notes-file <file>] [--dry-run]
+# ==============================================================================
+
+PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+APP_NAME="MiBar"
+REPOSITORY="extrastu/MiBar"
+SKIP_NOTARIZE=false
+NOTARY_PROFILE="${NOTARY_PROFILE:-}"
+SKIP_TESTS=false
+SKIP_APPCAST=false
+NOTES_FILE=""
+DRY_RUN=false
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        --skip-notarize) SKIP_NOTARIZE=true; shift ;;
+        --profile) NOTARY_PROFILE="$2"; shift 2 ;;
+        --skip-tests) SKIP_TESTS=true; shift ;;
+        --no-appcast) SKIP_APPCAST=true; shift ;;
+        --notes-file) NOTES_FILE="$2"; shift 2 ;;
+        --dry-run) DRY_RUN=true; shift ;;
+        -h|--help) sed -n '3,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *) echo "未知参数: $1" >&2; exit 1 ;;
+    esac
+done
+
+cd "${PROJECT_DIR}"
+
+VERSION=$(grep -m1 'MARKETING_VERSION = ' MiBar.xcodeproj/project.pbxproj | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/' | tr -d '[:space:]')
+BUILD_NUMBER=$(grep -m1 'CURRENT_PROJECT_VERSION = ' MiBar.xcodeproj/project.pbxproj | sed -E 's/.*CURRENT_PROJECT_VERSION = ([^;]+);/\1/' | tr -d '[:space:]')
+TAG="v${VERSION}"
+PACKAGE_BASENAME="${APP_NAME}-${VERSION}"
+DMG_FILE="dist/${PACKAGE_BASENAME}.dmg"
+ZIP_FILE="dist/${PACKAGE_BASENAME}.zip"
+APPCAST_FILE="dist/appcast.xml"
+
+echo "==> 准备发布 ${APP_NAME} ${VERSION} (Build ${BUILD_NUMBER})，标签 ${TAG}"
+
+# 1. 校验工作区与远程同步
+if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
+    echo "✖ 工作区存在未提交改动，请先提交后再发布。" >&2
+    git status --short --untracked-files=no >&2
+    exit 1
+fi
+UPSTREAM=$(git rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
+if [[ -z "${UPSTREAM}" ]]; then
+    echo "✖ 当前分支未设置远程跟踪分支，无法确认提交已推送。" >&2
+    exit 1
+fi
+if [[ "$(git rev-parse HEAD)" != "$(git rev-parse "${UPSTREAM}")" ]]; then
+    echo "✖ 当前提交尚未推送到 ${UPSTREAM}，请先 git push 后再发布。" >&2
+    exit 1
+fi
+if git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null 2>&1; then
+    echo "✖ 本地已存在标签 ${TAG}，请先更新版本号（MARKETING_VERSION / CURRENT_PROJECT_VERSION）。" >&2
+    exit 1
+fi
+if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
+    echo "✖ 远程已存在标签 ${TAG}，请先更新版本号。" >&2
+    exit 1
+fi
+
+# 2. 核心测试
+if [[ "${SKIP_TESTS}" == false ]]; then
+    echo "==> 运行核心逻辑测试..."
+    ./scripts/run-tests.sh
+fi
+
+# 3. 打包（签名 / 公证）
+PACKAGE_ARGS=(--format all)
+if [[ "${SKIP_NOTARIZE}" == true ]]; then
+    PACKAGE_ARGS+=(--skip-notarize)
+fi
+if [[ -n "${NOTARY_PROFILE}" ]]; then
+    PACKAGE_ARGS+=(--profile "${NOTARY_PROFILE}")
+fi
+if [[ "${DRY_RUN}" == true ]]; then
+    echo "[dry-run] ./scripts/package.sh ${PACKAGE_ARGS[*]}"
+else
+    ./scripts/package.sh "${PACKAGE_ARGS[@]}"
+fi
+
+if [[ "${DRY_RUN}" == false ]]; then
+    if [[ ! -f "${DMG_FILE}" || ! -f "${ZIP_FILE}" ]]; then
+        echo "✖ 打包产物缺失：${DMG_FILE} / ${ZIP_FILE}" >&2
+        exit 1
+    fi
+fi
+
+# 4. 生成 Sparkle appcast（可选）
+APPCAST_READY=false
+if [[ "${SKIP_APPCAST}" == false ]]; then
+    SIGN_TOOL="${SPARKLE_SIGN_UPDATE:-$(command -v sign_update 2>/dev/null || true)}"
+    if [[ -n "${SIGN_TOOL}" && -x "${SIGN_TOOL}" ]]; then
+        APPCAST_ARGS=(
+            --version "${VERSION}"
+            --build "${BUILD_NUMBER}"
+            --file "${DMG_FILE}"
+            --url "https://github.com/${REPOSITORY}/releases/download/${TAG}/$(basename "${DMG_FILE}")"
+            --sign-update "${SIGN_TOOL}"
+            --output "${APPCAST_FILE}"
+        )
+        if [[ "${DRY_RUN}" == true ]]; then
+            echo "[dry-run] ./scripts/generate-appcast.sh ${APPCAST_ARGS[*]}"
+        else
+            ./scripts/generate-appcast.sh "${APPCAST_ARGS[@]}"
+        fi
+        APPCAST_READY=true
+    else
+        echo "⚠ 未找到 Sparkle sign_update，跳过 appcast 生成（可设置 SPARKLE_SIGN_UPDATE 后手动运行 scripts/generate-appcast.sh）。"
+    fi
+fi
+
+# 5. 创建 GitHub Release
+ASSETS=("${DMG_FILE}" "${DMG_FILE}.sha256" "${ZIP_FILE}" "${ZIP_FILE}.sha256")
+if [[ "${APPCAST_READY}" == true ]]; then
+    ASSETS+=("${APPCAST_FILE}")
+fi
+RELEASE_ARGS=(release create "${TAG}" "${ASSETS[@]}" --title "${APP_NAME} ${VERSION}" --target "$(git rev-parse HEAD)")
+if [[ -n "${NOTES_FILE}" ]]; then
+    RELEASE_ARGS+=(--notes-file "${NOTES_FILE}")
+else
+    RELEASE_ARGS+=(--generate-notes)
+fi
+
+if [[ "${DRY_RUN}" == true ]]; then
+    echo "[dry-run] gh ${RELEASE_ARGS[*]}"
+    exit 0
+fi
+
+if ! command -v gh >/dev/null 2>&1; then
+    echo "✖ 未安装 GitHub CLI（gh），无法创建 Release。请安装后执行 gh auth login。" >&2
+    exit 1
+fi
+
+echo "==> 创建 GitHub Release ${TAG}..."
+gh "${RELEASE_ARGS[@]}"
+
+echo ""
+echo "✔ 发布完成：https://github.com/${REPOSITORY}/releases/tag/${TAG}"
+if [[ -f "${DMG_FILE}.sha256" ]]; then
+    echo "Homebrew Cask 需要填写："
+    echo "  version \"${VERSION}\""
+    echo "  sha256 \"$(awk '{print $1}' "${DMG_FILE}.sha256")\""
+fi

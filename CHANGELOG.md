@@ -9,6 +9,27 @@
 
 ## [Unreleased]
 
+### 🧷 桌面小组件
+- 新增 WidgetKit 扩展 `MiBarWidget`，提供小号与中号小组件，展示台灯开关、亮度、色温与主温湿度计读数。
+- 小组件内可直接切换台灯；主应用运行时通过共享偏好域轮询执行命令（`WidgetBridge`），主应用未运行时命令保留待下次启动执行。
+- 本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域；快照仅含展示字段，不含 Token / IP / BindKey。
+
+### 🌐 英文本地化
+- 源语言改为简体中文（`zh-Hans`），新增 `MiBar/Localizable.xcstrings`（471 键）与 `MiBarWidget/Localizable.xcstrings`（16 键），补全 English 文案。
+- 界面文案、菜单栏菜单、错误提示与小组件均支持中英文自动切换；工程 `knownRegions` 增加 `zh-Hans`。
+
+### ☁️ iCloud 偏好同步
+- 新增可选的 iCloud 偏好同步（「菜单栏显示与外观」页开关与状态），使用 `NSUbiquitousKeyValueStore` 仅同步白名单键：菜单栏显示偏好与全局快捷键。
+- 采用最后修改时间合并（last-writer-wins）；未登录 iCloud 时显示不可用；Token、IP、BindKey、历史与统计数据永不参与同步。
+
+### 🔔 检查更新
+- 关于弹窗新增「检查更新」，请求 GitHub Releases 最新发布并按语义化版本比较，显示已是最新 / 发现新版本并可跳转下载。
+- 纯手动检查，不自动下载或静默安装；仅访问公开 GitHub API。
+
+### 🚀 发布自动化
+- `scripts/package.sh` 生成 `.sha256` 校验文件并增强命令行构建稳定性；新增 `scripts/generate-appcast.sh`（Sparkle 2 appcast）、`scripts/release.sh`（检查、测试、打包、appcast 与 GitHub Release 一键发布）。
+- 新增 `packaging/homebrew/mibar.rb` Cask 模板、`.github/workflows/release.yml` 与 `docs/RELEASE.md`（版本、打包、Sparkle 与 Homebrew 说明）。
+
 ### 🔔 延时关灯增强
 - 延时关灯剩余超过 1 分钟时，通过本地通知在结束前 1 分钟提醒（按需请求通知权限，前台也展示横幅）。
 - 取消延时、提前关灯、清除配置或倒计时结束时自动撤销提醒。
@@ -31,8 +52,9 @@
 - 温湿度历史趋势图支持将当前时间范围导出为 CSV（UTF-8 BOM）或 JSON（系统保存面板）；沙盒开启用户选择文件读写权限。
 
 ### 🧪 测试与文档
-- 核心逻辑测试扩充至 213 项（菜单栏偏好、提醒策略、诊断摘要与脱敏、使用统计累计、历史导出）。
-- 更新 README 与 `docs/REQUIREMENTS.md`（v1.4，M4 完成）。
+- 核心逻辑测试扩充至 266 项（菜单栏偏好、提醒策略、诊断摘要与脱敏、使用统计累计、历史导出、小组件共享存储、偏好同步白名单与合并策略、版本比较与更新检查）。
+- 修复 `AppVersion` 零填充比较时相等性不一致的问题（如 `1.5` 与 `1.5.0`）。
+- 更新 README 与 `docs/REQUIREMENTS.md`（v1.5，M5 完成），新增 `docs/RELEASE.md`。
 
 ---
 

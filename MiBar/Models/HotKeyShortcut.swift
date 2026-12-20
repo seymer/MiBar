@@ -94,6 +94,6 @@ nonisolated struct HotKeyShortcut: Codable, Equatable, Sendable {
 
     private static func keyName(for keyCode: UInt32) -> String {
         if let name = keyNames[keyCode] { return name }
-        return "键\(keyCode)"
+        return String(localized: "键\(keyCode)")
     }
 }

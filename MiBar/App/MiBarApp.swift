@@ -57,8 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             thermometerStore?.importFromCloud(device: device, bindKey: key)
         }
         thermometerStore.start()
+        WidgetBridge.shared.start(lightStore: store, thermometerStore: thermometerStore)
         observeStatusItem()
         setupGlobalHotKey()
+        PreferencesSyncStore.shared.start()
         installKeyboardMonitor()
         NSWorkspace.shared.notificationCenter.addObserver(
             self,
@@ -76,7 +78,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.keyEventMonitor = nil
         }
         hotKeyCenter.unregister()
+        PreferencesSyncStore.shared.stop()
         store.stopBackgroundSync()
+        WidgetBridge.shared.stop()
         LightUsageStore.shared.flush()
     }
 
@@ -84,17 +88,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         withObservationTracking { [weak self] in
             guard let self else { return }
             _ = self.store.state.isOn
+            _ = self.store.state.brightness
+            _ = self.store.state.colorTemperature
             _ = self.store.state.delayEnabled
             _ = self.store.state.delayRemainMinutes
             _ = self.store.state.delayMinutes
             _ = self.store.model
+            _ = self.store.displayName
             _ = self.store.isConfigured
+            _ = self.thermometerStore.configuration
+            _ = self.thermometerStore.primaryDevice
             _ = self.thermometerStore.configuration.showInMenuBar
             _ = self.thermometerStore.reading
             _ = self.menuBarPreferences.preferences
             _ = self.hotKeyCenter.shortcut
             _ = self.hotKeyCenter.isRegistered
             self.updateStatusButton()
+            WidgetBridge.shared.updateSnapshot()
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.observeStatusItem()
@@ -123,7 +133,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         var titleParts: [String] = []
         if preferences.showDelayCountdown, store.isConfigured, store.state.delayEnabled {
             let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
-            titleParts.append("\(remain)分")
+            titleParts.append(String(localized: "\(remain)分"))
         }
         if thermometerStore.configuration.showInMenuBar, let reading = thermometerStore.reading {
             let summary = reading.menuBarSummary(format: preferences.thermometerFormat)
@@ -139,10 +149,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             button.imagePosition = .imageLeading
         }
 
-        let stateText = isOn ? "已开启" : "已关闭"
-        button.setAccessibilityLabel(store.isConfigured ? "MiBar \(store.displayName) \(stateText)" : "MiBar")
+        let stateText = isOn ? String(localized: "已开启") : String(localized: "已关闭")
+        button.setAccessibilityLabel(store.isConfigured ? String(localized: "MiBar \(store.displayName) \(stateText)") : "MiBar")
+        let hotKeyHint = hotKeyCenter.isRegistered
+            ? String(localized: "（\(hotKeyCenter.shortcut.displayString) 切换）")
+            : ""
         button.toolTip = store.isConfigured
-            ? "MiBar · \(store.displayName) · \(stateText)\(hotKeyCenter.isRegistered ? "（\(hotKeyCenter.shortcut.displayString) 切换）" : "")"
+            ? String(localized: "MiBar · \(store.displayName) · \(stateText)\(hotKeyHint)")
             : "MiBar"
     }
 
@@ -296,8 +309,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private var powerActionTitle: String {
-        guard store.isConfigured else { return "配置台灯…" }
-        return store.state.isOn ? "关闭台灯" : "开启台灯"
+        guard store.isConfigured else { return String(localized: "配置台灯…") }
+        return store.state.isOn ? String(localized: "关闭台灯") : String(localized: "开启台灯")
     }
 
     private func showContextMenu() {
@@ -305,7 +318,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
-        let openItem = NSMenuItem(title: "打开 MiBar", action: #selector(openPanel), keyEquivalent: "")
+        let openItem = NSMenuItem(title: String(localized: "打开 MiBar"), action: #selector(openPanel), keyEquivalent: "")
         openItem.target = self
         openItem.isEnabled = true
         menu.addItem(openItem)
@@ -325,7 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             appendDelayItems(to: menu, canControl: canControl)
 
             menu.addItem(.separator())
-            let refreshItem = NSMenuItem(title: "刷新状态", action: #selector(refreshFromMenu), keyEquivalent: "r")
+            let refreshItem = NSMenuItem(title: String(localized: "刷新状态"), action: #selector(refreshFromMenu), keyEquivalent: "r")
             refreshItem.target = self
             refreshItem.keyEquivalentModifierMask = [.command]
             refreshItem.isEnabled = !store.isWorking
@@ -333,7 +346,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         menu.addItem(.separator())
-        let quitItem = NSMenuItem(title: "退出 MiBar", action: #selector(quitApp), keyEquivalent: "q")
+        let quitItem = NSMenuItem(title: String(localized: "退出 MiBar"), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         quitItem.isEnabled = true
         menu.addItem(quitItem)
@@ -347,7 +360,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func appendModeItems(to menu: NSMenu, canControl: Bool) {
         let profile = store.profile
         guard profile.supportsModes else { return }
-        let modeItem = NSMenuItem(title: "灯光模式", action: nil, keyEquivalent: "")
+        let modeItem = NSMenuItem(title: String(localized: "灯光模式"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for option in profile.modes {
@@ -365,11 +378,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 亮度快捷档子菜单：25/50/75/100%，与当前亮度一致时打勾。
     private func appendBrightnessItems(to menu: NSMenu, canControl: Bool) {
-        let brightnessItem = NSMenuItem(title: "亮度", action: nil, keyEquivalent: "")
+        let brightnessItem = NSMenuItem(title: String(localized: "亮度"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for preset in [25, 50, 75, 100] {
-            let item = NSMenuItem(title: "\(preset)%", action: #selector(setBrightnessFromMenu(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: String(localized: "\(preset)%"), action: #selector(setBrightnessFromMenu(_:)), keyEquivalent: "")
             item.target = self
             item.tag = preset
             item.state = store.state.brightness == preset ? .on : .off
@@ -384,11 +397,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 延时关灯子菜单：15/30/60 分钟与取消，当前设定时长打勾。
     private func appendDelayItems(to menu: NSMenu, canControl: Bool) {
         guard store.supportsDelayOff else { return }
-        let delayItem = NSMenuItem(title: "延时关灯", action: nil, keyEquivalent: "")
+        let delayItem = NSMenuItem(title: String(localized: "延时关灯"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
         for minutes in [15, 30, 60] {
-            let item = NSMenuItem(title: "\(minutes) 分钟后关灯", action: #selector(setDelayFromMenu(_:)), keyEquivalent: "")
+            let item = NSMenuItem(title: String(localized: "\(minutes) 分钟后关灯"), action: #selector(setDelayFromMenu(_:)), keyEquivalent: "")
             item.target = self
             item.tag = minutes
             item.state = (store.state.delayEnabled && store.state.delayMinutes == minutes) ? .on : .off
@@ -398,11 +411,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if store.state.delayEnabled {
             submenu.addItem(.separator())
             let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
-            let remainItem = NSMenuItem(title: "剩余 \(remain) 分钟", action: nil, keyEquivalent: "")
+            let remainItem = NSMenuItem(title: String(localized: "剩余 \(remain) 分钟"), action: nil, keyEquivalent: "")
             remainItem.isEnabled = false
             submenu.addItem(remainItem)
 
-            let cancelItem = NSMenuItem(title: "取消延时关灯", action: #selector(cancelDelayFromMenu), keyEquivalent: "")
+            let cancelItem = NSMenuItem(title: String(localized: "取消延时关灯"), action: #selector(cancelDelayFromMenu), keyEquivalent: "")
             cancelItem.target = self
             cancelItem.isEnabled = canControl
             submenu.addItem(cancelItem)

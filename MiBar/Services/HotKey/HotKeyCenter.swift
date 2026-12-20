@@ -40,9 +40,26 @@ final class HotKeyCenter {
             shortcut = newShortcut
             LocalConfigStore.saveHotKeyShortcut(newShortcut)
             registrationFailed = false
+            PreferencesSyncStore.shared.pushHotKeyShortcut(newShortcut)
             return true
         }
         // 新组合被占用或无效：恢复原快捷键，并保留失败标记提示用户。
+        _ = apply(previous)
+        registrationFailed = true
+        return false
+    }
+
+    /// 应用来自 iCloud 的远端快捷键：注册成功才更新本地，不触发云端回写。
+    @discardableResult
+    func applySyncedShortcut(_ newShortcut: HotKeyShortcut) -> Bool {
+        guard newShortcut != shortcut else { return true }
+        let previous = shortcut
+        if apply(newShortcut) {
+            shortcut = newShortcut
+            LocalConfigStore.saveHotKeyShortcut(newShortcut)
+            registrationFailed = false
+            return true
+        }
         _ = apply(previous)
         registrationFailed = true
         return false

@@ -40,14 +40,14 @@ nonisolated struct LightUsageTracker: Codable, Sendable, Equatable {
             if delta > 0, delta <= Self.maxSampleGap, lastSampleWasOn, let previousDayKey = lastSampleDayKey {
                 var day = days[previousDayKey] ?? LightUsageDay(date: previousDayKey)
                 day.onSeconds += delta
-                let title = lastSampleModeTitle ?? "未知模式"
+                let title = lastSampleModeTitle ?? String(localized: "未知模式")
                 day.modeSeconds[title, default: 0] += delta
                 days[previousDayKey] = day
             }
         }
         lastSampleAt = date
         lastSampleWasOn = isOn
-        lastSampleModeTitle = isOn ? (modeTitle ?? "未知模式") : nil
+        lastSampleModeTitle = isOn ? (modeTitle ?? String(localized: "未知模式")) : nil
         lastSampleDayKey = dayKey
         prune(around: date, calendar: calendar)
     }
@@ -116,16 +116,16 @@ nonisolated struct LightUsageTracker: Codable, Sendable, Equatable {
 nonisolated enum LightUsageFormat {
     /// 将秒数格式化为“X 小时 Y 分钟”/“Y 分钟”，不足 1 分钟显示“<1 分钟”。
     static func durationText(seconds: Double) -> String {
-        guard seconds > 0 else { return "0 分钟" }
+        guard seconds > 0 else { return String(localized: "0 分钟") }
         let totalMinutes = Int(seconds / 60)
         if totalMinutes <= 0 {
-            return "<1 分钟"
+            return String(localized: "<1 分钟")
         }
         let hours = totalMinutes / 60
         let minutes = totalMinutes % 60
         if hours > 0 {
-            return minutes > 0 ? "\(hours) 小时 \(minutes) 分钟" : "\(hours) 小时"
+            return minutes > 0 ? String(localized: "\(hours) 小时 \(minutes) 分钟") : String(localized: "\(hours) 小时")
         }
-        return "\(minutes) 分钟"
+        return String(localized: "\(minutes) 分钟")
     }
 }

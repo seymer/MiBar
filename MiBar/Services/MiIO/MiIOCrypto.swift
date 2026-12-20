@@ -10,9 +10,9 @@ nonisolated enum MiIOCryptoError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidToken:
-            return "设备 token 必须是 32 位十六进制字符串"
+            return String(localized: "设备 token 必须是 32 位十六进制字符串")
         case let .cryptFailed(status):
-            return "miIO 加解密失败（\(status)）"
+            return String(localized: "miIO 加解密失败（\(status)）")
         }
     }
 }

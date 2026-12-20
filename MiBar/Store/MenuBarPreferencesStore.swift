@@ -20,5 +20,13 @@ final class MenuBarPreferencesStore {
         guard updated != preferences else { return }
         preferences = updated
         LocalConfigStore.saveMenuBarPreferences(updated)
+        PreferencesSyncStore.shared.pushMenuBarPreferences(updated)
+    }
+
+    /// 应用来自 iCloud 的远端偏好：只更新本地状态与持久化，不回写云端。
+    func applySynced(_ syncedPreferences: MenuBarPreferences) {
+        guard syncedPreferences != preferences else { return }
+        preferences = syncedPreferences
+        LocalConfigStore.saveMenuBarPreferences(syncedPreferences)
     }
 }

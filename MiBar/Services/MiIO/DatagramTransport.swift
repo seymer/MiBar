@@ -13,11 +13,11 @@ nonisolated enum DatagramTransportError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .invalidAddress:
-            return "请输入有效的 IPv4 地址"
+            return String(localized: "请输入有效的 IPv4 地址")
         case let .socketFailure(message):
-            return "局域网通信失败：\(message)"
+            return String(localized: "局域网通信失败：\(message)")
         case .timeout:
-            return "台灯没有响应，请检查 IP、token 和同一局域网"
+            return String(localized: "台灯没有响应，请检查 IP、token 和同一局域网")
         }
     }
 }
@@ -186,7 +186,7 @@ nonisolated enum DatagramTransport {
             }
         }
         guard sentAny else {
-            throw lastSendError ?? DatagramTransportError.socketFailure("广播发送失败")
+            throw lastSendError ?? DatagramTransportError.socketFailure(String(localized: "广播发送失败"))
         }
 
         var responses: [BroadcastResponse] = []

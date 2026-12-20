@@ -91,12 +91,12 @@
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
 | 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
 | MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（213 项）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（266 项）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
-| 桌面小组件 / 控制中心 | ❌ | 未实现 |
-| 英文本地化 | ❌ | 未实现 |
-| 偏好设置跨设备同步（不含 Token） | ❌ | 未实现 |
-| 自动更新 / Homebrew Cask | ❌ | 未实现 |
+| 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
+| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（471 键）与 `MiBarWidget/Localizable.xcstrings`（16 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
+| 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏显示与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
+| 自动更新 / Homebrew Cask | ✅ 轻量检查 / 模板就绪 | 关于弹窗手动检查 GitHub Releases（`UpdateChecker` + `UpdateStore`，无自动下载）；`scripts/release.sh`、`scripts/generate-appcast.sh`、`packaging/homebrew/mibar.rb`、`.github/workflows/release.yml`、`docs/RELEASE.md`；Sparkle 自动更新与公证仍需正式 Developer ID |
 
 ### 2.6 已知问题 / 遗留
 
@@ -111,6 +111,10 @@
 - lamp22 自由模式仍为 `nil`，手动调光不会自动切回自由模式（vendor `scene-mode` 待真机确认）。
 - 动态规格适配依赖公开的 miot-spec.org 服务：服务不可用、型号未收录或非标准灯具时回退基础 light 服务（siid 2 / piid 1-3），仅保证开关/亮度/色温；通用解析暂不识别 vendor 专属能力与渐变时间等扩展属性。
 - 云扫码列表按米家灯具命名约定（型号包含 `.light.`）筛选候选，极端命名的新品类可能需要手动添加；动态型号尚未真机验证全部模式/延时写入行为。
+- 小组件与主应用通过 `temporary-exception.shared-preference` 共享偏好域通信（本地自签名无法使用 App Group）；小组件命令由主应用每 1 秒轮询执行，主应用未运行时点击仅写入待办命令；小组件时间线刷新间隔 300 秒，状态以主应用写入快照为准。待真机验证添加到桌面、切换台灯与刷新表现。
+- iCloud 偏好同步依赖用户登录 iCloud 与正式签名/容器配置；本地自签名构建下 `ubiquityIdentityToken` 可能为 nil，设置页会显示不可用。待正式签名后真机验证跨设备合并。
+- 英文本地化已生成 `en.lproj` / `zh-Hans.lproj`，但未在真实英文系统下逐页走查；动态模式名称等来自设备/规格的文本不翻译。
+- Sparkle 自动更新、公证与 Homebrew Cask 正式发布需正式 Developer ID 与 Apple 公证凭据；当前仅提供手动检查更新与脚本/模板，详见 `docs/RELEASE.md`。
 - M4 延时提醒依赖系统通知权限：首次设置延时（剩余 > 1 分钟）时按需请求，用户拒绝后不再弹窗且不发送通知；自签名构建首次通知需在系统设置中确认允许。
 - 延时提醒按设备上报的剩余分钟（lamp22 无剩余时间属性时按设定分钟）预约，实际触发时间与设备真实关灯时刻可能有数秒到十余秒偏差。
 - 使用统计为近似值：仅统计 MiBar 运行期间且相邻采样间隔 ≤ 15 秒的开灯时段，休眠/退出/离线期间不计入；诊断缓冲仅存于内存，退出后清空。
@@ -233,7 +237,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 4. **菜单栏图标定制**：图标样式（灯泡/灯条/圆点）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
 5. **统计与导出**：本地记录每日开灯时长/常用模式（基于 5 秒同步采样，注明为近似统计）；温湿度历史导出 CSV/JSON。
 
-### P5 工程与长期
+### P5 工程与长期（✅ 已完成，M5）
+
+> 状态：已完成。桌面小组件（`MiBarWidget` WidgetKit 扩展 + `Shared/WidgetShared.swift` 共享快照/命令模型 + `WidgetBridge`，使用临时共享偏好例外以兼容本地自签名构建）；String Catalog 英文本地化（源语言 zh-Hans，应用 471 键 + 小组件 16 键，`en.lproj` / `zh-Hans.lproj` 均已编译）；iCloud 偏好同步（白名单仅菜单栏偏好与快捷键，时间戳合并，未登录时显示不可用）；手动检查更新；发布自动化（`package.sh` 校验和、`generate-appcast.sh`、`release.sh`、Homebrew Cask 模板、Release 工作流与 `docs/RELEASE.md`）。测试扩至 266 项。控制中心控件、Sparkle 自动更新与公证待正式 Developer ID。
 
 - **桌面小组件 / 控制中心**：WidgetKit 展示温湿度与台灯开关；需评估 App Group 与自签名签名/沙盒的兼容性（可能需调整签名或沙盒配置）。
 - **English 本地化**：迁移到 String Catalog，补英文文案。
@@ -259,9 +265,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | ✅ M2 | P2 lamp38 + lamp22 专属能力 | 设备页按型号显示并可读写，读取失败提示与写入回滚；真机语义验证待逐项确认 |
 | ✅ M3 | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制；解析失败回退基础服务并提示（139 项测试通过） |
 | ✅ M4 | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出（213 项测试通过） |
-| M5（下一步） | P5 长期项 | 小组件、i18n、偏好同步、发布自动化 |
+| ✅ M5 | P5 工程与长期 | 桌面小组件、英文本地化、iCloud 偏好同步、检查更新、发布自动化与 Homebrew Cask 模板（266 项测试通过） |
 
-**决定**：M1、M2、M3、M4 已完成。下一步执行 **M5（P5 工程与长期）**。
+**决定**：M1–M5 已全部完成。后续重点转为真机验证 M1–M5 待确认项（见 2.6），以及具备正式 Developer ID 后的公证、Sparkle 自动更新与控制中心控件。
 
 ---
 
@@ -272,7 +278,7 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 3. Token 永远不进日志、诊断报告、偏好同步；诊断信息只保留 siid/piid/错误码。
 4. 设备语义不确定的能力先在真机验证再开放写入；默认保守实现。
 5. 每完成一个里程碑更新本文件状态表、README 与 CHANGELOG；提交按功能拆分。
-6. 本机命令行完整编译受宏插件环境影响，开发时用 `swiftc -parse` / 非 UI 类型检查快速自检，最终以 Xcode 构建与真机测试为准。
+6. 命令行完整构建（含宏插件与小组件）需加 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'`，并设置 `DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`；见 README「构建步骤」。
 
 ---
 
@@ -285,3 +291,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-20 | v1.2 | M2 完成：P2 型号专属能力（lamp38 渐变/上电/专注/toggle 动作，lamp22 断电记忆/双击/番茄钟/自定义模式）读写与设置页落地，测试扩至 95 项 |
 | 2026-12-20 | v1.3 | M3 完成：P3 更多型号自动适配（MiIOSpecService 解析 miot-spec、动态 profile、基础属性泛化、缓存与离线回退、云扫码放宽），测试扩至 139 项 |
 | 2026-12-20 | v1.4 | M4 完成：P4 体验与状态反馈（延时关灯本地通知与菜单栏倒计时、右键菜单、诊断面板、菜单栏图标/配色/摘要格式定制、使用统计、温湿度历史 CSV/JSON 导出），测试扩至 213 项 |
+| 2026-12-20 | v1.5 | M5 完成：P5 工程与长期（桌面小组件、英文本地化、iCloud 偏好同步、手动检查更新、发布自动化与 Homebrew Cask 模板），测试扩至 266 项 |

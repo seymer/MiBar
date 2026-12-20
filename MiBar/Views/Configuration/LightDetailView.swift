@@ -42,7 +42,7 @@ struct LightDetailView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("列表")
+                    Text(String(localized: "列表"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -58,7 +58,7 @@ struct LightDetailView: View {
 
             Spacer()
 
-            Text("台灯详情配置")
+            Text(String(localized: "台灯详情配置"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -72,7 +72,7 @@ struct LightDetailView: View {
 
     private var lanParametersSection: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("局域网直连参数")
+            Text(String(localized: "局域网直连参数"))
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.secondary)
 
@@ -83,7 +83,7 @@ struct LightDetailView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 16)
 
-                TextField("台灯 IPv4 地址 (例: 192.168.31.200)", text: $store.host)
+                TextField(String(localized: "台灯 IPv4 地址 (例: 192.168.31.200)"), text: $store.host)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
 
@@ -110,7 +110,7 @@ struct LightDetailView: View {
             )
 
             if showsHostError {
-                validationHint("请输入有效的 IPv4 地址，例如 192.168.1.100")
+                validationHint(String(localized: "请输入有效的 IPv4 地址，例如 192.168.1.100"))
             }
 
             // Token 输入
@@ -121,11 +121,11 @@ struct LightDetailView: View {
                     .frame(width: 16)
 
                 if isTokenVisible {
-                    TextField("32 位 Token (Hex)", text: $store.tokenHex)
+                    TextField(String(localized: "32 位 Token (Hex)"), text: $store.tokenHex)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12, design: .monospaced))
                 } else {
-                    SecureField("32 位 Token (Hex)", text: $store.tokenHex)
+                    SecureField(String(localized: "32 位 Token (Hex)"), text: $store.tokenHex)
                         .textFieldStyle(.plain)
                         .font(.system(size: 12))
                 }
@@ -162,7 +162,7 @@ struct LightDetailView: View {
             )
 
             if showsTokenError {
-                validationHint("Token 应为 32 位十六进制字符")
+                validationHint(String(localized: "Token 应为 32 位十六进制字符"))
             }
         }
     }
@@ -183,7 +183,7 @@ struct LightDetailView: View {
 
     private var actionButtons: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !store.isConnected && !store.statusText.isEmpty && store.statusText != "尚未连接" && store.statusText != "未配置" {
+            if !store.isConnected && !store.statusText.isEmpty && store.statusText != String(localized: "尚未连接") && store.statusText != String(localized: "未配置") {
                 Text(store.statusText)
                     .font(.system(size: 10.5))
                     .foregroundStyle(.orange)
@@ -204,7 +204,7 @@ struct LightDetailView: View {
                         } else {
                             Image(systemName: "checkmark.circle.fill")
                         }
-                        Text("保存并连接")
+                        Text(String(localized: "保存并连接"))
                     }
                     .frame(maxWidth: .infinity)
                 }
@@ -221,7 +221,7 @@ struct LightDetailView: View {
                         }
                     }
                 } label: {
-                    Text(isConfirmingRemove ? "确认移除?" : "移除台灯")
+                    Text(isConfirmingRemove ? String(localized: "确认移除?") : String(localized: "移除台灯"))
                         .foregroundStyle(.red)
                         .padding(.horizontal, 6)
                 }

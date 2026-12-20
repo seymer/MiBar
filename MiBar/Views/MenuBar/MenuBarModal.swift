@@ -16,7 +16,7 @@ struct MenuBarModal: View {
                 .background(.ultraThinMaterial.opacity(0.6))
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onCancel)
-                .accessibilityLabel("关闭确认")
+                .accessibilityLabel(String(localized: "关闭确认"))
 
             VStack(alignment: .leading, spacing: 14) {
                 HStack(spacing: 10) {
@@ -42,7 +42,7 @@ struct MenuBarModal: View {
                     .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 10) {
-                    Button("取消", action: onCancel)
+                    Button(String(localized: "取消"), action: onCancel)
                         .keyboardShortcut(.cancelAction)
                         .buttonStyle(.bordered)
 

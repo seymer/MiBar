@@ -15,7 +15,7 @@ final class ThermometerStore {
 
     var isScanning: Bool = false
     var bluetoothState: CBManagerState = .unknown
-    var statusText: String = "未配置"
+    var statusText: String = String(localized: "未配置")
 
     // 扫描雷达与云端设备池
     var discoveredBLEDevices: [DiscoveredBLEDevice] = []
@@ -473,19 +473,19 @@ final class ThermometerStore {
     var waitingBroadcastText: String {
         switch bluetoothState {
         case .poweredOn:
-            return isScanning ? "等待广播数据…" : "正在启动蓝牙监听…"
+            return isScanning ? String(localized: "等待广播数据…") : String(localized: "正在启动蓝牙监听…")
         case .poweredOff:
-            return "蓝牙已关闭"
+            return String(localized: "蓝牙已关闭")
         case .unauthorized:
-            return "未授权蓝牙"
+            return String(localized: "未授权蓝牙")
         case .unsupported:
-            return "不支持低功耗蓝牙"
+            return String(localized: "不支持低功耗蓝牙")
         case .resetting:
-            return "蓝牙重置中…"
+            return String(localized: "蓝牙重置中…")
         case .unknown:
-            return "等待蓝牙就绪…"
+            return String(localized: "等待蓝牙就绪…")
         @unknown default:
-            return "蓝牙状态未知"
+            return String(localized: "蓝牙状态未知")
         }
     }
 
@@ -494,59 +494,59 @@ final class ThermometerStore {
         switch bluetoothState {
         case .poweredOn:
             if isScanning {
-                return "米家温湿度计通过蓝牙广播上报读数，通常每 2–5 分钟一次；若长时间无数据，请确认米家 App 未占用该设备连接，或点击“重新扫描”。"
+                return String(localized: "米家温湿度计通过蓝牙广播上报读数，通常每 2–5 分钟一次；若长时间无数据，请确认米家 App 未占用该设备连接，或点击“重新扫描”。")
             }
-            return "正在启动蓝牙广播监听，请稍候。"
+            return String(localized: "正在启动蓝牙广播监听，请稍候。")
         case .poweredOff:
-            return "请在 macOS 控制中心或系统设置中开启蓝牙。"
+            return String(localized: "请在 macOS 控制中心或系统设置中开启蓝牙。")
         case .unauthorized:
-            return "请在「系统设置」→「隐私与安全性」→「蓝牙」中允许 MiBar 访问蓝牙，然后重新启动 MiBar。"
+            return String(localized: "请在「系统设置」→「隐私与安全性」→「蓝牙」中允许 MiBar 访问蓝牙，然后重新启动 MiBar。")
         case .unsupported:
-            return "此 Mac 不支持低功耗蓝牙（BLE），无法接收温湿度计的蓝牙广播。"
+            return String(localized: "此 Mac 不支持低功耗蓝牙（BLE），无法接收温湿度计的蓝牙广播。")
         case .resetting:
-            return "系统蓝牙正在重置，请稍候。"
+            return String(localized: "系统蓝牙正在重置，请稍候。")
         case .unknown:
-            return "正在等待系统蓝牙就绪；若系统弹出蓝牙权限请求，请点击“允许”。"
+            return String(localized: "正在等待系统蓝牙就绪；若系统弹出蓝牙权限请求，请点击“允许”。")
         @unknown default:
-            return "请检查 macOS 蓝牙状态后重试。"
+            return String(localized: "请检查 macOS 蓝牙状态后重试。")
         }
     }
 
     private func updateStatusText() {
         guard configuration.isValid else {
-            statusText = "未配置"
+            statusText = String(localized: "未配置")
             return
         }
 
         switch bluetoothState {
         case .poweredOff:
-            statusText = "蓝牙已关闭"
+            statusText = String(localized: "蓝牙已关闭")
         case .unauthorized:
-            statusText = "蓝牙权限未授予"
+            statusText = String(localized: "蓝牙权限未授予")
         case .unsupported:
-            statusText = "设备不支持蓝牙"
+            statusText = String(localized: "设备不支持蓝牙")
         case .poweredOn:
             guard isScanning else {
-                statusText = "正在启动蓝牙监听…"
+                statusText = String(localized: "正在启动蓝牙监听…")
                 return
             }
             let configuredMACs = Set(configuration.devices.filter(\.isValid).map(\.normalizedMAC))
             let configuredReadings = readings.filter { configuredMACs.contains($0.key) }
             if configuredReadings.isEmpty {
-                statusText = "等待温湿度计广播…"
+                statusText = String(localized: "等待温湿度计广播…")
             } else {
                 let now = Date()
                 let onlineCount = configuredReadings.filter {
                     sessionLiveMACs.contains($0.key) && now.timeIntervalSince($0.value.timestamp) < 900
                 }.count
                 if onlineCount > 0 {
-                    statusText = "已连接（\(onlineCount) 台在线）"
+                    statusText = String(localized: "已连接（\(onlineCount) 台在线）")
                 } else {
-                    statusText = "显示上次读数，等待新广播…"
+                    statusText = String(localized: "显示上次读数，等待新广播…")
                 }
             }
         default:
-            statusText = "蓝牙初始化中…"
+            statusText = String(localized: "蓝牙初始化中…")
         }
     }
 }

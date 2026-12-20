@@ -10,6 +10,7 @@ trap 'rm -rf "$OUT_DIR"' EXIT
 BINARY="$OUT_DIR/mibar-core-tests"
 
 xcrun swiftc -swift-version 6 \
+  Shared/WidgetShared.swift \
   MiBar/Utilities/DataExtensions.swift \
   MiBar/Models/LightModels.swift \
   MiBar/Models/HotKeyShortcut.swift \
@@ -19,6 +20,8 @@ xcrun swiftc -swift-version 6 \
   MiBar/Models/MenuBarPreferences.swift \
   MiBar/Models/DelayOffReminderPolicy.swift \
   MiBar/Models/LightUsageModels.swift \
+  MiBar/Models/PreferencesSyncModels.swift \
+  MiBar/Models/UpdateModels.swift \
   MiBar/Services/MiIO/MiIOCrypto.swift \
   MiBar/Services/MiIO/MiIOPacket.swift \
   MiBar/Services/MiIO/DatagramTransport.swift \

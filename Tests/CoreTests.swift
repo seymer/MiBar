@@ -866,6 +866,219 @@ struct CoreTests {
             "history file name empty device"
         )
 
+        // MARK: 小组件共享存储
+        do {
+            let suiteName = "com.lujinping.MiBar.tests.\(UUID().uuidString)"
+            let store = WidgetSharedStore(suiteName: suiteName)
+            defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+
+            check(store.loadSnapshot() == nil, "widget store empty snapshot nil")
+            check(store.takePendingCommand() == nil, "widget store empty command nil")
+
+            let baseDate = Date(timeIntervalSince1970: 1_800_000_000)
+            let snapshot = WidgetSnapshot(
+                lampConfigured: true,
+                lampName: "米家台灯2 清视版",
+                lampIsOn: true,
+                brightness: 70,
+                colorTemperature: 5_000,
+                thermometerConfigured: true,
+                thermometerName: "书桌",
+                temperature: 23.5,
+                humidity: 51,
+                battery: 88,
+                updatedAt: baseDate
+            )
+            store.saveSnapshot(snapshot)
+            let loaded = store.loadSnapshot()
+            check(loaded == snapshot, "widget snapshot roundtrip")
+            let sameContentLater = WidgetSnapshot(
+                lampConfigured: true,
+                lampName: "米家台灯2 清视版",
+                lampIsOn: true,
+                brightness: 70,
+                colorTemperature: 5_000,
+                thermometerConfigured: true,
+                thermometerName: "书桌",
+                temperature: 23.5,
+                humidity: 51,
+                battery: 88,
+                updatedAt: baseDate.addingTimeInterval(60)
+            )
+            check(snapshot.hasSameContent(as: sameContentLater), "widget snapshot same content ignores timestamp")
+            var changed = sameContentLater
+            changed.lampIsOn = false
+            check(!snapshot.hasSameContent(as: changed), "widget snapshot detects power change")
+            changed = sameContentLater
+            changed.temperature = 24.0
+            check(!snapshot.hasSameContent(as: changed), "widget snapshot detects temperature change")
+
+            if let data = try? JSONEncoder().encode(snapshot),
+               let json = String(data: data, encoding: .utf8)?.lowercased() {
+                check(!json.contains("token") && !json.contains("bindkey"), "widget snapshot has no secrets")
+            } else {
+                check(false, "widget snapshot json encode")
+            }
+
+            let command = WidgetPendingCommand(action: .togglePower, createdAt: baseDate)
+            store.enqueueCommand(command)
+            let taken = store.takePendingCommand()
+            check(taken == command, "widget command roundtrip")
+            check(taken?.action == .togglePower, "widget command action")
+            check(store.takePendingCommand() == nil, "widget command consumed once")
+        }
+
+        // MARK: 偏好同步策略
+        do {
+            check(PreferencesSyncKey.allCases.count == 2, "sync key count")
+            check(
+                PreferencesSyncPolicy.allowedCloudKeys == [
+                    "sync.menuBarPreferences.v1",
+                    "sync.hotKeyShortcut.v1",
+                ],
+                "sync whitelist exact keys"
+            )
+            check(
+                PreferencesSyncPolicy.allowedCloudKeys.allSatisfy {
+                    !$0.lowercased().contains("token") && !$0.lowercased().contains("ip")
+                },
+                "sync whitelist excludes secrets and ip"
+            )
+
+            typealias Record = PreferencesSyncRecord<Int>
+            let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+            let older = Record(value: 1, modifiedAt: t0)
+            let newer = Record(value: 2, modifiedAt: t0.addingTimeInterval(10))
+            let same = Record(value: 3, modifiedAt: t0.addingTimeInterval(10))
+
+            let none: (record: Record?, source: PreferencesSyncSource) = PreferencesSyncPolicy.resolve(local: nil, remote: nil)
+            check(none.record == nil && none.source == .none, "sync resolve none")
+            let localOnly = PreferencesSyncPolicy.resolve(local: older, remote: nil)
+            check(localOnly.record == older && localOnly.source == .local, "sync resolve local only")
+            let remoteOnly = PreferencesSyncPolicy.resolve(local: nil, remote: newer)
+            check(remoteOnly.record == newer && remoteOnly.source == .remote, "sync resolve remote only")
+            let remoteWins = PreferencesSyncPolicy.resolve(local: older, remote: newer)
+            check(remoteWins.record == newer && remoteWins.source == .remote, "sync resolve remote newer wins")
+            let localWins = PreferencesSyncPolicy.resolve(local: newer, remote: older)
+            check(localWins.record == newer && localWins.source == .local, "sync resolve local newer wins")
+            let tie = PreferencesSyncPolicy.resolve(local: newer, remote: same)
+            check(tie.record == newer && tie.source == .local, "sync resolve tie keeps local")
+
+            if let encoded = try? JSONEncoder().encode(newer),
+               let decoded = try? JSONDecoder().decode(Record.self, from: encoded) {
+                check(decoded == newer, "sync record codable roundtrip")
+            } else {
+                check(false, "sync record codable roundtrip")
+            }
+        }
+
+        // MARK: 版本比较与更新检查
+        do {
+            check(AppVersion("1.5.0") == AppVersion("v1.5.0"), "version v prefix")
+            check(AppVersion("V2.0") == AppVersion("2.0"), "version V prefix")
+            check(AppVersion("1.5.0-beta.1") == AppVersion("1.5.0"), "version ignores prerelease suffix")
+            check(AppVersion("1.5.0+build7") == AppVersion("1.5.0"), "version ignores build suffix")
+            check(AppVersion("1.5") == AppVersion("1.5.0"), "version zero padded compare")
+            check(AppVersion("1.5")! < AppVersion("1.5.1")!, "version patch greater")
+            check(AppVersion("1.10.0")! > AppVersion("1.9.9")!, "version numeric not lexical")
+            check(AppVersion("2.0")! > AppVersion("1.99.99")!, "version major greater")
+            check(AppVersion("1.5.0") == AppVersion("1.5.0"), "version equality")
+            check(AppVersion("1.5.0")?.description == "1.5.0", "version description")
+            check(AppVersion("") == nil, "version empty invalid")
+            check(AppVersion("abc") == nil, "version non-numeric invalid")
+            check(AppVersion("1..2") == nil, "version empty component invalid")
+            check(AppVersion("-1.0") == nil, "version negative invalid")
+            check(AppVersion("1.2.x") == nil, "version letter component invalid")
+            check(AppVersion("v") == nil, "version only prefix invalid")
+            check(AppVersion(components: []) == nil, "version empty components invalid")
+            check(AppVersion(components: [-1]) == nil, "version negative components invalid")
+
+            let releaseJSON = """
+            {
+              "tag_name": "v1.6.0",
+              "name": "MiBar 1.6.0",
+              "html_url": "https://github.com/extrastu/MiBar/releases/tag/v1.6.0",
+              "body": "  - 新功能  \\n- 修复  ",
+              "published_at": "2026-12-20T00:00:00Z",
+              "prerelease": false,
+              "draft": false
+            }
+            """
+            if let release = try? UpdateChecker.parseRelease(data: Data(releaseJSON.utf8)) {
+                check(release.tagName == "v1.6.0", "release parse tag")
+                check(release.htmlURL.absoluteString.hasSuffix("/v1.6.0"), "release parse html_url")
+                check(release.body == "  - 新功能  \n- 修复  ", "release parse body")
+                check(release.prerelease == false && release.draft == false, "release parse flags")
+
+                let available = UpdateChecker.evaluate(currentVersion: "1.5.0", release: release)
+                if case .updateAvailable(let current, let latest, let url, let notes) = available {
+                    check(current == AppVersion("1.5.0"), "update available current")
+                    check(latest == AppVersion("1.6.0"), "update available latest")
+                    check(url == release.htmlURL, "update available url")
+                    check(notes == "- 新功能  \n- 修复", "update available trimmed notes")
+                } else {
+                    check(false, "update available result")
+                }
+
+                let same = UpdateChecker.evaluate(currentVersion: "v1.6.0", release: release)
+                if case .upToDate(let current, let latest) = same {
+                    check(current == latest, "update up to date")
+                } else {
+                    check(false, "update up to date result")
+                }
+
+                let newerLocal = UpdateChecker.evaluate(currentVersion: "1.7.0", release: release)
+                if case .upToDate = newerLocal {
+                    check(true, "update local newer is up to date")
+                } else {
+                    check(false, "update local newer result")
+                }
+            } else {
+                check(false, "release parse")
+            }
+
+            if case .invalidVersion = UpdateChecker.evaluate(currentVersion: "bad", release: GitHubRelease(
+                tagName: "v1.6.0",
+                name: nil,
+                htmlURL: URL(string: "https://example.com")!,
+                body: nil,
+                publishedAt: nil,
+                prerelease: nil,
+                draft: nil
+            )) {
+                check(true, "update invalid current version")
+            } else {
+                check(false, "update invalid current version")
+            }
+            if case .invalidVersion = UpdateChecker.evaluate(currentVersion: "1.5.0", release: GitHubRelease(
+                tagName: "nightly",
+                name: nil,
+                htmlURL: URL(string: "https://example.com")!,
+                body: nil,
+                publishedAt: nil,
+                prerelease: nil,
+                draft: nil
+            )) {
+                check(true, "update invalid tag version")
+            } else {
+                check(false, "update invalid tag version")
+            }
+            check(
+                UpdateChecker.latestReleaseURL.absoluteString == "https://api.github.com/repos/extrastu/MiBar/releases/latest",
+                "update latest release url"
+            )
+            check(
+                UpdateChecker.releasesPageURL.absoluteString == "https://github.com/extrastu/MiBar/releases",
+                "update releases page url"
+            )
+            do {
+                _ = try UpdateChecker.parseRelease(data: Data("{}".utf8))
+                check(false, "release parse missing fields throws")
+            } catch {
+                check(true, "release parse missing fields throws")
+            }
+        }
+
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")
         if failures > 0 {

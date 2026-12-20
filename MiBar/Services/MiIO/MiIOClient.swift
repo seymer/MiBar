@@ -12,11 +12,11 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case let .commandFailed(code, message):
-            return "台灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")"
+            return String(localized: "台灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")")
         case let .propertyMissing(name):
-            return "响应缺少属性：\(name)"
+            return String(localized: "响应缺少属性：\(name)")
         case let .unsupportedFeature(feature):
-            return "当前台灯型号不支持\(feature)"
+            return String(localized: "当前台灯型号不支持\(feature)")
         }
     }
 }
@@ -145,12 +145,12 @@ actor MiIOClient {
             params: params,
             detail: MiIODiagnosticDetail.describe(params)
         )
-        let isOn = try propertyValue(in: response, siid: profile.powerSiid, piid: profile.powerPiid, name: "开关").boolValue
-        let brightness = try propertyValue(in: response, siid: profile.brightnessSiid, piid: profile.brightnessPiid, name: "亮度").intValue
-        let colorTemperature = try propertyValue(in: response, siid: profile.temperatureSiid, piid: profile.temperaturePiid, name: "色温").intValue
+        let isOn = try propertyValue(in: response, siid: profile.powerSiid, piid: profile.powerPiid, name: String(localized: "开关")).boolValue
+        let brightness = try propertyValue(in: response, siid: profile.brightnessSiid, piid: profile.brightnessPiid, name: String(localized: "亮度")).intValue
+        let colorTemperature = try propertyValue(in: response, siid: profile.temperatureSiid, piid: profile.temperaturePiid, name: String(localized: "色温")).intValue
         guard let isOn, let brightness, let colorTemperature else {
             logger.error("❌ [MiIOClient] 属性类型不匹配: isOn=\(String(describing: isOn)), brightness=\(String(describing: brightness)), colorTemp=\(String(describing: colorTemperature))")
-            throw MiIOClientError.propertyMissing("状态类型不匹配")
+            throw MiIOClientError.propertyMissing(String(localized: "状态类型不匹配"))
         }
 
         let tempRange = profile.colorTemperatureRange
@@ -235,7 +235,7 @@ actor MiIOClient {
     /// 实际执行一次延时关灯状态读取。
     private func fetchDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
         guard let delay = profile.delay else {
-            throw MiIOClientError.unsupportedFeature("延时关灯")
+            throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
         var params: [MiIOPropertyParameter] = [
             .init(did: "delay", siid: delay.enableSiid, piid: delay.enablePiid, value: nil),
@@ -294,7 +294,7 @@ actor MiIOClient {
     /// 切换官方灯光模式，由设备应用该模式对应的亮度与色温。
     func setMode(_ mode: Int, profile: LightProfile) async throws {
         guard let modePiid = profile.modePiid else {
-            throw MiIOClientError.unsupportedFeature("灯光模式")
+            throw MiIOClientError.unsupportedFeature(String(localized: "灯光模式"))
         }
         logger.info("🎛️ [MiIOClient] 切换灯光模式: \(mode)")
         try await setProperty(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(mode))
@@ -303,7 +303,7 @@ actor MiIOClient {
     /// 开启延时关灯：先写入时长再开启倒计时，避免设备按旧时长开始计时。
     func setDelayOff(minutes: Int, profile: LightProfile) async throws {
         guard let delay = profile.delay else {
-            throw MiIOClientError.unsupportedFeature("延时关灯")
+            throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
         let clamped = min(max(minutes, 1), 60)
         logger.info("⏱️ [MiIOClient] 开启延时关灯: \(clamped) 分钟")
@@ -314,7 +314,7 @@ actor MiIOClient {
     /// 取消延时关灯。
     func cancelDelayOff(profile: LightProfile) async throws {
         guard let delay = profile.delay else {
-            throw MiIOClientError.unsupportedFeature("延时关灯")
+            throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
         logger.info("⏱️ [MiIOClient] 取消延时关灯")
         try await setProperty(did: "cancel-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(false))
@@ -325,7 +325,7 @@ actor MiIOClient {
     /// 设置 lamp38 开/关灯渐变时间（秒，0.5 秒步进）。
     func setGradientTime(on: Double, off: Double, profile: LightProfile) async throws {
         guard let gradient = profile.gradientTime else {
-            throw MiIOClientError.unsupportedFeature("开关灯渐变时间")
+            throw MiIOClientError.unsupportedFeature(String(localized: "开关灯渐变时间"))
         }
         let normalizedOn = gradient.normalized(on)
         let normalizedOff = gradient.normalized(off)
@@ -339,10 +339,10 @@ actor MiIOClient {
     /// 设置 lamp38 上电默认状态（0 断电记忆 / 1 上电打开 / 2 上电关闭）。
     func setPowerOnState(_ value: Int, profile: LightProfile) async throws {
         guard let powerOn = profile.powerOnState else {
-            throw MiIOClientError.unsupportedFeature("上电默认状态")
+            throw MiIOClientError.unsupportedFeature(String(localized: "上电默认状态"))
         }
         guard powerOn.isValid(value) else {
-            throw MiIOClientError.commandFailed(code: -1, message: "无效的上电状态选项")
+            throw MiIOClientError.commandFailed(code: -1, message: String(localized: "无效的上电状态选项"))
         }
         logger.info("🔌 [MiIOClient] 设置上电默认状态: \(value)")
         try await setProperty(did: "set-power-on-state", siid: powerOn.siid, piid: powerOn.piid, value: .int(value))
@@ -357,7 +357,7 @@ actor MiIOClient {
         profile: LightProfile
     ) async throws {
         guard let focus = profile.focusMode else {
-            throw MiIOClientError.unsupportedFeature("专注模式")
+            throw MiIOClientError.unsupportedFeature(String(localized: "专注模式"))
         }
         let focusValue = focus.normalizedFocusMinutes(focusMinutes)
         let restValue = focus.normalizedRestMinutes(restMinutes)
@@ -374,7 +374,7 @@ actor MiIOClient {
     /// 设置 lamp22 vendor `save-state`（断电记忆）。
     func setSaveState(_ enabled: Bool, profile: LightProfile) async throws {
         guard let vendor = profile.vendor, let piid = vendor.saveStatePiid else {
-            throw MiIOClientError.unsupportedFeature("断电记忆")
+            throw MiIOClientError.unsupportedFeature(String(localized: "断电记忆"))
         }
         logger.info("💾 [MiIOClient] 设置保存状态: \(enabled)")
         try await setProperty(did: "set-save-state", siid: vendor.siid, piid: piid, value: .bool(enabled))
@@ -383,10 +383,10 @@ actor MiIOClient {
     /// 设置 lamp22 双击行为（使能 + 模式值：番茄钟 / 延时关灯）。
     func setDoubleClick(enabled: Bool, mode: Int, profile: LightProfile) async throws {
         guard let doubleClick = profile.vendor?.doubleClick else {
-            throw MiIOClientError.unsupportedFeature("双击行为")
+            throw MiIOClientError.unsupportedFeature(String(localized: "双击行为"))
         }
         guard doubleClick.isValidMode(mode) else {
-            throw MiIOClientError.commandFailed(code: -1, message: "无效的双击模式")
+            throw MiIOClientError.commandFailed(code: -1, message: String(localized: "无效的双击模式"))
         }
         logger.info("🖱️ [MiIOClient] 设置双击行为: 开关=\(enabled), 模式=\(mode)")
         try await setProperties([
@@ -398,7 +398,7 @@ actor MiIOClient {
     /// 设置 lamp22 设备端番茄钟：工作时长、休息时长与开关。
     func setPomodoro(enabled: Bool, workMinutes: Int, breakMinutes: Int, profile: LightProfile) async throws {
         guard let pomodoro = profile.vendor?.pomodoro else {
-            throw MiIOClientError.unsupportedFeature("设备端番茄钟")
+            throw MiIOClientError.unsupportedFeature(String(localized: "设备端番茄钟"))
         }
         let work = pomodoro.normalizedWorkMinutes(workMinutes)
         let rest = pomodoro.normalizedBreakMinutes(breakMinutes)
@@ -456,7 +456,7 @@ actor MiIOClient {
             detail: MiIODiagnosticDetail.describe(params)
         )
         guard let results = response.result, !results.isEmpty else {
-            let name = params.first?.did ?? "属性"
+            let name = params.first?.did ?? String(localized: "属性")
             logger.error("❌ [MiIOClient] 写入属性 \(name) 失败: 响应缺少 result")
             throw MiIOClientError.propertyMissing(name)
         }
@@ -520,7 +520,7 @@ actor MiIOClient {
                 if case let .commandFailed(code, message) = clientError {
                     record(.deviceError(code: code, message: message))
                 } else {
-                    record(.clientError(clientError.errorDescription ?? "未知错误"))
+                    record(.clientError(clientError.errorDescription ?? String(localized: "未知错误")))
                 }
                 throw clientError
             } catch {

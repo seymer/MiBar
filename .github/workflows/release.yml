@@ -1,0 +1,29 @@
+name: Release Check
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  verify:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Run core logic tests
+        run: ./scripts/run-tests.sh
+
+      - name: Build app (unsigned)
+        run: |
+          xcodebuild \
+            -project MiBar.xcodeproj \
+            -scheme MiBar \
+            -configuration Release \
+            -destination 'platform=macOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
+            build

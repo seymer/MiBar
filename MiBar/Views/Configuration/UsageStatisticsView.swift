@@ -39,7 +39,7 @@ struct UsageStatisticsView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     summaryCard
                     daysCard
-                    Text("统计基于后台约 5 秒一次的状态同步采样估算，仅记录 MiBar 运行期间且采样间隔不超过 15 秒的连续开灯时段；数据仅供参考。")
+                    Text(String(localized: "统计基于后台约 5 秒一次的状态同步采样估算，仅记录 MiBar 运行期间且采样间隔不超过 15 秒的连续开灯时段；数据仅供参考。"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -59,7 +59,7 @@ struct UsageStatisticsView: View {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 11, weight: .semibold))
-                    Text("列表")
+                    Text(String(localized: "列表"))
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
@@ -75,7 +75,7 @@ struct UsageStatisticsView: View {
 
             Spacer(minLength: 4)
 
-            Text("台灯使用统计")
+            Text(String(localized: "台灯使用统计"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -90,11 +90,11 @@ struct UsageStatisticsView: View {
 
     private var summaryCard: some View {
         HStack(spacing: 0) {
-            summaryItem(title: "今日开灯", value: LightUsageFormat.durationText(seconds: today.onSeconds), icon: "sun.max.fill")
+            summaryItem(title: String(localized: "今日开灯"), value: LightUsageFormat.durationText(seconds: today.onSeconds), icon: "sun.max.fill")
             Divider().frame(height: 30)
-            summaryItem(title: "近 7 天", value: LightUsageFormat.durationText(seconds: weekTotalSeconds), icon: "calendar")
+            summaryItem(title: String(localized: "近 7 天"), value: LightUsageFormat.durationText(seconds: weekTotalSeconds), icon: "calendar")
             Divider().frame(height: 30)
-            summaryItem(title: "常用模式", value: favoriteMode?.title ?? "暂无", icon: "lightbulb.fill")
+            summaryItem(title: String(localized: "常用模式"), value: favoriteMode?.title ?? String(localized: "暂无"), icon: "lightbulb.fill")
         }
         .padding(.vertical, 10)
         .background {
@@ -136,12 +136,12 @@ struct UsageStatisticsView: View {
                 Image(systemName: "chart.bar.xaxis")
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.secondary)
-                Text("最近 7 天")
+                Text(String(localized: "最近 7 天"))
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if weekTotalSeconds == 0 {
-                    Text("暂无开灯记录")
+                    Text(String(localized: "暂无开灯记录"))
                         .font(.system(size: 9.5))
                         .foregroundStyle(.tertiary)
                 }
@@ -165,7 +165,7 @@ struct UsageStatisticsView: View {
 
     private func dayRow(_ day: LightUsageDay, isToday: Bool) -> some View {
         HStack(spacing: 8) {
-            Text(isToday ? "今天" : String(day.date.suffix(5)))
+            Text(isToday ? String(localized: "今天") : String(day.date.suffix(5)))
                 .font(.system(size: 10, weight: isToday ? .semibold : .regular, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(isToday ? .primary : .secondary)

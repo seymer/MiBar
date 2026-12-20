@@ -61,7 +61,7 @@ struct ThermometerDetailView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
                             .font(.system(size: 11, weight: .semibold))
-                        Text("列表")
+                        Text(String(localized: "列表"))
                             .font(.system(size: 12, weight: .medium))
                     }
                     .foregroundStyle(.primary)
@@ -92,7 +92,7 @@ struct ThermometerDetailView: View {
                     // 1. 实时数据监控卡片
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("当前温度")
+                            Text(String(localized: "当前温度"))
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Text(reading?.temperatureString ?? "--.-°C")
@@ -105,7 +105,7 @@ struct ThermometerDetailView: View {
                         Divider().frame(height: 28)
 
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("当前湿度")
+                            Text(String(localized: "当前湿度"))
                                 .font(.system(size: 10))
                                 .foregroundStyle(.secondary)
                             Text(reading?.humidityString ?? "--%")
@@ -127,7 +127,7 @@ struct ThermometerDetailView: View {
                                         .font(.system(size: 9))
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
-                                        .help("最近一次收到温湿度计蓝牙广播的时间")
+                                        .help(String(localized: "最近一次收到温湿度计蓝牙广播的时间"))
                                 } else {
                                     Text(store.waitingBroadcastText)
                                         .font(.system(size: 9))
@@ -138,7 +138,7 @@ struct ThermometerDetailView: View {
                             }
 
                             if let bat = reading?.battery {
-                                Text("电量 \(bat)%")
+                                Text(String(localized: "电量 \(bat)%"))
                                     .font(.system(size: 9.5))
                                     .monospacedDigit()
                                     .foregroundStyle(.tertiary)
@@ -159,10 +159,10 @@ struct ThermometerDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         // 设备名称
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("设备名称")
+                            Text(String(localized: "设备名称"))
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(.secondary)
-                            TextField("设备名称", text: $store.draftName)
+                            TextField(String(localized: "设备名称"), text: $store.draftName)
                                 .textFieldStyle(.plain)
                                 .padding(.horizontal, 8)
                                 .frame(height: 32)
@@ -171,15 +171,15 @@ struct ThermometerDetailView: View {
 
                         // 设为主显示设备
                         HStack {
-                            Text("设为主显示设备")
+                            Text(String(localized: "设为主显示设备"))
                                 .font(.system(size: 11))
                             Spacer()
                             if isPrimary {
-                                Text("当前主设备")
+                                Text(String(localized: "当前主设备"))
                                     .font(.system(size: 10, weight: .semibold))
                                     .foregroundStyle(.blue)
                             } else {
-                                Button("设为主设备") {
+                                Button(String(localized: "设为主设备")) {
                                     store.setPrimaryDevice(mac: cleanMAC)
                                 }
                                 .buttonStyle(MiBarSecondaryButtonStyle())
@@ -190,10 +190,10 @@ struct ThermometerDetailView: View {
 
                         // MAC 地址
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("MAC 地址")
+                            Text(String(localized: "MAC 地址"))
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(.secondary)
-                            TextField("MAC 地址", text: $store.draftMAC)
+                            TextField(String(localized: "MAC 地址"), text: $store.draftMAC)
                                 .textFieldStyle(.plain)
                                 .font(.system(size: 11.5, design: .monospaced))
                                 .padding(.horizontal, 8)
@@ -203,16 +203,16 @@ struct ThermometerDetailView: View {
 
                         // 32 位 BindKey
                         VStack(alignment: .leading, spacing: 3) {
-                            Text("32 位 BindKey (加密解密密钥)")
+                            Text(String(localized: "32 位 BindKey (加密解密密钥)"))
                                 .font(.system(size: 10.5, weight: .medium))
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 6) {
                                 if isKeyVisible {
-                                    TextField("32 位 BindKey", text: $store.draftBindKey)
+                                    TextField(String(localized: "32 位 BindKey"), text: $store.draftBindKey)
                                         .textFieldStyle(.plain)
                                         .font(.system(size: 11, design: .monospaced))
                                 } else {
-                                    SecureField("32 位 BindKey", text: $store.draftBindKey)
+                                    SecureField(String(localized: "32 位 BindKey"), text: $store.draftBindKey)
                                         .textFieldStyle(.plain)
                                         .font(.system(size: 11))
                                 }
@@ -243,7 +243,7 @@ struct ThermometerDetailView: View {
                         withAnimation { onBack() }
                     }
                 } label: {
-                    Text("保存修改")
+                    Text(String(localized: "保存修改"))
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MiBarPrimaryButtonStyle())
@@ -259,7 +259,7 @@ struct ThermometerDetailView: View {
                         }
                     }
                 } label: {
-                    Text(isConfirmingRemove ? "确认移除?" : "移除设备")
+                    Text(isConfirmingRemove ? String(localized: "确认移除?") : String(localized: "移除设备"))
                         .foregroundStyle(.red)
                         .padding(.horizontal, 6)
                 }
@@ -272,11 +272,11 @@ struct ThermometerDetailView: View {
 
     private var notFoundView: some View {
         VStack(spacing: 12) {
-            Text("设备不存在或已移除")
+            Text(String(localized: "设备不存在或已移除"))
                 .font(.system(size: 12))
                 .foregroundStyle(.secondary)
 
-            Button("返回列表") {
+            Button(String(localized: "返回列表")) {
                 onBack()
             }
             .buttonStyle(MiBarSecondaryButtonStyle())

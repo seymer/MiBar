@@ -5,6 +5,8 @@ import AppKit
 struct AboutModal: View {
     let onDismiss: () -> Void
 
+    @State private var updateStore = UpdateStore.shared
+
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
         let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
@@ -17,7 +19,7 @@ struct AboutModal: View {
                 .background(.ultraThinMaterial.opacity(0.6))
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onDismiss)
-                .accessibilityLabel("关闭关于窗口")
+                .accessibilityLabel(String(localized: "关闭关于窗口"))
 
             VStack(spacing: 16) {
                 // Header: App Icon + Name + Version
@@ -48,18 +50,40 @@ struct AboutModal: View {
                         Text(appVersion)
                             .font(.system(size: 11, weight: .regular))
                             .foregroundStyle(.secondary)
+
+                        Button {
+                            Task { await updateStore.checkForUpdates() }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if updateStore.state == .checking {
+                                    ProgressView()
+                                        .controlSize(.mini)
+                                } else {
+                                    Image(systemName: "arrow.triangle.2.circlepath")
+                                        .font(.system(size: 9.5, weight: .semibold))
+                                }
+                                Text(updateStore.state == .checking ? String(localized: "正在检查更新…") : String(localized: "检查更新"))
+                                    .font(.system(size: 10.5, weight: .medium))
+                            }
+                            .foregroundStyle(Color.accentColor)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(updateStore.state == .checking)
+                        .padding(.top, 2)
                     }
                 }
 
+                updateStatusView
+
                 // Description
                 VStack(spacing: 6) {
-                    Text("专为 macOS 设计的米家桌面设备菜单栏工具")
+                    Text(String(localized: "专为 macOS 设计的米家桌面设备菜单栏工具"))
                         .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("台灯局域网直连控制 · 蓝牙温湿度计实时看板与历史趋势 · 扫码一键导入")
+                    Text(String(localized: "台灯局域网直连控制 · 蓝牙温湿度计实时看板与历史趋势 · 扫码一键导入"))
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -81,7 +105,7 @@ struct AboutModal: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "safari")
                                     .font(.system(size: 10.5, weight: .medium))
-                                Text("官方网站")
+                                Text(String(localized: "官方网站"))
                                     .font(.system(size: 11, weight: .medium))
                                 Image(systemName: "arrow.up.right")
                                     .font(.system(size: 8, weight: .semibold))
@@ -98,7 +122,7 @@ struct AboutModal: View {
                             HStack(spacing: 4) {
                                 Image(systemName: "link")
                                     .font(.system(size: 10.5, weight: .medium))
-                                Text("GitHub 仓库")
+                                Text(String(localized: "GitHub 仓库"))
                                     .font(.system(size: 11, weight: .medium))
                                 Image(systemName: "arrow.up.right")
                                     .font(.system(size: 8, weight: .semibold))
@@ -114,7 +138,7 @@ struct AboutModal: View {
                 }
 
                 // Close button
-                Button("完成", action: onDismiss)
+                Button(String(localized: "完成"), action: onDismiss)
                     .keyboardShortcut(.cancelAction)
                     .buttonStyle(MiBarPrimaryButtonStyle())
                     .frame(height: 32)
@@ -140,5 +164,42 @@ struct AboutModal: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .accessibilityAddTraits(.isModal)
         .accessibilityElement(children: .contain)
+    }
+
+    @ViewBuilder
+    private var updateStatusView: some View {
+        switch updateStore.state {
+        case .idle, .checking:
+            EmptyView()
+        case .finished(let result):
+            switch result {
+            case .upToDate:
+                Text(String(localized: "已是最新版本"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            case .updateAvailable(_, let latest, let releaseURL, _):
+                HStack(spacing: 8) {
+                    Text(String(localized: "发现新版本 v\(latest.description)"))
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Button(String(localized: "前往下载")) {
+                        NSWorkspace.shared.open(releaseURL)
+                    }
+                    .buttonStyle(.plain)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(Color.accentColor)
+                }
+            case .invalidVersion(let raw):
+                Text(String(localized: "版本号格式无效：\(raw)"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+            case .failed(let message):
+                Text(message)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }

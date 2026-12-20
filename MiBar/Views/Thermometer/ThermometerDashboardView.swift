@@ -150,7 +150,7 @@ struct ThermometerDashboardView: View {
                             .font(.system(size: 9))
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
-                            .help("最近一次收到温湿度计蓝牙广播的时间")
+                            .help(String(localized: "最近一次收到温湿度计蓝牙广播的时间"))
                     } else {
                         Text(thermometerStore.waitingBroadcastText)
                             .font(.system(size: 9))
@@ -191,7 +191,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help("\(device.name) · 点击查看历史趋势与详情")
+        .help(String(localized: "\(device.name) · 点击查看历史趋势与详情"))
     }
 
     // MARK: - Hero Light Square Tile (HomeView Accessory Tile)
@@ -235,7 +235,7 @@ struct ThermometerDashboardView: View {
                     Spacer()
 
                     // 电源状态指示灯
-                    Text(isOn ? "开" : "关")
+                    Text(isOn ? String(localized: "开") : String(localized: "关"))
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
                         .foregroundStyle(isOn ? lightTintColor : .secondary)
                         .padding(.horizontal, 6)
@@ -259,7 +259,7 @@ struct ThermometerDashboardView: View {
                     Text(
                         isOn
                             ? "\(store.state.brightness)% · \(store.state.colorTemperature)K"
-                            : "点击开启"
+                            : String(localized: "点击开启")
                     )
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .monospacedDigit()
@@ -295,7 +295,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help(isOn ? "点击关闭\(store.displayName) (空格\(hotKeyHint))" : "点击开启\(store.displayName) (空格\(hotKeyHint))")
+        .help(isOn ? String(localized: "点击关闭\(store.displayName) (空格\(hotKeyHint))") : String(localized: "点击开启\(store.displayName) (空格\(hotKeyHint))"))
     }
 
     // MARK: - Full-Width Light Tile (When No Thermometer Configured)
@@ -333,8 +333,8 @@ struct ThermometerDashboardView: View {
 
                     Text(
                         isOn
-                            ? "亮度 \(store.state.brightness)% · 色温 \(store.state.colorTemperature)K"
-                            : "已关闭 · 点击磁贴开启"
+                            ? String(localized: "亮度 \(store.state.brightness)% · 色温 \(store.state.colorTemperature)K")
+                            : String(localized: "已关闭 · 点击磁贴开启")
                     )
                     .font(.system(size: 10.5, weight: .medium, design: .rounded))
                     .monospacedDigit()
@@ -344,7 +344,7 @@ struct ThermometerDashboardView: View {
 
                 Spacer()
 
-                Text(isOn ? "已开启" : "已关闭")
+                Text(isOn ? String(localized: "已开启") : String(localized: "已关闭"))
                     .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(isOn ? lightTintColor : .secondary)
                     .padding(.horizontal, 9)
@@ -381,7 +381,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help(isOn ? "点击关闭\(store.displayName) (空格\(hotKeyHint))" : "点击开启\(store.displayName) (空格\(hotKeyHint))")
+        .help(isOn ? String(localized: "点击关闭\(store.displayName) (空格\(hotKeyHint))") : String(localized: "点击开启\(store.displayName) (空格\(hotKeyHint))"))
     }
 
     // MARK: - Secondary Thermometers Row (2+ Devices)
@@ -457,7 +457,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help("\(device.name) · 点击查看详情与历史")
+        .help(String(localized: "\(device.name) · 点击查看详情与历史"))
     }
 
     /// 全局快捷键提示；未注册成功时只显示面板内空格快捷键。

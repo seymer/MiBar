@@ -59,11 +59,11 @@ struct ThermometerWaitingHintView: View {
             Spacer(minLength: 4)
 
             if store.bluetoothState == .poweredOn, store.isScanning {
-                compactButton(title: "重新扫描") {
+                compactButton(title: String(localized: "重新扫描")) {
                     store.restartScanning()
                 }
             } else if store.bluetoothState == .unauthorized {
-                compactButton(title: "打开设置") {
+                compactButton(title: String(localized: "打开设置")) {
                     openBluetoothPrivacySettings()
                 }
             }

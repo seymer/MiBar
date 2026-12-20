@@ -24,7 +24,7 @@ struct LightDelayOffRow: View {
                 Button {
                     Task { await store.cancelDelayOff() }
                 } label: {
-                    Text("取消")
+                    Text(String(localized: "取消"))
                         .font(.system(size: 10.5, weight: .medium))
                         .foregroundStyle(.orange)
                         .padding(.horizontal, 8)
@@ -38,7 +38,7 @@ struct LightDelayOffRow: View {
                 .buttonStyle(.plain)
                 .disabled(!store.isConnected || store.isWorking)
             } else {
-                Text("延时关灯")
+                Text(String(localized: "延时关灯"))
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.secondary)
 
@@ -48,7 +48,7 @@ struct LightDelayOffRow: View {
                     Button {
                         Task { await store.setDelayOff(minutes: minutes) }
                     } label: {
-                        Text("\(minutes) 分钟")
+                        Text(String(localized: "\(minutes) 分钟"))
                             .font(.system(size: 10.5, weight: .medium))
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 8)
@@ -69,13 +69,13 @@ struct LightDelayOffRow: View {
             }
         }
         .opacity(store.state.delayEnabled || store.state.isOn ? 1 : 0.5)
-        .help("延时关灯：到达设定时间后自动关闭台灯")
+        .help(String(localized: "延时关灯：到达设定时间后自动关闭台灯"))
     }
 
     private var remainingText: String {
         let minutes = store.state.delayRemainMinutes > 0
             ? store.state.delayRemainMinutes
             : store.state.delayMinutes
-        return "\(minutes) 分钟后关灯"
+        return String(localized: "\(minutes) 分钟后关灯")
     }
 }

@@ -9,18 +9,18 @@ struct LightMenuFooterView: View {
     var body: some View {
         HStack(spacing: 6) {
             UtilityPillButton(
-                title: "设备",
+                title: String(localized: "设备"),
                 icon: "slider.horizontal.3",
-                helpText: "设备管理与配置 (⌘,)"
+                helpText: String(localized: "设备管理与配置 (⌘,)")
             ) {
                 store.isEditingConfiguration = true
             }
             .keyboardShortcut(",", modifiers: .command)
 
             UtilityPillButton(
-                title: "刷新",
+                title: String(localized: "刷新"),
                 icon: "arrow.clockwise",
-                helpText: "刷新台灯状态 (⌘R)"
+                helpText: String(localized: "刷新台灯状态 (⌘R)")
             ) {
                 Task {
                     await store.refresh()
@@ -29,18 +29,18 @@ struct LightMenuFooterView: View {
             .keyboardShortcut("r", modifiers: .command)
 
             UtilityPillButton(
-                title: "关于",
+                title: String(localized: "关于"),
                 icon: "info.circle",
-                helpText: "关于 MiBar"
+                helpText: String(localized: "关于 MiBar")
             ) {
                 isShowingAbout = true
             }
 
             UtilityPillButton(
-                title: "退出",
+                title: String(localized: "退出"),
                 icon: "power",
                 isDestructive: true,
-                helpText: "退出 MiBar (⌘Q)"
+                helpText: String(localized: "退出 MiBar (⌘Q)")
             ) {
                 NSApp.terminate(nil)
             }

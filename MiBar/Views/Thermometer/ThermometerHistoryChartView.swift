@@ -5,10 +5,17 @@ import UniformTypeIdentifiers
 
 /// 历史图表查看的指标类型
 enum HistoryChartMetric: String, CaseIterable, Identifiable, Sendable {
-    case temperature = "温度"
-    case humidity = "湿度"
+    case temperature
+    case humidity
 
     var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .temperature: return String(localized: "温度")
+        case .humidity: return String(localized: "湿度")
+        }
+    }
 
     var icon: String {
         switch self {
@@ -99,7 +106,7 @@ struct ThermometerHistoryChartView: View {
                     Image(systemName: "chart.xyaxis.line")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(selectedMetric.themeColor)
-                    Text("环境历史趋势")
+                    Text(String(localized: "环境历史趋势"))
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(.primary)
                 }
@@ -108,8 +115,8 @@ struct ThermometerHistoryChartView: View {
 
                 // 导出当前时间范围的历史数据（CSV / JSON）
                 Menu {
-                    Button("导出 CSV…") { exportHistory(format: .csv) }
-                    Button("导出 JSON…") { exportHistory(format: .json) }
+                    Button(String(localized: "导出 CSV…")) { exportHistory(format: .csv) }
+                    Button(String(localized: "导出 JSON…")) { exportHistory(format: .json) }
                 } label: {
                     Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 10.5, weight: .medium))
@@ -121,7 +128,7 @@ struct ThermometerHistoryChartView: View {
                 .menuIndicator(.hidden)
                 .fixedSize()
                 .disabled(!hasRecords)
-                .help("导出当前时间范围的历史数据（CSV / JSON）")
+                .help(String(localized: "导出当前时间范围的历史数据（CSV / JSON）"))
 
                 // 指标切换 (温度 / 湿度)
                 HStack(spacing: 2) {
@@ -134,7 +141,7 @@ struct ThermometerHistoryChartView: View {
                             HStack(spacing: 3) {
                                 Image(systemName: metric.icon)
                                     .font(.system(size: 9))
-                                Text(metric.rawValue)
+                                Text(metric.title)
                                     .font(.system(size: 10, weight: selectedMetric == metric ? .semibold : .regular))
                             }
                             .padding(.horizontal, 6)
@@ -162,7 +169,7 @@ struct ThermometerHistoryChartView: View {
                             selectedRange = range
                         }
                     } label: {
-                        Text(range.rawValue)
+                        Text(range.title)
                             .font(.system(size: 9.5, weight: selectedRange == range ? .semibold : .regular))
                             .foregroundStyle(selectedRange == range ? .primary : .secondary)
                             .frame(maxWidth: .infinity)
@@ -225,18 +232,18 @@ struct ThermometerHistoryChartView: View {
             } else {
                 switch selectedMetric {
                 case .temperature:
-                    statPill(title: "最低", value: stats.minTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
-                    statPill(title: "平均", value: stats.avgTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
-                    statPill(title: "最高", value: stats.maxTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
+                    statPill(title: String(localized: "最低"), value: stats.minTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
+                    statPill(title: String(localized: "平均"), value: stats.avgTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
+                    statPill(title: String(localized: "最高"), value: stats.maxTemperature.map { String(format: "%.1f°C", $0) } ?? "--")
                 case .humidity:
-                    statPill(title: "最低", value: stats.minHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
-                    statPill(title: "平均", value: stats.avgHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
-                    statPill(title: "最高", value: stats.maxHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
+                    statPill(title: String(localized: "最低"), value: stats.minHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
+                    statPill(title: String(localized: "平均"), value: stats.avgHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
+                    statPill(title: String(localized: "最高"), value: stats.maxHumidity.map { String(format: "%.0f%%", $0) } ?? "--")
                 }
 
                 Spacer()
 
-                Text("\(recordsCount) 点")
+                Text(String(localized: "\(recordsCount) 点"))
                     .font(.system(size: 8.5))
                     .foregroundStyle(.tertiary)
             }
@@ -303,9 +310,9 @@ struct ThermometerHistoryChartView: View {
 
                 // 面积渐变
                 AreaMark(
-                    x: .value("时间", record.timestamp),
-                    yStart: .value("基准", yLower),
-                    yEnd: .value("数值", val)
+                    x: .value(String(localized: "时间"), record.timestamp),
+                    yStart: .value(String(localized: "基准"), yLower),
+                    yEnd: .value(String(localized: "数值"), val)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(
@@ -318,8 +325,8 @@ struct ThermometerHistoryChartView: View {
 
                 // 折线
                 LineMark(
-                    x: .value("时间", record.timestamp),
-                    y: .value("数值", val)
+                    x: .value(String(localized: "时间"), record.timestamp),
+                    y: .value(String(localized: "数值"), val)
                 )
                 .interpolationMethod(.monotone)
                 .foregroundStyle(color)
@@ -330,13 +337,13 @@ struct ThermometerHistoryChartView: View {
             if let target = hoveredRecord {
                 let targetVal = (selectedMetric == .temperature ? target.temperature : target.humidity) ?? 0
 
-                RuleMark(x: .value("选中时间", target.timestamp))
+                RuleMark(x: .value(String(localized: "选中时间"), target.timestamp))
                     .foregroundStyle(color.opacity(0.4))
                     .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
 
                 PointMark(
-                    x: .value("选中时间", target.timestamp),
-                    y: .value("选中数值", targetVal)
+                    x: .value(String(localized: "选中时间"), target.timestamp),
+                    y: .value(String(localized: "选中数值"), targetVal)
                 )
                 .symbolSize(36)
                 .foregroundStyle(color)
@@ -403,10 +410,10 @@ struct ThermometerHistoryChartView: View {
     private func exportHistory(format: ThermometerHistoryExportFormat) {
         let records = store.history(for: mac, range: selectedRange)
         guard !records.isEmpty else { return }
-        let deviceName = store.devices.first(where: { $0.normalizedMAC == mac })?.name ?? "温湿度计"
+        let deviceName = store.devices.first(where: { $0.normalizedMAC == mac })?.name ?? String(localized: "温湿度计")
         let deviceMAC = mac
         let panel = NSSavePanel()
-        panel.title = "导出温湿度历史（\(format.displayName)）"
+        panel.title = String(localized: "导出温湿度历史（\(format.displayName)）")
         panel.canCreateDirectories = true
         panel.allowedContentTypes = format == .csv ? [.commaSeparatedText] : [.json]
         panel.nameFieldStringValue = ThermometerHistoryExporter.fileName(
@@ -428,9 +435,9 @@ struct ThermometerHistoryChartView: View {
                         exportedAt: Date()
                     )
                     try data.write(to: url, options: .atomic)
-                    self.showExportMessage("已导出 \(records.count) 条到 \(url.lastPathComponent)")
+                    self.showExportMessage(String(localized: "已导出 \(records.count) 条到 \(url.lastPathComponent)"))
                 } catch {
-                    self.showExportMessage("导出失败：\(error.localizedDescription)")
+                    self.showExportMessage(String(localized: "导出失败：\(error.localizedDescription)"))
                 }
             }
         }
@@ -455,11 +462,11 @@ struct ThermometerHistoryChartView: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 8)
 
-            Text("暂无此时间段的采样记录")
+            Text(String(localized: "暂无此时间段的采样记录"))
                 .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.secondary)
 
-            Text("周围蓝牙广播读数到达后将自动绘制连续曲线")
+            Text(String(localized: "周围蓝牙广播读数到达后将自动绘制连续曲线"))
                 .font(.system(size: 9))
                 .foregroundStyle(.tertiary)
                 .padding(.bottom, 8)
