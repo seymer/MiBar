@@ -30,6 +30,7 @@
 - 核心逻辑测试扩充至 314 项，新增多灯集合校验与迁移、分组命令裁剪（亮度/色温/模式/延时能力过滤）与执行结果汇总、集合编解码等测试。
 - 版本号升级至 `2.0.0`（build 3），更新 Homebrew Cask 模板版本；同步更新 README 与 `docs/REQUIREMENTS.md`（v1.7，M6 完成）。
 - 清理全部 76 条 Swift 并发隔离警告：`Data` 十六进制/字节读写扩展、全局日志器与 `ThermometerHistoryStore` 日志标记 `nonisolated`，`PreferencesSyncService` / `WidgetBridge` / `MiBarApp` 回调改为先绑定 `self` 再进入 `Task`，`BluetoothThermometerService` 与小组件条目/预览数据标记 `nonisolated`；完整构建 0 警告。
+- 清理全部 76 条 Swift 并发隔离警告：`Data` 十六进制/字节读写扩展、全局日志器与 `ThermometerHistoryStore` 日志标记 `nonisolated`，`PreferencesSyncService` / `WidgetBridge` / `MiBarApp` 回调改为先绑定 `self` 再进入 `Task`，`BluetoothThermometerService` 与小组件条目/预览数据标记 `nonisolated`；完整构建 0 警告。
 
 ### 📝 需求方向调整
 - 开放多台灯与分组控制；解除主面板 360pt、禁止独立设置窗口、所有设置集中在设备页与不做弹窗定位修正等限制。
