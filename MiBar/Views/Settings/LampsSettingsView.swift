@@ -343,6 +343,13 @@ struct LampsSettingsView: View {
                 }
             }
 
+            if confirmingDeleteGroupID == group.id {
+                Text(String(localized: "只删除分组，不会删除组内台灯。"))
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+
             HStack(spacing: 8) {
                 groupActionButton(String(localized: "开启全部"), icon: "power") {
                     run(.power(true), group: group)
@@ -637,6 +644,13 @@ struct LampEditorView: View {
                     Spacer()
                 }
                 .padding(.top, 2)
+
+                if isConfirmingRemove {
+                    Text(String(localized: "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。"))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
         }
         .onAppear {
             guard !didLoad else { return }

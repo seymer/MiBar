@@ -27,6 +27,56 @@ struct SettingsRootView: View {
         }
         .frame(minWidth: 780, minHeight: 540)
         .background(Color(nsColor: .windowBackgroundColor))
+        .overlay(alignment: .bottom) {
+            if let activity = bottomActivityText {
+                HStack(spacing: 9) {
+                    ProgressView()
+                        .controlSize(.small)
+                        .scaleEffect(0.85)
+                    Text(activity)
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 9)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(.ultraThinMaterial)
+                        .overlay {
+                            Capsule(style: .continuous)
+                                .fill(MiBarDesign.Palette.info.opacity(0.07))
+                        }
+                }
+                .overlay {
+                    Capsule(style: .continuous)
+                        .strokeBorder(MiBarDesign.Palette.info.opacity(0.20), lineWidth: 0.8)
+                }
+                .shadow(color: Color.black.opacity(0.10), radius: 8, y: 3)
+                .padding(.bottom, 14)
+                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .accessibilityAddTraits(.isSummaryElement)
+            }
+        }
+        .animation(.easeOut(duration: 0.18), value: bottomActivityText)
+    }
+
+    /// 设置窗口底部临时任务文案：分组命令 > 云扫码 > IP 自动发现。
+    private var bottomActivityText: String? {
+        if let activity = manager.groupCommandActivity {
+            return String(localized: "分组命令：\(activity.groupName) · \(activity.completed)/\(activity.total) 盏")
+        }
+        if manager.cloudImport.isCloudLoginActive {
+            let status = manager.cloudImport.cloudLoginStatus
+            return status.isEmpty ? String(localized: "正在连接米家云服务…") : status
+        }
+        if let lamp = manager.selectedLamp, lamp.isDiscovering {
+            return String(localized: "正在查找 \(lamp.displayName) 的 IP…")
+        }
+        if manager.lamps.contains(where: { $0.isDiscovering }) {
+            return String(localized: "正在查找设备 IP…")
+        }
+        return nil
     }
 
     private var sidebar: some View {

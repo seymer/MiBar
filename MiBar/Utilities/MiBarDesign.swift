@@ -52,37 +52,50 @@ struct SettingsCardBackground: View {
     let tint: Color
     var cornerRadius: CGFloat = MiBarDesign.Radius.large
 
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var isLight: Bool { colorScheme == .light }
+    private var washAlpha: Double { isLight ? 0.09 : 0.035 }
+    private var tintAlpha: Double { isLight ? 0.08 : 0.055 }
+    private var topRimAlpha: Double { isLight ? 0.68 : 0.18 }
+    private var bottomRimAlpha: Double { isLight ? 0.22 : 0.05 }
+
     var body: some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+
+        ZStack {
+            shape.fill(
                 LinearGradient(
                     colors: [
-                        Color.primary.opacity(0.055),
-                        Color.primary.opacity(0.025)
+                        Color.primary.opacity(isLight ? 0.055 : 0.075),
+                        Color.primary.opacity(isLight ? 0.025 : 0.035)
                     ],
                     startPoint: .top,
                     endPoint: .bottom
                 )
             )
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [tint.opacity(0.09), Color.clear],
-                            startPoint: .topLeading,
-                            endPoint: .center
-                        )
-                    )
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.14), Color.clear],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-            }
+
+            shape.fill(Color.white.opacity(washAlpha))
+
+            shape.fill(
+                LinearGradient(
+                    colors: [tint.opacity(tintAlpha), Color.clear],
+                    startPoint: .topLeading,
+                    endPoint: .center
+                )
+            )
+
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        Color.white.opacity(topRimAlpha),
+                        Color.white.opacity(bottomRimAlpha)
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                ),
+                lineWidth: 0.8
+            )
+        }
     }
 }

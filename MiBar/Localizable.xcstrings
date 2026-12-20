@@ -1,6 +1,7 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    "": {},
     " · 关": {
       "localizations": {
         "en": {
@@ -381,6 +382,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld%%"
+          }
+        }
+      }
+    },
+    "%lld/%lld": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "new",
+            "value": "%1$lld/%2$lld"
           }
         }
       }
@@ -2193,6 +2204,22 @@
         }
       }
     },
+    "分组命令：%@ · %lld/%lld 盏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group command: %@ · %lld/%lld lamps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组命令：%@ · %lld/%lld 盏"
+          }
+        }
+      }
+    },
     "分组执行中 · %@": {
       "localizations": {
         "en": {
@@ -2557,6 +2584,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "取消延时关灯"
+          }
+        }
+      }
+    },
+    "只删除分组，不会删除组内台灯。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only the group is removed; its lamps stay."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "只删除分组，不会删除组内台灯。"
           }
         }
       }
@@ -6113,6 +6156,22 @@
         }
       }
     },
+    "正在查找 %@ 的 IP…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding IP for %@…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找 %@ 的 IP…"
+          }
+        }
+      }
+    },
     "正在查找台灯…": {
       "localizations": {
         "en": {
@@ -6125,6 +6184,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在查找台灯…"
+          }
+        }
+      }
+    },
+    "正在查找设备 IP…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Finding device IP…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在查找设备 IP…"
           }
         }
       }
@@ -6301,6 +6376,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在连接…"
+          }
+        }
+      }
+    },
+    "正在连接米家云服务…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connecting to Mi Home cloud…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在连接米家云服务…"
           }
         }
       }
@@ -8205,6 +8296,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "诊断信息"
+          }
+        }
+      }
+    },
+    "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This lamp's token will be removed from Keychain and group membership will update."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。"
           }
         }
       }

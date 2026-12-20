@@ -23,6 +23,7 @@
 - 🌐 **官方主页**：[https://mibar.pages.dev/](https://mibar.pages.dev/)
 - 📦 **最新发布**：[GitHub Releases](https://github.com/extrastu/MiBar/releases)
 - 📋 **需求与路线图**：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
+- 🎨 **设计护栏**：[docs/DESIGN.md](docs/DESIGN.md)
 
 无需每次打开手机 App 或使用物理旋钮，随时在桌面即可完成灯光调控。
 
