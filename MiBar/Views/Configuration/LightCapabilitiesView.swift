@@ -122,7 +122,7 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 渐变时间
 
     private func gradientSection(_ capability: LightGradientTimeCapability) -> some View {
-        sectionCard(title: String(localized: "开关灯渐变"), icon: "sun.horizon.fill") {
+        sectionCard(title: String(localized: "开关灯渐变"), icon: "sun.horizon.fill", accent: MiBarDesign.Palette.lamp) {
             if let on = store.state.onGradientTime, let off = store.state.offGradientTime {
                 gradientRow(title: String(localized: "开灯渐变"), value: on, range: capability.range, isEnabled: !isBusy) { newValue in
                     Task { await store.setGradientTime(on: newValue) }
@@ -189,7 +189,7 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 上电默认状态
 
     private func powerOnSection(_ capability: LightPowerOnStateCapability) -> some View {
-        sectionCard(title: String(localized: "上电默认状态"), icon: "power") {
+        sectionCard(title: String(localized: "上电默认状态"), icon: "power", accent: MiBarDesign.Palette.lamp) {
             if let current = store.state.powerOnState {
                 Picker("", selection: Binding(
                     get: { current },
@@ -213,7 +213,7 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 专注模式
 
     private func focusSection(_ capability: LightFocusModeCapability) -> some View {
-        sectionCard(title: String(localized: "专注模式"), icon: "timer") {
+        sectionCard(title: String(localized: "专注模式"), icon: "timer", accent: MiBarDesign.Palette.warning) {
             if let enabled = store.state.focusModeEnabled,
                let focus = store.state.focusMinutes,
                let rest = store.state.restMinutes,
@@ -273,7 +273,7 @@ struct LightCapabilitiesView: View {
     // MARK: - lamp38: 设备端动作
 
     private func actionSection(_ action: LightDeviceAction) -> some View {
-        sectionCard(title: String(localized: "设备端动作"), icon: "bolt.fill") {
+        sectionCard(title: String(localized: "设备端动作"), icon: "bolt.fill", accent: MiBarDesign.Palette.preference) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "设备端开关（toggle）"))
@@ -305,7 +305,7 @@ struct LightCapabilitiesView: View {
     @ViewBuilder
     private func vendorSections(_ vendor: LightVendorCapability) -> some View {
         if vendor.saveStatePiid != nil {
-            sectionCard(title: String(localized: "断电记忆"), icon: "memorychip") {
+            sectionCard(title: String(localized: "断电记忆"), icon: "memorychip", accent: MiBarDesign.Palette.info) {
                 if let enabled = store.state.saveStateEnabled {
                     HStack {
                         Text(String(localized: "保存当前灯光状态"))
@@ -330,7 +330,7 @@ struct LightCapabilitiesView: View {
         }
 
         if let doubleClick = vendor.doubleClick {
-            sectionCard(title: String(localized: "双击行为"), icon: "cursorarrow.click.2") {
+            sectionCard(title: String(localized: "双击行为"), icon: "cursorarrow.click.2", accent: MiBarDesign.Palette.info) {
                 if let enabled = store.state.doubleClickEnabled, let mode = store.state.doubleClickMode {
                     HStack {
                         Text(String(localized: "启用双击功能"))
@@ -367,7 +367,7 @@ struct LightCapabilitiesView: View {
         }
 
         if let pomodoro = vendor.pomodoro {
-            sectionCard(title: String(localized: "设备端番茄钟"), icon: "timer.circle") {
+            sectionCard(title: String(localized: "设备端番茄钟"), icon: "timer.circle", accent: MiBarDesign.Palette.info) {
                 if let enabled = store.state.pomodoroEnabled,
                    let work = store.state.pomodoroWorkMinutes,
                    let rest = store.state.pomodoroBreakMinutes {
@@ -417,7 +417,7 @@ struct LightCapabilitiesView: View {
     }
 
     private func customModesSection(_ vendor: LightVendorCapability) -> some View {
-        sectionCard(title: String(localized: "自定义模式"), icon: "slider.horizontal.2.square") {
+        sectionCard(title: String(localized: "自定义模式"), icon: "slider.horizontal.2.square", accent: MiBarDesign.Palette.preference) {
             if let modes = store.state.customModes, !modes.isEmpty {
                 Button {
                     withAnimation(.easeInOut(duration: 0.18)) {
@@ -496,28 +496,33 @@ struct LightCapabilitiesView: View {
     private func sectionCard<Content: View>(
         title: String,
         icon: String,
+        accent: Color = Color.accentColor,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(accent.opacity(0.13))
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: 24, height: 24)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
             }
             content()
         }
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: accent)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(accent.opacity(0.15), lineWidth: 0.8)
         }
     }
 

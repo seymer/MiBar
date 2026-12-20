@@ -43,7 +43,12 @@ struct SettingsRootView: View {
             .padding(.top, 16)
             .padding(.bottom, 12)
 
-            ForEach(SettingsTab.allCases) { tab in
+            ForEach(Array(SettingsTab.allCases.enumerated()), id: \.element.id) { index, tab in
+                if index == 2 || index == 5 {
+                    Divider()
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 4)
+                }
                 SettingsSidebarItem(
                     tab: tab,
                     isSelected: router.selectedTab == tab
@@ -107,6 +112,13 @@ private struct SettingsSidebarItem: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 2, style: .continuous)
+                        .fill(Color.accentColor)
+                        .frame(width: 3, height: 16)
+                        .padding(.leading, -6)
+                        .padding(.trailing, -3)
+                }
                 Image(systemName: tab.icon)
                     .font(.system(size: 12.5, weight: .medium))
                     .frame(width: 18)
@@ -157,29 +169,41 @@ struct SettingsPageContainer<Content: View>: View {
 struct SettingsCard<Content: View>: View {
     let title: String
     let icon: String
+    var accent: Color = Color.accentColor
     @ViewBuilder var content: Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: SettingsMetrics.cardSpacing) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(accent.opacity(0.13))
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: 24, height: 24)
                 Text(title)
                     .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(.primary)
             }
             content
         }
         .padding(SettingsMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: accent)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [accent.opacity(0.16), Color.primary.opacity(0.06)],
+                        startPoint: .topLeading,
+                        endPoint: .bottomTrailing
+                    ),
+                    lineWidth: 0.8
+                )
         }
     }
 }

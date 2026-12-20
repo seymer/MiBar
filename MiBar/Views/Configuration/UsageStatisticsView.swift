@@ -101,12 +101,11 @@ struct UsageStatisticsView: View {
         }
         .padding(.vertical, 14)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: MiBarDesign.Palette.lamp)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(MiBarDesign.Palette.lamp.opacity(0.15), lineWidth: 0.8)
         }
     }
 
@@ -135,13 +134,18 @@ struct UsageStatisticsView: View {
 
     private var daysCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: "chart.bar.xaxis")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(MiBarDesign.Palette.lamp.opacity(0.13))
+                    Image(systemName: "chart.bar.xaxis")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MiBarDesign.Palette.lamp)
+                }
+                .frame(width: 24, height: 24)
                 Text(String(localized: "最近 7 天"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
                 Spacer()
                 if weekTotalSeconds == 0 {
                     Text(String(localized: "暂无开灯记录"))
@@ -157,12 +161,11 @@ struct UsageStatisticsView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: MiBarDesign.Palette.lamp)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(MiBarDesign.Palette.lamp.opacity(0.15), lineWidth: 0.8)
         }
     }
 

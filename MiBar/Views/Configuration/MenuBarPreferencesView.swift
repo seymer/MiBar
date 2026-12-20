@@ -87,7 +87,7 @@ struct MenuBarPreferencesView: View {
     // MARK: - 温湿度摘要
 
     private var thermometerSection: some View {
-        sectionCard(title: String(localized: "温湿度摘要"), icon: "thermometer.medium") {
+        sectionCard(title: String(localized: "温湿度摘要"), icon: "thermometer.medium", accent: MiBarDesign.Palette.thermometer) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "在菜单栏显示主设备温湿度"))
@@ -149,7 +149,7 @@ struct MenuBarPreferencesView: View {
     // MARK: - 图标与配色
 
     private var iconSection: some View {
-        sectionCard(title: String(localized: "菜单栏图标"), icon: "lightbulb") {
+        sectionCard(title: String(localized: "菜单栏图标"), icon: "lightbulb", accent: MiBarDesign.Palette.lamp) {
             HStack(spacing: 12) {
                 Text(String(localized: "图标样式"))
                     .font(.system(size: 12))
@@ -215,7 +215,7 @@ struct MenuBarPreferencesView: View {
     // MARK: - 延时倒计时
 
     private var delaySection: some View {
-        sectionCard(title: String(localized: "延时关灯"), icon: "timer") {
+        sectionCard(title: String(localized: "延时关灯"), icon: "timer", accent: MiBarDesign.Palette.warning) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "在菜单栏显示剩余分钟"))
@@ -247,7 +247,7 @@ struct MenuBarPreferencesView: View {
     // MARK: - 跨设备同步
 
     private var syncSection: some View {
-        sectionCard(title: String(localized: "跨设备同步"), icon: "icloud") {
+        sectionCard(title: String(localized: "跨设备同步"), icon: "icloud", accent: MiBarDesign.Palette.info) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "iCloud 偏好同步"))
@@ -295,28 +295,33 @@ struct MenuBarPreferencesView: View {
     private func sectionCard<Content: View>(
         title: String,
         icon: String,
+        accent: Color = Color.accentColor,
         @ViewBuilder content: () -> Content
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(accent.opacity(0.13))
+                    Image(systemName: icon)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(accent)
+                }
+                .frame(width: 24, height: 24)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
             }
             content()
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: accent)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(accent.opacity(0.15), lineWidth: 0.8)
         }
     }
 }

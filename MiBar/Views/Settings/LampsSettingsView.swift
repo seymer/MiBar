@@ -121,11 +121,16 @@ struct LampsSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "台灯 (\(manager.lamps.count))"), icon: "lightbulb.2") {
+            SettingsCard(title: String(localized: "台灯 (\(manager.lamps.count))"), icon: "lightbulb.2", accent: MiBarDesign.Palette.lamp) {
                 if manager.lamps.isEmpty {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(String(localized: "尚未添加台灯"))
-                            .font(.system(size: 13, weight: .medium))
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "lightbulb.slash")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(MiBarDesign.Palette.lamp.opacity(0.75))
+                            Text(String(localized: "尚未添加台灯"))
+                                .font(.system(size: 13, weight: .medium))
+                        }
                         Text(String(localized: "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。"))
                             .font(.system(size: 11.5))
                             .foregroundStyle(.secondary)
@@ -141,13 +146,18 @@ struct LampsSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "分组 (\(manager.groups.count))"), icon: "square.stack.3d.up") {
+            SettingsCard(title: String(localized: "分组 (\(manager.groups.count))"), icon: "square.stack.3d.up", accent: MiBarDesign.Palette.warning) {
                 VStack(alignment: .leading, spacing: 10) {
                     if manager.groups.isEmpty {
-                        Text(String(localized: "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。"))
-                            .font(.system(size: 11.5))
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "square.stack.3d.up")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundStyle(MiBarDesign.Palette.warning.opacity(0.75))
+                            Text(String(localized: "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。"))
+                                .font(.system(size: 11.5))
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     } else {
                         ForEach(manager.groups) { group in
                             groupRow(group)
@@ -463,7 +473,7 @@ struct LampEditorView: View {
                     statusCard(store)
                 }
 
-                SettingsCard(title: String(localized: "局域网直连参数"), icon: "network") {
+                SettingsCard(title: String(localized: "局域网直连参数"), icon: "network", accent: MiBarDesign.Palette.info) {
                     VStack(alignment: .leading, spacing: 12) {
                         fieldLabel(String(localized: "名称（可选）"))
                         TextField(String(localized: "例如：书桌台灯"), text: $name)
@@ -598,7 +608,7 @@ struct LampEditorView: View {
     }
 
     private func statusCard(_ store: LightStore) -> some View {
-        SettingsCard(title: String(localized: "连接状态"), icon: "wifi") {
+        SettingsCard(title: String(localized: "连接状态"), icon: "wifi", accent: MiBarDesign.Palette.success) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack(spacing: 7) {
                     Circle()

@@ -11,7 +11,7 @@ struct GeneralSettingsView: View {
                 subtitle: String(localized: "语言、外观与应用信息")
             )
 
-            SettingsCard(title: String(localized: "语言"), icon: "globe") {
+            SettingsCard(title: String(localized: "语言"), icon: "globe", accent: MiBarDesign.Palette.info) {
                 settingRow(
                     title: String(localized: "界面语言"),
                     description: String(localized: "应用与小组件文案会按系统语言显示；手动切换后需重启应用生效。")
@@ -59,7 +59,7 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "外观"), icon: "circle.lefthalf.filled") {
+            SettingsCard(title: String(localized: "外观"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
                 settingRow(
                     title: String(localized: "应用外观"),
                     description: String(localized: "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。")
@@ -79,7 +79,7 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "隐私与安全"), icon: "lock.shield") {
+            SettingsCard(title: String(localized: "隐私与安全"), icon: "lock.shield", accent: MiBarDesign.Palette.success) {
                 VStack(alignment: .leading, spacing: 8) {
                     privacyLine(String(localized: "台灯控制仅通过局域网 miIO 直连，不经过云端。"))
                     privacyLine(String(localized: "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。"))
@@ -131,7 +131,7 @@ struct HotkeySettingsView: View {
                 subtitle: String(localized: "全局快捷键与面板内快捷键")
             )
 
-            SettingsCard(title: String(localized: "全局快捷键"), icon: "keyboard") {
+            SettingsCard(title: String(localized: "全局快捷键"), icon: "keyboard", accent: MiBarDesign.Palette.preference) {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(String(localized: "切换当前台灯开关"))
@@ -146,7 +146,7 @@ struct HotkeySettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "面板内快捷键"), icon: "command") {
+            SettingsCard(title: String(localized: "面板内快捷键"), icon: "command", accent: .secondary) {
                 VStack(alignment: .leading, spacing: 6) {
                     shortcutLine("Space", String(localized: "开关当前台灯"))
                     shortcutLine("↑ / ↓", String(localized: "亮度每次 +5% / -5%"))
@@ -235,7 +235,7 @@ struct AboutSettingsView: View {
         SettingsPageContainer {
             SettingsPageHeader(title: String(localized: "关于"), subtitle: String(localized: "MiBar 版本与项目链接"))
 
-            SettingsCard(title: String(localized: "MiBar"), icon: "info.circle") {
+            SettingsCard(title: String(localized: "MiBar"), icon: "info.circle", accent: MiBarDesign.Palette.info) {
                 HStack(spacing: 16) {
                     if let appIcon = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage {
                         Image(nsImage: appIcon)
@@ -284,7 +284,7 @@ struct AboutSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "链接"), icon: "link") {
+            SettingsCard(title: String(localized: "链接"), icon: "link", accent: MiBarDesign.Palette.info) {
                 HStack(spacing: 20) {
                     linkButton(String(localized: "官方网站"), icon: "safari", url: "https://mibar.pages.dev/")
                     linkButton(String(localized: "GitHub 仓库"), icon: "link", url: "https://github.com/extrastu/MiBar")

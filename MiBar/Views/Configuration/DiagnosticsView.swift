@@ -91,13 +91,18 @@ struct DiagnosticsView: View {
 
     private var deviceCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: "lightbulb")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(MiBarDesign.Palette.info.opacity(0.13))
+                    Image(systemName: "lightbulb")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MiBarDesign.Palette.info)
+                }
+                .frame(width: 24, height: 24)
                 Text(String(localized: "当前设备"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
             }
 
             infoRow(title: String(localized: "型号"), value: store.model.isEmpty ? String(localized: "未知") : "\(store.displayName)（\(store.model)）")
@@ -110,12 +115,11 @@ struct DiagnosticsView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: MiBarDesign.Palette.info)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(MiBarDesign.Palette.info.opacity(0.15), lineWidth: 0.8)
         }
     }
 
@@ -186,13 +190,18 @@ struct DiagnosticsView: View {
 
     private var requestsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 7) {
-                Image(systemName: "waveform.path.ecg")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(.secondary)
+            HStack(spacing: 8) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(MiBarDesign.Palette.info.opacity(0.13))
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(MiBarDesign.Palette.info)
+                }
+                .frame(width: 24, height: 24)
                 Text(String(localized: "最近 miIO 请求"))
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .semibold))
+                    .foregroundStyle(.primary)
                 Spacer()
                 Text(String(localized: "\(entries.count) 条"))
                     .font(.system(size: 10.5))
@@ -217,12 +226,11 @@ struct DiagnosticsView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(Color.primary.opacity(0.04))
+            SettingsCardBackground(tint: MiBarDesign.Palette.info)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
+                .strokeBorder(MiBarDesign.Palette.info.opacity(0.15), lineWidth: 0.8)
         }
     }
 

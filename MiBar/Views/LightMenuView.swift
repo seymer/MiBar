@@ -63,9 +63,13 @@ struct LightMenuView: View {
     private var onboardingView: some View {
         VStack(spacing: 12) {
             Image(systemName: "lightbulb")
-                .font(.system(size: 30, weight: .regular))
+                .font(.system(size: 26, weight: .regular))
                 .foregroundStyle(.orange)
-                .padding(.top, 6)
+                .frame(width: 56, height: 56)
+                .background(Circle().fill(Color.orange.opacity(0.12)))
+                .overlay {
+                    Circle().strokeBorder(Color.orange.opacity(0.18), lineWidth: 0.8)
+                }
 
             Text(String(localized: "尚未添加台灯"))
                 .font(.system(size: 13, weight: .semibold))
@@ -88,10 +92,28 @@ struct LightMenuView: View {
                 }
                 .buttonStyle(MiBarSecondaryButtonStyle())
             }
-            .padding(.top, 2)
+            .padding(.top, 4)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 14)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 18)
+        .background {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(.ultraThinMaterial)
+                .overlay {
+                    RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        .fill(
+                            LinearGradient(
+                                colors: [Color.orange.opacity(0.10), Color.clear],
+                                startPoint: .top,
+                                endPoint: .center
+                            )
+                        )
+                }
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(Color.orange.opacity(0.16), lineWidth: 0.8)
+        }
     }
 
     // MARK: - Main Control View
@@ -335,6 +357,18 @@ struct LightMenuView: View {
                             )
                         )
                 }
+                .overlay {
+                    if store.state.isOn {
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [lightTintColor(store: store).opacity(0.16), Color.clear],
+                                    startPoint: .top,
+                                    endPoint: .center
+                                )
+                            )
+                    }
+                }
         }
         .overlay {
             RoundedRectangle(cornerRadius: 16, style: .continuous)
@@ -424,6 +458,20 @@ struct LightMenuView: View {
     }
 
     // MARK: - Helpers
+
+    /// 根据当前色温推导控制卡片的暖冷光色（与主看板磁贴一致）。
+    private func lightTintColor(store: LightStore) -> Color {
+        let range = store.colorTemperatureRange
+        let span = Double(max(range.upperBound - range.lowerBound, 1))
+        let ratio = Double(store.state.colorTemperature - range.lowerBound) / span
+        if ratio < 0.35 {
+            return MiBarDesign.Palette.lamp
+        } else if ratio < 0.7 {
+            return Color(red: 1.0, green: 0.78, blue: 0.38)
+        } else {
+            return MiBarDesign.Palette.lampCool
+        }
+    }
 
     private func brightnessIcon(store: LightStore) -> String {
         switch store.state.brightness {

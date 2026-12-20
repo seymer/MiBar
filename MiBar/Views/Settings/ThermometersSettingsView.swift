@@ -74,13 +74,18 @@ struct ThermometersSettingsView: View {
                 .controlSize(.small)
             }
 
-            SettingsCard(title: String(localized: "已添加设备 (\(thermometerStore.devices.count))"), icon: "thermometer.medium") {
+            SettingsCard(title: String(localized: "已添加设备 (\(thermometerStore.devices.count))"), icon: "thermometer.medium", accent: MiBarDesign.Palette.thermometer) {
                 if thermometerStore.devices.isEmpty {
-                    Text(String(localized: "尚未添加温湿度计。可通过米家扫码导入 BeaconKey，或从附近发现的 BLE 设备一键添加。"))
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.vertical, 4)
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "thermometer.medium")
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(MiBarDesign.Palette.thermometer.opacity(0.8))
+                        Text(String(localized: "尚未添加温湿度计。可通过米家扫码导入 BeaconKey，或从附近发现的 BLE 设备一键添加。"))
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, 4)
                 } else {
                     VStack(spacing: 8) {
                         ForEach(thermometerStore.devices) { device in
@@ -185,7 +190,7 @@ struct ThermometersSettingsView: View {
             !thermometerStore.devices.contains(where: { $0.normalizedMAC == ble.mac })
         }
         if !unadded.isEmpty {
-            SettingsCard(title: String(localized: "附近发现的新设备 (\(unadded.count))"), icon: "dot.radiowaves.left.and.right") {
+            SettingsCard(title: String(localized: "附近发现的新设备 (\(unadded.count))"), icon: "dot.radiowaves.left.and.right", accent: MiBarDesign.Palette.thermometer) {
                 VStack(spacing: 8) {
                     ForEach(unadded) { bleDev in
                         HStack(spacing: 10) {
