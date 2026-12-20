@@ -55,6 +55,9 @@ final class LightStore {
     private var temperatureTask: Task<Void, Never>?
     private var modeTask: Task<Void, Never>?
     private var delayRefreshTask: Task<Void, Never>?
+    private var backgroundSyncTask: Task<Void, Never>?
+    private var consecutiveSyncFailures = 0
+    private var lastLocalControlAt = Date.distantPast
     private var brightnessRevision = 0
     private var temperatureRevision = 0
     private var delayRevision = 0
@@ -127,6 +130,7 @@ final class LightStore {
 
     /// 启动时只执行一次初次刷新，避免启动任务与面板出现任务重复请求设备。
     func start() async {
+        startBackgroundSync()
         guard !hasStarted else { return }
         guard isConfigured else {
             logger.info("ℹ️ [LightStore] 设备尚未完整配置，跳过初次连接刷新")
@@ -229,6 +233,7 @@ final class LightStore {
         cancelCloudQRLogin()
         cancelPendingControlTasks()
         stopDelayRefreshTask()
+        consecutiveSyncFailures = 0
         host = ""
         tokenHex = ""
         model = ""
@@ -364,6 +369,7 @@ final class LightStore {
         defer { endOperation() }
         do {
             state = try await client.getState(profile: profile)
+            consecutiveSyncFailures = 0
             isConnected = true
             statusText = "已通过局域网连接"
             logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
@@ -418,6 +424,7 @@ final class LightStore {
     func scheduleBrightness(_ value: Int) {
         let clamped = min(max(value, 1), 100)
         let resetsMode = shouldResetModeForManualAdjustment
+        lastLocalControlAt = Date()
         state.brightness = clamped
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
@@ -439,6 +446,7 @@ final class LightStore {
         let range = colorTemperatureRange
         let clamped = min(max(value, range.lowerBound), range.upperBound)
         let resetsMode = shouldResetModeForManualAdjustment
+        lastLocalControlAt = Date()
         state.colorTemperature = clamped
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
@@ -650,11 +658,85 @@ final class LightStore {
         }
     }
 
+    // MARK: - 后台静默同步
+
+    /// 启动后台静默同步：周期性读取设备状态，让菜单栏图标与面板能反映物理按键或米家 App 的改动。
+    private func startBackgroundSync() {
+        guard backgroundSyncTask == nil else { return }
+        backgroundSyncTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self else { return }
+                let interval = self.nextBackgroundSyncInterval()
+                try? await Task.sleep(for: .seconds(interval))
+                guard !Task.isCancelled else { return }
+                await self.performBackgroundSync()
+            }
+        }
+    }
+
+    /// 停止后台静默同步（应用退出时调用）。
+    func stopBackgroundSync() {
+        backgroundSyncTask?.cancel()
+        backgroundSyncTask = nil
+    }
+
+    /// 正常 5 秒一次；连续失败后逐步退避，避免设备不可达时持续刷请求。
+    private func nextBackgroundSyncInterval() -> TimeInterval {
+        guard isConfigured, client != nil else { return 15 }
+        switch consecutiveSyncFailures {
+        case 0:
+            return 5
+        case 1..<3:
+            return 15
+        default:
+            return 30
+        }
+    }
+
+    /// 静默同步状态：不改状态栏文案、不进入忙碌态、单次失败不标记离线，且避让用户本地操作。
+    private func performBackgroundSync() async {
+        guard isConfigured, let client, !isWorking else { return }
+        guard Date().timeIntervalSince(lastLocalControlAt) >= 1.5 else { return }
+
+        let brightnessRev = brightnessRevision
+        let temperatureRev = temperatureRevision
+        let delayRev = delayRevision
+        let profile = profile
+        do {
+            let fresh = try await client.getState(profile: profile)
+            // 请求期间用户可能已经开始本地操作，或设备配置已切换，此时丢弃本次同步结果。
+            guard self.client === client,
+                  !isWorking,
+                  brightnessRev == brightnessRevision,
+                  temperatureRev == temperatureRevision,
+                  delayRev == delayRevision,
+                  Date().timeIntervalSince(lastLocalControlAt) >= 1.5 else { return }
+            consecutiveSyncFailures = 0
+            var merged = fresh
+            if merged.mode == nil {
+                merged.mode = state.mode
+            }
+            if merged != state {
+                state = merged
+                syncDelayRefreshTask()
+            }
+            if !isConnected {
+                isConnected = true
+            }
+        } catch is CancellationError {
+            return
+        } catch {
+            consecutiveSyncFailures += 1
+            logger.debug("⚠️ [LightStore] 后台静默同步失败（连续第 \(self.consecutiveSyncFailures) 次）: \(error.localizedDescription)")
+        }
+    }
+
     /// 移除当前台灯设备配置
     func removeLightDevice() {
         cancelCloudQRLogin(silent: true)
         cancelPendingControlTasks()
         stopDelayRefreshTask()
+        consecutiveSyncFailures = 0
         host = ""
         tokenHex = ""
         model = ""
@@ -768,6 +850,7 @@ final class LightStore {
 
     /// 记录一个正在执行的设备操作。
     private func beginOperation(message: String) {
+        lastLocalControlAt = Date()
         activeOperations += 1
         isWorking = true
         statusText = message

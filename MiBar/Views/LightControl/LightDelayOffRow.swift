@@ -36,7 +36,7 @@ struct LightDelayOffRow: View {
                         .contentShape(Capsule(style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .disabled(!store.state.isConnected || store.isWorking)
+                .disabled(!store.isConnected || store.isWorking)
             } else {
                 Text("延时关灯")
                     .font(.system(size: 11, weight: .medium))

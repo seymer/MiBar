@@ -87,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.keyEventMonitor = nil
         }
         hotKeyCenter.unregister()
+        store.stopBackgroundSync()
     }
 
     private func observeStatusItem() {
