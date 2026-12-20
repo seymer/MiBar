@@ -1079,6 +1079,148 @@ struct CoreTests {
             }
         }
 
+        // MARK: 多台灯集合与迁移
+        do {
+            let validToken = "00112233445566778899aabbccddeeff"
+            check(LampValidation.isValidToken(validToken), "lamp validation valid token")
+            check(!LampValidation.isValidToken("abc"), "lamp validation rejects short token")
+            check(!LampValidation.isValidToken("zz112233445566778899aabbccddeeff"), "lamp validation rejects non-hex token")
+            check(LampValidation.isValidHost("192.168.1.10"), "lamp validation valid host")
+            check(!LampValidation.isValidHost("192.168.1.999"), "lamp validation invalid host")
+
+            let migrated = LampCollection.migratingLegacy(
+                host: " 192.168.31.200 ",
+                token: validToken.uppercased(),
+                model: " XIAOMI.LIGHT.LAMP38 ",
+                defaultGroupName: "全部台灯"
+            )
+            check(migrated?.lamps.count == 1, "lamp migration creates one lamp")
+            check(migrated?.groups.count == 1, "lamp migration creates default group")
+            check(migrated?.groups.first?.name == "全部台灯", "lamp migration default group name")
+            check(migrated?.selectedLampID == migrated?.lamps.first?.id, "lamp migration selects lamp")
+            check(migrated?.lamps.first?.host == "192.168.31.200", "lamp migration trims host")
+            check(migrated?.lamps.first?.model == "xiaomi.light.lamp38", "lamp migration normalizes model")
+            check(migrated?.groups.first?.lampIDs == migrated?.lamps.map(\.id), "lamp migration group contains lamp")
+
+            check(LampCollection.migratingLegacy(host: "", token: validToken, model: "", defaultGroupName: "全部台灯") == nil, "lamp migration rejects empty host")
+            check(LampCollection.migratingLegacy(host: "192.168.1.2", token: "bad", model: "", defaultGroupName: "全部台灯") == nil, "lamp migration rejects bad token")
+
+            var collection = migrated!
+            let firstID = collection.lamps[0].id
+            let second = LampConfiguration(name: "书房", host: "192.168.31.201", model: "yeelink.light.lamp22")
+            collection.addLamp(second, defaultGroupName: "全部台灯")
+            check(collection.lamps.count == 2, "lamp collection add second lamp")
+            check(collection.selectedLampID == firstID, "lamp collection keeps selection when adding")
+            check(collection.groups.first?.lampIDs.count == 2, "lamp collection adds new lamp to default group")
+
+            let group = collection.addGroup(name: "  书房组  ", lampIDs: [second.id, second.id, UUID()])
+            check(group?.name == "书房组", "lamp group trims name")
+            check(group?.lampIDs == [second.id], "lamp group dedupes and filters unknown lamps")
+            check(collection.addGroup(name: "   ", lampIDs: []) == nil, "lamp group rejects empty name")
+
+            if var editableGroup = collection.group(id: group!.id) {
+                editableGroup.lampIDs = [firstID, second.id]
+                collection.updateGroup(editableGroup)
+                check(collection.group(id: group!.id)?.lampIDs.count == 2, "lamp group update membership")
+                collection.setLamps([second.id, UUID()], inGroup: group!.id)
+                check(collection.group(id: group!.id)?.lampIDs == [second.id], "lamp group set lamps sanitizes ids")
+            } else {
+                check(false, "lamp group lookup")
+            }
+
+            let removed = collection.removeLamp(id: second.id)
+            check(removed?.id == second.id, "lamp collection remove returns lamp")
+            check(collection.lamps.count == 1, "lamp collection remove lamp")
+            check(collection.groups.allSatisfy { !$0.lampIDs.contains(second.id) }, "lamp collection remove cleans groups")
+            check(collection.selectedLampID == firstID, "lamp collection selection stays valid")
+
+            collection.removeLamp(id: firstID)
+            check(collection.lamps.isEmpty && collection.selectedLampID == nil, "lamp collection removes last lamp")
+
+            collection.removeGroup(id: group!.id)
+            check(collection.group(id: group!.id) == nil, "lamp collection remove group")
+
+            var roundtrip = migrated!
+            roundtrip.ensureValidSelection()
+            if let data = try? JSONEncoder().encode(roundtrip),
+               let decoded = try? JSONDecoder().decode(LampCollection.self, from: data) {
+                check(decoded == roundtrip, "lamp collection codable roundtrip")
+            } else {
+                check(false, "lamp collection codable roundtrip")
+            }
+            var invalidSelection = roundtrip
+            invalidSelection.selectedLampID = UUID()
+            invalidSelection.ensureValidSelection()
+            check(invalidSelection.selectedLampID == roundtrip.lamps.first?.id, "lamp collection repairs invalid selection")
+        }
+
+        // MARK: 分组命令规划与执行汇总
+        do {
+            let lamp38 = LightHardwareModel.profile(for: "xiaomi.light.lamp38")
+            let basic = LightProfile(
+                colorTemperatureRange: 3_000...6_000,
+                modeSiid: 2,
+                modePiid: nil,
+                modes: [],
+                freeModeValue: nil,
+                delay: nil
+            )
+            let idA = UUID()
+            let idB = UUID()
+            let targets = [
+                LampGroupTarget(lampID: idA, profile: lamp38, isOn: true),
+                LampGroupTarget(lampID: idB, profile: basic, isOn: true),
+            ]
+
+            let powerPlan = LampGroupCommandPlanner.plan(command: .power(false), targets: targets)
+            check(powerPlan.count == 2 && powerPlan.allSatisfy { $0.command == .power(false) }, "group plan power all lamps")
+
+            let brightnessHigh = LampGroupCommandPlanner.plan(command: .brightness(150), targets: targets)
+            check(brightnessHigh.allSatisfy { $0.command == .brightness(100) }, "group plan brightness clamps high")
+            let brightnessLow = LampGroupCommandPlanner.plan(command: .brightness(0), targets: targets)
+            check(brightnessLow.allSatisfy { $0.command == .brightness(1) }, "group plan brightness clamps low")
+
+            let ctWarm = LampGroupCommandPlanner.plan(command: .colorTemperature(2_000), targets: targets)
+            check(ctWarm.first(where: { $0.lampID == idA })?.command == .colorTemperature(2_700), "group plan ct clamps lamp38 low")
+            check(ctWarm.first(where: { $0.lampID == idB })?.command == .colorTemperature(3_000), "group plan ct clamps basic low")
+            let ctCool = LampGroupCommandPlanner.plan(command: .colorTemperature(7_000), targets: targets)
+            check(ctCool.first(where: { $0.lampID == idA })?.command == .colorTemperature(5_100), "group plan ct clamps lamp38 high")
+            check(ctCool.first(where: { $0.lampID == idB })?.command == .colorTemperature(6_000), "group plan ct clamps basic high")
+
+            let modePlan = LampGroupCommandPlanner.plan(command: .mode(2), targets: targets)
+            check(modePlan.count == 1 && modePlan.first?.lampID == idA, "group plan mode only supporting lamp")
+            let unsupportedModePlan = LampGroupCommandPlanner.plan(command: .mode(99), targets: targets)
+            check(unsupportedModePlan.isEmpty, "group plan mode skips unsupported mode")
+            check(
+                LampGroupCommandPlanner.skippedLampIDs(command: .mode(2), targets: targets) == [idB],
+                "group plan reports skipped lamps"
+            )
+
+            let delayPlan = LampGroupCommandPlanner.plan(command: .delayOff(minutes: 30), targets: targets)
+            check(delayPlan.count == 1 && delayPlan.first?.lampID == idA, "group plan delay only supporting lamp")
+            check(delayPlan.first?.command == .delayOff(minutes: 30), "group plan delay minutes")
+            let delayOffLamp = [
+                LampGroupTarget(lampID: idA, profile: lamp38, isOn: false),
+                LampGroupTarget(lampID: idB, profile: basic, isOn: false),
+            ]
+            check(
+                LampGroupCommandPlanner.plan(command: .delayOff(minutes: 30), targets: delayOffLamp).isEmpty,
+                "group plan delay skips lamps that are off"
+            )
+            let cancelPlan = LampGroupCommandPlanner.plan(command: .cancelDelayOff, targets: targets)
+            check(cancelPlan.count == 1 && cancelPlan.first?.lampID == idA, "group plan cancel delay only supporting lamp")
+
+            var summary = LampGroupExecutionSummary()
+            summary.record(lampID: idA, success: true)
+            summary.record(lampID: idB, success: false)
+            summary.recordSkipped(lampID: UUID())
+            summary.record(lampID: idA, success: true)
+            check(summary.succeeded == [idA], "group summary dedupes success")
+            check(summary.failed == [idB], "group summary records failure")
+            check(summary.skipped.count == 1 && summary.total == 3, "group summary skipped and total")
+            check(summary.hasPartialFailure, "group summary partial failure flag")
+        }
+
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")
         if failures > 0 {

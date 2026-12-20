@@ -4,16 +4,17 @@ import SwiftUI
 /// HomeView 风格紧凑底部工具栏（设备设置、刷新、关于、退出）
 struct LightMenuFooterView: View {
     @Bindable var store: LightStore
+    let onOpenSettings: () -> Void
     @Binding var isShowingAbout: Bool
 
     var body: some View {
         HStack(spacing: 6) {
             UtilityPillButton(
-                title: String(localized: "设备"),
-                icon: "slider.horizontal.3",
-                helpText: String(localized: "设备管理与配置 (⌘,)")
+                title: String(localized: "设置"),
+                icon: "gearshape",
+                helpText: String(localized: "打开设置窗口 (⌘,)")
             ) {
-                store.isEditingConfiguration = true
+                onOpenSettings()
             }
             .keyboardShortcut(",", modifiers: .command)
 

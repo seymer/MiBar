@@ -146,6 +146,13 @@ struct MiBarStatusWidgetView: View {
                     .minimumScaleFactor(0.8)
             }
 
+            if let otherOn = snapshot?.otherOnCount, otherOn > 0 {
+                Text(String(localized: "另有 \(otherOn) 盏台灯开启"))
+                    .font(.system(size: 9.5, weight: .medium))
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+            }
+
             Spacer(minLength: 2)
 
             Divider()
@@ -197,6 +204,13 @@ struct MiBarStatusWidgetView: View {
                     Text(lampDetail)
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+
+                if let otherOn = snapshot?.otherOnCount, otherOn > 0 {
+                    Text(String(localized: "另有 \(otherOn) 盏台灯开启"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.orange)
                         .lineLimit(1)
                 }
 

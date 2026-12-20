@@ -18,7 +18,7 @@ struct MiBarApp: App {
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
-    private let store = LightStore()
+    private let manager = LampManager()
     private let thermometerStore = ThermometerStore()
     private let menuBarPreferences = MenuBarPreferencesStore.shared
     private var statusItem: NSStatusItem?
@@ -29,16 +29,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 开灯图标缓存（按样式 + 配色），避免每次状态刷新重复构建带调色板的符号图片。
     private var activeIconCache: [String: NSImage] = [:]
 
+    private var currentStore: LightStore? {
+        manager.selectedLamp
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        AppPreferencesStore.shared.applyAll()
         // 初始化通知代理：延时关灯提醒在结束前 1 分钟触发。
         _ = LightNotificationCenter.shared
+
+        SettingsWindowController.shared.configure(manager: manager, thermometerStore: thermometerStore)
 
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 320, height: 420)
         popover.contentViewController = NSHostingController(
-            rootView: LightMenuView(store: store, thermometerStore: thermometerStore)
+            rootView: LightMenuView(manager: manager, thermometerStore: thermometerStore)
         )
         self.popover = popover
 
@@ -50,14 +57,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.statusItem = item
 
-        store.onCloudThermometersDiscovered = { [weak thermometerStore] records in
+        manager.cloudImport.onCloudThermometersDiscovered = { [weak thermometerStore] records in
             thermometerStore?.updateCloudThermometers(records)
         }
-        store.onThermometerDiscovered = { [weak thermometerStore] device, key in
+        manager.cloudImport.onThermometerDiscovered = { [weak thermometerStore] device, key in
             thermometerStore?.importFromCloud(device: device, bindKey: key)
         }
         thermometerStore.start()
-        WidgetBridge.shared.start(lightStore: store, thermometerStore: thermometerStore)
+        WidgetBridge.shared.start(lampManager: manager, thermometerStore: thermometerStore)
         observeStatusItem()
         setupGlobalHotKey()
         PreferencesSyncStore.shared.start()
@@ -68,7 +75,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             name: NSWorkspace.didWakeNotification,
             object: nil
         )
-        Task { await store.start() }
+        Task { await manager.start() }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -79,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hotKeyCenter.unregister()
         PreferencesSyncStore.shared.stop()
-        store.stopBackgroundSync()
+        manager.stop()
         WidgetBridge.shared.stop()
         LightUsageStore.shared.flush()
     }
@@ -87,15 +94,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeStatusItem() {
         withObservationTracking { [weak self] in
             guard let self else { return }
-            _ = self.store.state.isOn
-            _ = self.store.state.brightness
-            _ = self.store.state.colorTemperature
-            _ = self.store.state.delayEnabled
-            _ = self.store.state.delayRemainMinutes
-            _ = self.store.state.delayMinutes
-            _ = self.store.model
-            _ = self.store.displayName
-            _ = self.store.isConfigured
+            _ = self.manager.selectedLampID
+            _ = self.manager.lamps.count
+            if let store = self.manager.selectedLamp {
+                _ = store.state.isOn
+                _ = store.state.brightness
+                _ = store.state.colorTemperature
+                _ = store.state.delayEnabled
+                _ = store.state.delayRemainMinutes
+                _ = store.state.delayMinutes
+                _ = store.model
+                _ = store.displayName
+                _ = store.isConfigured
+            }
             _ = self.thermometerStore.configuration
             _ = self.thermometerStore.primaryDevice
             _ = self.thermometerStore.configuration.showInMenuBar
@@ -115,7 +126,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
         let preferences = menuBarPreferences.preferences
-        let isOn = store.state.isOn
+        let store = currentStore
+        let isOn = store?.isConfigured == true && (store?.state.isOn ?? false)
         if isOn, let activeImage = activeIconImage(style: preferences.iconStyle, color: preferences.activeColor) {
             // 开灯：按样式与配色烘焙颜色（灯泡保留自适应底座），不再用 contentTintColor 着色。
             button.image = activeImage
@@ -131,7 +143,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         var titleParts: [String] = []
-        if preferences.showDelayCountdown, store.isConfigured, store.state.delayEnabled {
+        if preferences.showDelayCountdown,
+           let store, store.isConfigured, store.state.delayEnabled {
             let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
             titleParts.append(String(localized: "\(remain)分"))
         }
@@ -150,13 +163,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let stateText = isOn ? String(localized: "已开启") : String(localized: "已关闭")
-        button.setAccessibilityLabel(store.isConfigured ? String(localized: "MiBar \(store.displayName) \(stateText)") : "MiBar")
-        let hotKeyHint = hotKeyCenter.isRegistered
-            ? String(localized: "（\(hotKeyCenter.shortcut.displayString) 切换）")
-            : ""
-        button.toolTip = store.isConfigured
-            ? String(localized: "MiBar · \(store.displayName) · \(stateText)\(hotKeyHint)")
-            : "MiBar"
+        if let store, store.isConfigured {
+            button.setAccessibilityLabel(String(localized: "MiBar \(store.displayName) \(stateText)"))
+            let hotKeyHint = hotKeyCenter.isRegistered
+                ? String(localized: "（\(hotKeyCenter.shortcut.displayString) 切换）")
+                : ""
+            button.toolTip = String(localized: "MiBar · \(store.displayName) · \(stateText)\(hotKeyHint)")
+        } else {
+            button.setAccessibilityLabel("MiBar")
+            button.toolTip = "MiBar"
+        }
+        // 状态栏宽度变化后重新定位已打开的弹窗，避免弹窗与图标错位。
+        DispatchQueue.main.async { [weak self] in
+            self?.repositionPopoverIfNeeded()
+        }
+    }
+
+    /// 菜单栏图标宽度变化时同步更新弹窗定位矩形。
+    private func repositionPopoverIfNeeded() {
+        guard let popover, popover.isShown, let button = statusItem?.button else { return }
+        popover.positioningRect = button.bounds
     }
 
     /// 构建开灯状态的菜单栏图标：按样式选择符号，按配色烘焙前景色；灯泡底座随菜单栏明暗自适应。
@@ -214,7 +240,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleTogglePowerShortcut() {
-        guard store.isConfigured else {
+        guard let store = currentStore, store.isConfigured else {
             showPopover()
             return
         }
@@ -231,7 +257,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
         guard !hotKeyCenter.isRecording else { return event }
-        guard let popover, popover.isShown, !store.isEditingConfiguration, store.isConfigured else {
+        guard let popover, popover.isShown,
+              let store = currentStore, store.isConfigured else {
             return event
         }
         // 方向键事件在 macOS 上会自带 .function / .numericPad 标志，不能把 .function 当作功能修饰键拦截；
@@ -305,11 +332,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)
-        Task { await store.refreshIfNeeded() }
+        Task { await manager.selectedLamp?.refreshIfNeeded() }
     }
 
     private var powerActionTitle: String {
-        guard store.isConfigured else { return String(localized: "配置台灯…") }
+        guard let store = currentStore, store.isConfigured else { return String(localized: "配置台灯…") }
         return store.state.isOn ? String(localized: "关闭台灯") : String(localized: "开启台灯")
     }
 
@@ -323,6 +350,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         openItem.isEnabled = true
         menu.addItem(openItem)
 
+        let settingsItem = NSMenuItem(title: String(localized: "设置…"), action: #selector(openSettingsFromMenu), keyEquivalent: ",")
+        settingsItem.target = self
+        settingsItem.keyEquivalentModifierMask = [.command]
+        settingsItem.isEnabled = true
+        menu.addItem(settingsItem)
+
         menu.addItem(.separator())
 
         let toggleItem = NSMenuItem(title: powerActionTitle, action: #selector(togglePowerFromMenu), keyEquivalent: "l")
@@ -331,7 +364,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         toggleItem.isEnabled = true
         menu.addItem(toggleItem)
 
-        if store.isConfigured {
+        appendLampItems(to: menu)
+        appendGroupItems(to: menu)
+
+        if let store = currentStore, store.isConfigured {
             let canControl = store.isConnected && !store.isWorking
             appendModeItems(to: menu, canControl: canControl)
             appendBrightnessItems(to: menu, canControl: canControl)
@@ -356,8 +392,59 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = nil
     }
 
+    /// 台灯子菜单：列出全部台灯并切换当前台灯。
+    private func appendLampItems(to menu: NSMenu) {
+        guard !manager.lamps.isEmpty else { return }
+        let lampItem = NSMenuItem(title: String(localized: "当前台灯"), action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for (index, store) in manager.lamps.enumerated() {
+            let title = store.isConfigured
+                ? "\(store.displayName)\(store.state.isOn ? String(localized: " · 开") : String(localized: " · 关"))"
+                : "\(store.displayName)\(String(localized: " · 未配置"))"
+            let item = NSMenuItem(title: title, action: #selector(selectLampFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = index
+            item.state = store.lampID == manager.selectedLampID ? .on : .off
+            item.isEnabled = true
+            submenu.addItem(item)
+        }
+        lampItem.submenu = submenu
+        lampItem.isEnabled = true
+        menu.addItem(lampItem)
+    }
+
+    /// 分组子菜单：对分组内台灯批量开启/关闭。
+    private func appendGroupItems(to menu: NSMenu) {
+        guard !manager.groups.isEmpty else { return }
+        let groupItem = NSMenuItem(title: String(localized: "分组控制"), action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for (index, group) in manager.groups.enumerated() {
+            let onItem = NSMenuItem(title: String(localized: "开启 \(group.name)"), action: #selector(groupPowerOnFromMenu(_:)), keyEquivalent: "")
+            onItem.target = self
+            onItem.tag = index
+            onItem.isEnabled = true
+            submenu.addItem(onItem)
+
+            let offItem = NSMenuItem(title: String(localized: "关闭 \(group.name)"), action: #selector(groupPowerOffFromMenu(_:)), keyEquivalent: "")
+            offItem.target = self
+            offItem.tag = index
+            offItem.isEnabled = true
+            submenu.addItem(offItem)
+
+            if index < manager.groups.count - 1 {
+                submenu.addItem(.separator())
+            }
+        }
+        groupItem.submenu = submenu
+        groupItem.isEnabled = true
+        menu.addItem(groupItem)
+    }
+
     /// 模式子菜单：当前模式打勾；未连接或忙碌时禁用。
     private func appendModeItems(to menu: NSMenu, canControl: Bool) {
+        guard let store = currentStore else { return }
         let profile = store.profile
         guard profile.supportsModes else { return }
         let modeItem = NSMenuItem(title: String(localized: "灯光模式"), action: nil, keyEquivalent: "")
@@ -378,6 +465,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 亮度快捷档子菜单：25/50/75/100%，与当前亮度一致时打勾。
     private func appendBrightnessItems(to menu: NSMenu, canControl: Bool) {
+        guard let store = currentStore else { return }
         let brightnessItem = NSMenuItem(title: String(localized: "亮度"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
@@ -396,7 +484,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// 延时关灯子菜单：15/30/60 分钟与取消，当前设定时长打勾。
     private func appendDelayItems(to menu: NSMenu, canControl: Bool) {
-        guard store.supportsDelayOff else { return }
+        guard let store = currentStore, store.supportsDelayOff else { return }
         let delayItem = NSMenuItem(title: String(localized: "延时关灯"), action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
@@ -429,23 +517,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         handleTogglePowerShortcut()
     }
 
+    @objc private func selectLampFromMenu(_ sender: NSMenuItem) {
+        guard manager.lamps.indices.contains(sender.tag) else { return }
+        manager.selectLamp(manager.lamps[sender.tag].lampID)
+    }
+
+    @objc private func groupPowerOnFromMenu(_ sender: NSMenuItem) {
+        guard manager.groups.indices.contains(sender.tag) else { return }
+        let groupID = manager.groups[sender.tag].id
+        Task { await manager.applyGroupCommand(.power(true), to: groupID) }
+    }
+
+    @objc private func groupPowerOffFromMenu(_ sender: NSMenuItem) {
+        guard manager.groups.indices.contains(sender.tag) else { return }
+        let groupID = manager.groups[sender.tag].id
+        Task { await manager.applyGroupCommand(.power(false), to: groupID) }
+    }
+
     @objc private func selectModeFromMenu(_ sender: NSMenuItem) {
-        store.selectMode(sender.tag)
+        currentStore?.selectMode(sender.tag)
     }
 
     @objc private func setBrightnessFromMenu(_ sender: NSMenuItem) {
-        store.scheduleBrightness(sender.tag)
+        currentStore?.scheduleBrightness(sender.tag)
     }
 
     @objc private func setDelayFromMenu(_ sender: NSMenuItem) {
+        guard let store = currentStore else { return }
         Task { await store.setDelayOff(minutes: sender.tag) }
     }
 
     @objc private func cancelDelayFromMenu() {
+        guard let store = currentStore else { return }
         Task { await store.cancelDelayOff() }
     }
 
     @objc private func refreshFromMenu() {
+        guard let store = currentStore else { return }
         Task { await store.refresh() }
     }
 
@@ -453,8 +561,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showPopover()
     }
 
+    @objc private func openSettingsFromMenu() {
+        SettingsWindowController.shared.show(tab: .general)
+    }
+
     @objc private func handleSystemDidWake(_ notification: Notification) {
-        Task { await store.refreshIfNeeded(minInterval: 2) }
+        Task { await manager.refreshAllIfNeeded(minInterval: 2) }
     }
 
     @objc private func quitApp() {

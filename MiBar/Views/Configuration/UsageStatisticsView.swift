@@ -3,6 +3,7 @@ import SwiftUI
 /// 使用统计页：展示近 7 天开灯时长与常用模式（基于后台同步采样估算）。
 struct UsageStatisticsView: View {
     let onBack: () -> Void
+    var showsBackButton: Bool = true
 
     private var usageStore: LightUsageStore { .shared }
     @State private var isBackHovered = false
@@ -33,7 +34,9 @@ struct UsageStatisticsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            headerBar
+            if showsBackButton {
+                headerBar
+            }
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -45,7 +48,7 @@ struct UsageStatisticsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: showsBackButton ? 420 : .infinity)
         }
     }
 

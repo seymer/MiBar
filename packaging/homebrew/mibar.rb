@@ -1,7 +1,7 @@
 # Homebrew Cask 模板：发布新版本后复制到自己的 tap 仓库（如 homebrew-tap/Casks/mibar.rb），
 # 将 version 与 sha256 替换为 scripts/release.sh 输出的值。
 cask "mibar" do
-  version "1.5.0"
+  version "2.0.0"
   sha256 "REPLACE_WITH_DMG_SHA256"
 
   url "https://github.com/extrastu/MiBar/releases/download/v#{version}/MiBar-#{version}.dmg"

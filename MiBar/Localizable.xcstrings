@@ -1,6 +1,22 @@
 {
   "sourceLanguage": "zh-Hans",
   "strings": {
+    " · 关": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · Off"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 关"
+          }
+        }
+      }
+    },
     " · 延时剩余 %lld 分钟": {
       "localizations": {
         "en": {
@@ -13,6 +29,38 @@
           "stringUnit": {
             "state": "translated",
             "value": " · 延时剩余 %lld 分钟"
+          }
+        }
+      }
+    },
+    " · 开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · On"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 开"
+          }
+        }
+      }
+    },
+    " · 未配置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · Not Configured"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " · 未配置"
           }
         }
       }
@@ -113,38 +161,6 @@
         }
       }
     },
-    "%@图标": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ icon"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@图标"
-          }
-        }
-      }
-    },
-    "%@摘要": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@ summary"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "%@摘要"
-          }
-        }
-      }
-    },
     "%@（快捷键 %@）": {
       "localizations": {
         "en": {
@@ -157,6 +173,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "%@（快捷键 %@）"
+          }
+        }
+      }
+    },
+    "%@（未配置）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Not Configured)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@（未配置）"
+          }
+        }
+      }
+    },
+    "%lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld"
           }
         }
       }
@@ -337,6 +385,38 @@
         }
       }
     },
+    "%lld/%lld 盏可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld available"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld/%lld 盏可用"
+          }
+        }
+      }
+    },
+    "%lldK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldK"
+          }
+        }
+      }
+    },
     "%lldms · %@": {
       "localizations": {
         "en": {
@@ -365,6 +445,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld分"
+          }
+        }
+      }
+    },
+    "(%@)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(%@)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(%@)"
           }
         }
       }
@@ -657,6 +753,22 @@
         }
       }
     },
+    "IP 地址": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP Address"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP 地址"
+          }
+        }
+      }
+    },
     "IP 自动发现": {
       "localizations": {
         "en": {
@@ -669,22 +781,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "IP 自动发现"
-          }
-        }
-      }
-    },
-    "IP: %@": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "IP: %@"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "IP: %@"
           }
         }
       }
@@ -833,6 +929,38 @@
         }
       }
     },
+    "MiBar 版本与项目链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiBar Version & Project Links"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiBar 版本与项目链接"
+          }
+        }
+      }
+    },
+    "MiBar 设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiBar Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "MiBar 设置"
+          }
+        }
+      }
+    },
     "MiBar 诊断信息": {
       "localizations": {
         "en": {
@@ -849,6 +977,22 @@
         }
       }
     },
+    "Token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Token"
+          }
+        }
+      }
+    },
     "Token 应为 32 位十六进制字符": {
       "localizations": {
         "en": {
@@ -861,22 +1005,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Token 应为 32 位十六进制字符"
-          }
-        }
-      }
-    },
-    "Wi-Fi": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Wi-Fi"
           }
         }
       }
@@ -909,6 +1037,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "miIO 加解密失败（%d）"
+          }
+        }
+      }
+    },
+    "miIO 请求记录、诊断信息与使用统计": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "miIO request log, diagnostics, and usage stats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "miIO 请求记录、诊断信息与使用统计"
           }
         }
       }
@@ -1057,6 +1201,22 @@
         }
       }
     },
+    "「%@」：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“%@”: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "「%@」：%@"
+          }
+        }
+      }
+    },
     "一般": {
       "localizations": {
         "en": {
@@ -1197,22 +1357,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "不支持低功耗蓝牙"
-          }
-        }
-      }
-    },
-    "不显示温湿度": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Hide thermometer"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "不显示温湿度"
           }
         }
       }
@@ -1393,6 +1537,22 @@
         }
       }
     },
+    "云端返回的 Token 无效，请改用其他添加方式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The token returned by the cloud is invalid; try another way to add the lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "云端返回的 Token 无效，请改用其他添加方式"
+          }
+        }
+      }
+    },
     "亮度": {
       "localizations": {
         "en": {
@@ -1437,6 +1597,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "亮度 %lld%% · 色温 %lldK"
+          }
+        }
+      }
+    },
+    "亮度每次 +5% / -5%": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Brightness ±5% per press"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "亮度每次 +5% / -5%"
           }
         }
       }
@@ -1569,22 +1745,6 @@
         }
       }
     },
-    "使用米家扫码自动获取设备 Token": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan with Mi Home to fetch the device token automatically"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用米家扫码自动获取设备 Token"
-          }
-        }
-      }
-    },
     "使用统计": {
       "localizations": {
         "en": {
@@ -1597,6 +1757,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "使用统计"
+          }
+        }
+      }
+    },
+    "例如：书房 / 客厅": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Study / Living Room"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：书房 / 客厅"
+          }
+        }
+      }
+    },
+    "例如：书桌台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "e.g. Desk Lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "例如：书桌台灯"
+          }
+        }
+      }
+    },
+    "保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "保存"
           }
         }
       }
@@ -1649,6 +1857,38 @@
         }
       }
     },
+    "修改名称、IP 与 Token；Token 仅保存在本机钥匙串": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change name, IP, and token; the token is stored only in the local Keychain"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "修改名称、IP 与 Token；Token 仅保存在本机钥匙串"
+          }
+        }
+      }
+    },
+    "偏好同步只包含菜单栏显示偏好与全局快捷键。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preference sync includes only menu bar display preferences and the global shortcut."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "偏好同步只包含菜单栏显示偏好与全局快捷键。"
+          }
+        }
+      }
+    },
     "全局快捷键": {
       "localizations": {
         "en": {
@@ -1661,6 +1901,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "全局快捷键"
+          }
+        }
+      }
+    },
+    "全局快捷键与面板内快捷键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Global shortcut and in-panel shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全局快捷键与面板内快捷键"
+          }
+        }
+      }
+    },
+    "全部台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All Lamps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "全部台灯"
           }
         }
       }
@@ -1745,6 +2017,54 @@
         }
       }
     },
+    "关闭 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭 %@"
+          }
+        }
+      }
+    },
+    "关闭 %@ 内全部台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn off all lamps in %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭 %@ 内全部台灯"
+          }
+        }
+      }
+    },
+    "关闭全部": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn Off All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "关闭全部"
+          }
+        }
+      }
+    },
     "关闭关于窗口": {
       "localizations": {
         "en": {
@@ -1809,6 +2129,102 @@
         }
       }
     },
+    "分组 (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Groups (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组 (%lld)"
+          }
+        }
+      }
+    },
+    "分组内没有可用台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No available lamps in this group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组内没有可用台灯"
+          }
+        }
+      }
+    },
+    "分组名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group Name"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组名称"
+          }
+        }
+      }
+    },
+    "分组控制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group Control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "分组控制"
+          }
+        }
+      }
+    },
+    "切换官方灯光模式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch official light mode"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换官方灯光模式"
+          }
+        }
+      }
+    },
+    "切换当前台灯开关": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle the current lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "切换当前台灯开关"
+          }
+        }
+      }
+    },
     "列表": {
       "localizations": {
         "en": {
@@ -1841,34 +2257,18 @@
         }
       }
     },
-    "删除本机配置": {
+    "删除分组": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delete Local Config"
+            "value": "Delete Group"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "删除本机配置"
-          }
-        }
-      }
-    },
-    "删除配置": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Delete Config"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "删除配置"
+            "value": "删除分组"
           }
         }
       }
@@ -1901,6 +2301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "刷新台灯状态 (⌘R)"
+          }
+        }
+      }
+    },
+    "刷新当前台灯状态": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Refresh current lamp status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "刷新当前台灯状态"
           }
         }
       }
@@ -2001,6 +2417,22 @@
         }
       }
     },
+    "包含台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Included Lamps"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "包含台灯"
+          }
+        }
+      }
+    },
     "双击行为": {
       "localizations": {
         "en": {
@@ -2081,22 +2513,6 @@
         }
       }
     },
-    "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Only removes the configuration on this Mac; your Mi account and lamp are not affected."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。"
-          }
-        }
-      }
-    },
     "可在局域网内自动查找并更新 IP": {
       "localizations": {
         "en": {
@@ -2113,18 +2529,34 @@
         }
       }
     },
-    "台灯 IP 变化时在局域网内自动查找并更新": {
+    "台灯": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Automatically rediscover the lamp on the local network when its IP changes"
+            "value": "Lamp"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "台灯 IP 变化时在局域网内自动查找并更新"
+            "value": "台灯"
+          }
+        }
+      }
+    },
+    "台灯 (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamps (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灯 (%lld)"
           }
         }
       }
@@ -2141,6 +2573,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "台灯 IPv4 地址 (例: 192.168.31.200)"
+          }
+        }
+      }
+    },
+    "台灯不存在": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamp not found"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灯不存在"
+          }
+        }
+      }
+    },
+    "台灯与分组": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamps & Groups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灯与分组"
           }
         }
       }
@@ -2225,22 +2689,6 @@
         }
       }
     },
-    "台灯当前离线，可在局域网内自动查找并更新 IP": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "The lamp is offline. You can rediscover and update its IP on the local network."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "台灯当前离线，可在局域网内自动查找并更新 IP"
-          }
-        }
-      }
-    },
     "台灯拒绝了命令（%lld）%@": {
       "localizations": {
         "en": {
@@ -2253,6 +2701,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "台灯拒绝了命令（%lld）%@"
+          }
+        }
+      }
+    },
+    "台灯控制仅通过局域网 miIO 直连，不经过云端。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamp control uses direct LAN miIO only and never goes through the cloud."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灯控制仅通过局域网 miIO 直连，不经过云端。"
           }
         }
       }
@@ -2305,22 +2769,6 @@
         }
       }
     },
-    "台灯详情配置": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Lamp Configuration"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "台灯详情配置"
-          }
-        }
-      }
-    },
     "台灯返回了无效的 miIO 数据包": {
       "localizations": {
         "en": {
@@ -2349,6 +2797,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "名称: %@"
+          }
+        }
+      }
+    },
+    "名称（可选）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Name (optional)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "名称（可选）"
           }
         }
       }
@@ -2481,18 +2945,18 @@
         }
       }
     },
-    "在任意应用中切换台灯开关": {
+    "在任意应用中按下即可切换当前台灯；默认 ⌥⌘L，支持 F1–F20，Esc 取消录制。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Toggle the lamp from any app"
+            "value": "Press in any app to toggle the current lamp; default ⌥⌘L, supports F1–F20, Esc to cancel recording."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "在任意应用中切换台灯开关"
+            "value": "在任意应用中按下即可切换当前台灯；默认 ⌥⌘L，支持 F1–F20，Esc 取消录制。"
           }
         }
       }
@@ -2525,6 +2989,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "在菜单栏显示剩余分钟"
+          }
+        }
+      }
+    },
+    "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a Mi lamp in Settings (scan with Mi Home or enter IP + token) to control it from the menu bar."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。"
           }
         }
       }
@@ -2609,6 +3089,22 @@
         }
       }
     },
+    "型号未知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown Model"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "型号未知"
+          }
+        }
+      }
+    },
     "基准": {
       "localizations": {
         "en": {
@@ -2621,6 +3117,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "基准"
+          }
+        }
+      }
+    },
+    "填写台灯局域网 IPv4 地址与 32 位 Token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Enter the lamp’s LAN IPv4 address and 32-char token"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "填写台灯局域网 IPv4 地址与 32 位 Token"
           }
         }
       }
@@ -2641,6 +3153,22 @@
         }
       }
     },
+    "外观": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "外观"
+          }
+        }
+      }
+    },
     "天蓝": {
       "localizations": {
         "en": {
@@ -2653,6 +3181,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "天蓝"
+          }
+        }
+      }
+    },
+    "失败 %lld 盏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld failed"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "失败 %lld 盏"
           }
         }
       }
@@ -2865,6 +3409,38 @@
         }
       }
     },
+    "尚未添加台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No Lamps Added"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未添加台灯"
+          }
+        }
+      }
+    },
+    "尚未添加温湿度计。可通过米家扫码导入 BeaconKey，或从附近发现的 BLE 设备一键添加。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No thermometers added yet. Import a BeaconKey by scanning with Mi Home, or add a nearby BLE device in one tap."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "尚未添加温湿度计。可通过米家扫码导入 BeaconKey，或从附近发现的 BLE 设备一键添加。"
+          }
+        }
+      }
+    },
     "尚未连接": {
       "localizations": {
         "en": {
@@ -2961,7 +3537,23 @@
         }
       }
     },
-    "已关灯 (待机)": {
+    "已保存语言偏好，重启 MiBar 后界面文案将切换到所选语言。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language preference saved. Restart MiBar to switch the interface language."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已保存语言偏好，重启 MiBar 后界面文案将切换到所选语言。"
+          }
+        }
+      }
+    },
+    "已关灯（待机）": {
       "localizations": {
         "en": {
           "stringUnit": {
@@ -2972,7 +3564,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已关灯 (待机)"
+            "value": "已关灯（待机）"
           }
         }
       }
@@ -3073,22 +3665,6 @@
         }
       }
     },
-    "已填入 %@ 的 IP 和 token，请点击保存并连接": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Filled in the IP and token for %@; click Save & Connect"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已填入 %@ 的 IP 和 token，请点击保存并连接"
-          }
-        }
-      }
-    },
     "已复制": {
       "localizations": {
         "en": {
@@ -3105,34 +3681,18 @@
         }
       }
     },
-    "已导入 %@": {
+    "已导入 %@ 的 Token，请在台灯设置中补全 IP 后保存": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Imported %@"
+            "value": "Imported the token for %@; complete the IP in lamp settings and save"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已导入 %@"
-          }
-        }
-      }
-    },
-    "已导入 %@ 的 token，请填写有效的 IPv4 地址后保存": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Imported the token for %@; enter a valid IPv4 address and save"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已导入 %@ 的 token，请填写有效的 IPv4 地址后保存"
+            "value": "已导入 %@ 的 Token，请在台灯设置中补全 IP 后保存"
           }
         }
       }
@@ -3201,18 +3761,34 @@
         }
       }
     },
-    "已开灯 · 亮度 %lld%%": {
+    "已开灯": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Lamp on · Brightness %lld%%"
+            "value": "Lamp On"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "已开灯 · 亮度 %lld%%"
+            "value": "已开灯"
+          }
+        }
+      }
+    },
+    "已开灯 · 亮度 %lld%% · %lldK": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamp on · Brightness %lld%% · %lldK"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已开灯 · 亮度 %lld%% · %lldK"
           }
         }
       }
@@ -3297,6 +3873,38 @@
         }
       }
     },
+    "已添加 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加 %@"
+          }
+        }
+      }
+    },
+    "已添加设备 (%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Added Devices (%lld)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "已添加设备 (%lld)"
+          }
+        }
+      }
+    },
     "已获取到设备列表，请选择要添加的设备": {
       "localizations": {
         "en": {
@@ -3325,22 +3933,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "已连接"
-          }
-        }
-      }
-    },
-    "已连接设备 (%lld)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Connected Devices (%lld)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "已连接设备 (%lld)"
           }
         }
       }
@@ -3425,6 +4017,38 @@
         }
       }
     },
+    "应用与小组件文案会按系统语言显示；手动切换后需重启应用生效。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App and widget text follows the system language; a manual change takes effect after restarting the app."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用与小组件文案会按系统语言显示；手动切换后需重启应用生效。"
+          }
+        }
+      }
+    },
+    "应用外观": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "应用外观"
+          }
+        }
+      }
+    },
     "应用版本: %@": {
       "localizations": {
         "en": {
@@ -3441,18 +4065,18 @@
         }
       }
     },
-    "延时倒计时": {
+    "延时": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Delay countdown"
+            "value": "Delay Off"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "延时倒计时"
+            "value": "延时"
           }
         }
       }
@@ -3585,6 +4209,22 @@
         }
       }
     },
+    "开关当前台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toggle Current Lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开关当前台灯"
+          }
+        }
+      }
+    },
     "开关灯渐变": {
       "localizations": {
         "en": {
@@ -3617,6 +4257,38 @@
         }
       }
     },
+    "开启 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn On %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 %@"
+          }
+        }
+      }
+    },
+    "开启 %@ 内全部台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on all lamps in %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启 %@ 内全部台灯"
+          }
+        }
+      }
+    },
     "开启专注模式": {
       "localizations": {
         "en": {
@@ -3629,6 +4301,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "开启专注模式"
+          }
+        }
+      }
+    },
+    "开启全部": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn On All"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "开启全部"
           }
         }
       }
@@ -3697,6 +4385,22 @@
         }
       }
     },
+    "当前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前"
+          }
+        }
+      }
+    },
     "当前主设备": {
       "localizations": {
         "en": {
@@ -3713,6 +4417,22 @@
         }
       }
     },
+    "当前台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current Lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "当前台灯"
+          }
+        }
+      }
+    },
     "当前台灯型号不支持%@": {
       "localizations": {
         "en": {
@@ -3725,22 +4445,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "当前台灯型号不支持%@"
-          }
-        }
-      }
-    },
-    "当前型号暂无专属能力": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "No model-specific capabilities for this model"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "当前型号暂无专属能力"
           }
         }
       }
@@ -3809,6 +4513,22 @@
         }
       }
     },
+    "待补全配置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Needs Setup"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "待补全配置"
+          }
+        }
+      }
+    },
     "循环次数": {
       "localizations": {
         "en": {
@@ -3837,6 +4557,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "微弱"
+          }
+        }
+      }
+    },
+    "快捷键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shortcut"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "快捷键"
           }
         }
       }
@@ -3889,6 +4625,22 @@
         }
       }
     },
+    "成功 %lld 盏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld succeeded"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "成功 %lld 盏"
+          }
+        }
+      }
+    },
     "手动添加": {
       "localizations": {
         "en": {
@@ -3937,22 +4689,6 @@
         }
       }
     },
-    "手动输入台灯 IPv4 地址与 Token（本地直连）": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Enter the lamp's IPv4 address and token (local direct)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "手动输入台灯 IPv4 地址与 Token（本地直连）"
-          }
-        }
-      }
-    },
     "打开 MiBar": {
       "localizations": {
         "en": {
@@ -3985,6 +4721,38 @@
         }
       }
     },
+    "打开设置窗口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings Window"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置窗口"
+          }
+        }
+      }
+    },
+    "打开设置窗口 (⌘,)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Settings Window (⌘,)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "打开设置窗口 (⌘,)"
+          }
+        }
+      }
+    },
     "执行": {
       "localizations": {
         "en": {
@@ -3997,6 +4765,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "执行"
+          }
+        }
+      }
+    },
+    "扫码导入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scan to Import"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "扫码导入"
           }
         }
       }
@@ -4157,6 +4941,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "断电记忆"
+          }
+        }
+      }
+    },
+    "新建分组": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New Group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "新建分组"
           }
         }
       }
@@ -4525,6 +5325,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "服务器返回状态码 %lld"
+          }
+        }
+      }
+    },
+    "未填写 IP": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "IP missing"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "未填写 IP"
           }
         }
       }
@@ -4977,6 +5793,22 @@
         }
       }
     },
+    "正在切换灯光模式…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switching light mode…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在切换灯光模式…"
+          }
+        }
+      }
+    },
     "正在取消延时关灯…": {
       "localizations": {
         "en": {
@@ -4989,6 +5821,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "正在取消延时关灯…"
+          }
+        }
+      }
+    },
+    "正在向「%@」下发命令…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sending command to “%@”…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "正在向「%@」下发命令…"
           }
         }
       }
@@ -5345,6 +6193,22 @@
         }
       }
     },
+    "浅色": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "浅色"
+          }
+        }
+      }
+    },
     "浏览器打开": {
       "localizations": {
         "en": {
@@ -5361,6 +6225,22 @@
         }
       }
     },
+    "深色": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "深色"
+          }
+        }
+      }
+    },
     "添加": {
       "localizations": {
         "en": {
@@ -5373,6 +6253,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "添加"
+          }
+        }
+      }
+    },
+    "添加台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add Lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加台灯"
+          }
+        }
+      }
+    },
+    "添加失败，请检查 IP 与 Token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add failed. Check the IP and token."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加失败，请检查 IP 与 Token"
+          }
+        }
+      }
+    },
+    "添加失败，请检查 IP 地址与 32 位 Token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add failed. Check the IP address and 32-char token."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加失败，请检查 IP 地址与 32 位 Token"
+          }
+        }
+      }
+    },
+    "添加并连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add & Connect"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "添加并连接"
           }
         }
       }
@@ -5421,22 +6365,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "渐变时间"
-          }
-        }
-      }
-    },
-    "渐变时间、上电默认状态、专注模式、设备端动作": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Fade time, power-on state, Focus Mode, device actions"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "渐变时间、上电默认状态、专注模式、设备端动作"
           }
         }
       }
@@ -5665,6 +6593,22 @@
         }
       }
     },
+    "版本 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "版本 %@"
+          }
+        }
+      }
+    },
     "版本号格式无效：%@": {
       "localizations": {
         "en": {
@@ -5837,6 +6781,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "电量 %lld%%"
+          }
+        }
+      }
+    },
+    "界面语言": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "界面语言"
           }
         }
       }
@@ -6033,6 +6993,22 @@
         }
       }
     },
+    "立即重启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Restart Now"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "立即重启"
+          }
+        }
+      }
+    },
     "等待广播数据…": {
       "localizations": {
         "en": {
@@ -6097,6 +7073,54 @@
         }
       }
     },
+    "简体中文": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简体中文"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "简体中文"
+          }
+        }
+      }
+    },
+    "管理台灯与分组": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage lamps and groups"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理台灯与分组"
+          }
+        }
+      }
+    },
+    "管理多台米家台灯与分组快捷控制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage multiple Mi lamps and quick group control"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "管理多台米家台灯与分组快捷控制"
+          }
+        }
+      }
+    },
     "米家台灯": {
       "localizations": {
         "en": {
@@ -6141,6 +7165,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "米家台灯2 清视版"
+          }
+        }
+      }
+    },
+    "米家扫码为临时会话，不保留账号密码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mi Home QR sign-in is a temporary session; no account or password is stored"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "米家扫码为临时会话，不保留账号密码"
           }
         }
       }
@@ -6289,6 +7329,22 @@
         }
       }
     },
+    "编辑": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑"
+          }
+        }
+      }
+    },
     "编辑 My Mode 1–%lld": {
       "localizations": {
         "en": {
@@ -6301,6 +7357,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑 My Mode 1–%lld"
+          }
+        }
+      }
+    },
+    "编辑分组": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Group"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑分组"
+          }
+        }
+      }
+    },
+    "编辑台灯": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit Lamp"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "编辑台灯"
           }
         }
       }
@@ -6369,22 +7457,6 @@
         }
       }
     },
-    "自定义模式、双击行为、设备端番茄钟、断电记忆": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Custom modes, double-click behavior, device Pomodoro, power-loss memory"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "自定义模式、双击行为、设备端番茄钟、断电记忆"
-          }
-        }
-      }
-    },
     "自由调节": {
       "localizations": {
         "en": {
@@ -6449,6 +7521,22 @@
         }
       }
     },
+    "色温每次 -250K / +250K": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Color temperature ±250K per press"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "色温每次 -250K / +250K"
+          }
+        }
+      }
+    },
     "色温范围: %lld–%lldK": {
       "localizations": {
         "en": {
@@ -6461,6 +7549,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "色温范围: %lld–%lldK"
+          }
+        }
+      }
+    },
+    "菜单栏与外观": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu Bar & Appearance"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏与外观"
           }
         }
       }
@@ -6561,6 +7665,22 @@
         }
       }
     },
+    "蓝牙米家温湿度计读数、历史与密钥管理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "BLE Mi thermometer readings, history, and key management"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "蓝牙米家温湿度计读数、历史与密钥管理"
+          }
+        }
+      }
+    },
     "蓝牙重置中…": {
       "localizations": {
         "en": {
@@ -6589,6 +7709,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "薄荷"
+          }
+        }
+      }
+    },
+    "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Overrides the system light/dark setting and applies immediately to the menu bar panel and settings window."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。"
           }
         }
       }
@@ -6673,18 +7809,34 @@
         }
       }
     },
-    "设备": {
+    "设为当前": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Devices"
+            "value": "Set Current"
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "设备"
+            "value": "设为当前"
+          }
+        }
+      }
+    },
+    "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Device tokens are stored only in the macOS Keychain; they are not synced via iCloud and never written to logs or diagnostics."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。"
           }
         }
       }
@@ -6817,22 +7969,6 @@
         }
       }
     },
-    "设备管理与配置 (⌘,)": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Device Management (⌘,)"
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "设备管理与配置 (⌘,)"
-          }
-        }
-      }
-    },
     "设备索引解析失败": {
       "localizations": {
         "en": {
@@ -6861,6 +7997,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "设备错误 %lld"
+          }
+        }
+      }
+    },
+    "设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置"
+          }
+        }
+      }
+    },
+    "设置…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Settings…"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "设置…"
+          }
+        }
+      }
+    },
+    "诊断与统计": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diagnostics & Stats"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "诊断与统计"
           }
         }
       }
@@ -6913,6 +8097,38 @@
         }
       }
     },
+    "语言": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言"
+          }
+        }
+      }
+    },
+    "语言、外观与应用信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Language, appearance, and app info"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "语言、外观与应用信息"
+          }
+        }
+      }
+    },
     "说明: 本报告仅包含局域网请求元数据与错误码，不包含设备 Token。": {
       "localizations": {
         "en": {
@@ -6929,22 +8145,6 @@
         }
       }
     },
-    "请使用米家 App 扫描二维码并确认登录，系统会临时读取账号下的台灯与温湿度计信息。": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Scan the QR code with Mi Home and confirm sign-in; MiBar will temporarily read lamp and thermometer info from your account."
-          }
-        },
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请使用米家 App 扫描二维码并确认登录，系统会临时读取账号下的台灯与温湿度计信息。"
-          }
-        }
-      }
-    },
     "请使用米家 App 扫码并确认登录": {
       "localizations": {
         "en": {
@@ -6957,6 +8157,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "请使用米家 App 扫码并确认登录"
+          }
+        }
+      }
+    },
+    "请先在「台灯与分组」中添加台灯。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add a lamp in Lamps & Groups first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "请先在「台灯与分组」中添加台灯。"
           }
         }
       }
@@ -7169,6 +8385,22 @@
         }
       }
     },
+    "跟随系统": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow System"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跟随系统"
+          }
+        }
+      }
+    },
     "跨设备同步": {
       "localizations": {
         "en": {
@@ -7181,6 +8413,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "跨设备同步"
+          }
+        }
+      }
+    },
+    "跳过 %lld 盏（不支持）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld skipped (unsupported)"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "跳过 %lld 盏（不支持）"
           }
         }
       }
@@ -7201,6 +8449,22 @@
         }
       }
     },
+    "返回": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Back"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "返回"
+          }
+        }
+      }
+    },
     "返回列表": {
       "localizations": {
         "en": {
@@ -7217,18 +8481,34 @@
         }
       }
     },
-    "进入列表": {
+    "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Devices"
+            "value": "No groups yet. Create a group to run power, brightness, color temperature, and delay commands on its lamps in one click."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "进入列表"
+            "value": "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。"
+          }
+        }
+      }
+    },
+    "还没有台灯，请先添加台灯。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No lamps yet. Add a lamp first."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "还没有台灯，请先添加台灯。"
           }
         }
       }
@@ -7261,6 +8541,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "连接: %@"
+          }
+        }
+      }
+    },
+    "连接状态": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connection Status"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "连接状态"
           }
         }
       }
@@ -7377,6 +8673,38 @@
         }
       }
     },
+    "通用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "General"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通用"
+          }
+        }
+      }
+    },
+    "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add lamps by scanning with Mi Home or entering IP + token manually; each lamp’s token is stored separately in the Keychain."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。"
+          }
+        }
+      }
+    },
     "配置台灯…": {
       "localizations": {
         "en": {
@@ -7457,6 +8785,22 @@
         }
       }
     },
+    "链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Links"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "链接"
+          }
+        }
+      }
+    },
     "键%u": {
       "localizations": {
         "en": {
@@ -7501,6 +8845,54 @@
           "stringUnit": {
             "state": "translated",
             "value": "附近发现的新设备 (%lld)"
+          }
+        }
+      }
+    },
+    "隐私与安全": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Privacy & Security"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "隐私与安全"
+          }
+        }
+      }
+    },
+    "需求与路线图": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requirements & Roadmap"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "需求与路线图"
+          }
+        }
+      }
+    },
+    "面板内快捷键": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In-Panel Shortcuts"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "面板内快捷键"
           }
         }
       }

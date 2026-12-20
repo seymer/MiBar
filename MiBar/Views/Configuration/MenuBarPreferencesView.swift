@@ -5,6 +5,7 @@ struct MenuBarPreferencesView: View {
     @Bindable var thermometerStore: ThermometerStore
     let preferencesStore: MenuBarPreferencesStore
     let onBack: () -> Void
+    var showsBackButton: Bool = true
 
     @State private var isBackHovered = false
 
@@ -18,7 +19,9 @@ struct MenuBarPreferencesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            headerBar
+            if showsBackButton {
+                headerBar
+            }
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -27,8 +30,9 @@ struct MenuBarPreferencesView: View {
                     delaySection
                     syncSection
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: showsBackButton ? 420 : .infinity)
         }
         .task {
             syncStore.refreshAvailability()

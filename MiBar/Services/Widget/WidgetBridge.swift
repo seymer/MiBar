@@ -12,7 +12,7 @@ final class WidgetBridge {
     private static let logger = Logger(subsystem: "com.lujinping.MiBar", category: "WidgetBridge")
 
     private let sharedStore = WidgetSharedStore.shared
-    private weak var lightStore: LightStore?
+    private weak var lampManager: LampManager?
     private weak var thermometerStore: ThermometerStore?
     private var lastSnapshot: WidgetSnapshot?
     private var commandTimer: Timer?
@@ -22,8 +22,8 @@ final class WidgetBridge {
     private init() {}
 
     /// 启动桥接：写入首份快照并开始轮询小组件命令。
-    func start(lightStore: LightStore, thermometerStore: ThermometerStore) {
-        self.lightStore = lightStore
+    func start(lampManager: LampManager, thermometerStore: ThermometerStore) {
+        self.lampManager = lampManager
         self.thermometerStore = thermometerStore
         updateSnapshot()
         startCommandPolling()
@@ -39,20 +39,25 @@ final class WidgetBridge {
 
     /// 将当前台灯与主温湿度计状态写入 App Group；内容变化时刷新小组件时间线。
     func updateSnapshot() {
-        guard let lightStore, let thermometerStore else { return }
+        guard let lampManager, let thermometerStore else { return }
+        let lightStore = lampManager.selectedLamp
         let primary = thermometerStore.primaryDevice
         let reading = thermometerStore.reading ?? primary.flatMap { thermometerStore.readings[$0.normalizedMAC] }
+        let otherOn = lampManager.lamps.filter { lamp in
+            lamp.lampID != lightStore?.lampID && lamp.isConfigured && lamp.state.isOn
+        }.count
         let snapshot = WidgetSnapshot(
-            lampConfigured: lightStore.isConfigured,
-            lampName: lightStore.displayName,
-            lampIsOn: lightStore.state.isOn,
-            brightness: lightStore.state.brightness,
-            colorTemperature: lightStore.state.colorTemperature,
+            lampConfigured: lightStore?.isConfigured ?? false,
+            lampName: lightStore?.displayName ?? "",
+            lampIsOn: lightStore?.state.isOn ?? false,
+            brightness: lightStore?.state.brightness ?? 50,
+            colorTemperature: lightStore?.state.colorTemperature ?? 4_000,
             thermometerConfigured: primary != nil,
             thermometerName: primary?.name,
             temperature: reading?.temperature,
             humidity: reading?.humidity,
             battery: reading?.battery,
+            otherOnCount: otherOn > 0 ? otherOn : nil,
             updatedAt: Date()
         )
         if let lastSnapshot, lastSnapshot.hasSameContent(as: snapshot) {
@@ -92,7 +97,9 @@ final class WidgetBridge {
             Self.logger.info("⌛️ [WidgetBridge] 丢弃过期小组件命令: \(command.action.rawValue, privacy: .public)")
             return
         }
-        guard command.action == .togglePower, let lightStore, lightStore.isConfigured else { return }
+        guard command.action == .togglePower,
+              let lightStore = lampManager?.selectedLamp,
+              lightStore.isConfigured else { return }
         isProcessingCommand = true
         Task { @MainActor in
             await lightStore.setPower(!lightStore.state.isOn)

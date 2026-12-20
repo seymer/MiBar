@@ -1,11 +1,10 @@
 import AppKit
 import SwiftUI
 
-/// 挂灯菜单栏主视图：协调主控制、配置页以及弹窗浮层。
+/// 菜单栏弹窗主视图：轻量快捷控制当前台灯、温湿度摘要与分组快捷开关；复杂设置统一进入独立设置窗口。
 struct LightMenuView: View {
-    @Bindable var store: LightStore
+    @Bindable var manager: LampManager
     @Bindable var thermometerStore: ThermometerStore
-    @State private var isConfirmingClearConfiguration = false
     @State private var isShowingAbout = false
 
     /// 构建菜单栏弹窗：macOS 26+ 用系统原生毛玻璃窗口承载内容。
@@ -19,7 +18,7 @@ struct LightMenuView: View {
             }
         }
         .task {
-            await store.start()
+            await manager.start()
             thermometerStore.start()
         }
     }
@@ -27,14 +26,10 @@ struct LightMenuView: View {
     /// 紧凑原生菜单基底，支持自动根据内容收缩高度。
     private var menuBase: some View {
         VStack(spacing: 0) {
-            if store.isEditingConfiguration {
-                LightConfigurationView(
-                    store: store,
-                    thermometerStore: thermometerStore,
-                    isConfirmingClearConfiguration: $isConfirmingClearConfiguration
-                )
+            if let store = manager.selectedLamp, store.isConfigured {
+                mainControlView(store: store)
             } else {
-                mainControlView
+                onboardingView
             }
         }
         .padding(.horizontal, 16)
@@ -43,28 +38,15 @@ struct LightMenuView: View {
         .frame(width: MenuBarWindowSizing.menuWidth)
         .fixedSize(horizontal: false, vertical: true)
         .overlay {
-            if isConfirmingClearConfiguration {
-                MenuBarModal(
-                    title: String(localized: "删除本机配置"),
-                    message: String(localized: "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。"),
-                    confirmTitle: String(localized: "删除配置"),
-                    isDestructive: true,
-                    onCancel: { isConfirmingClearConfiguration = false },
-                    onConfirm: {
-                        isConfirmingClearConfiguration = false
-                        store.clearConfiguration()
-                    }
-                )
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
-            } else if isShowingAbout {
+            if isShowingAbout {
                 AboutModal(onDismiss: { isShowingAbout = false })
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isConfirmingClearConfiguration)
         .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isShowingAbout)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: store.isEditingConfiguration)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: store.state.isOn)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLampID)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.lamps.count)
+        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLamp?.state.isOn)
         .background {
             GeometryReader { proxy in
                 Color.clear
@@ -76,23 +58,66 @@ struct LightMenuView: View {
         }
     }
 
+    // MARK: - Onboarding
+
+    private var onboardingView: some View {
+        VStack(spacing: 10) {
+            Image(systemName: "lightbulb")
+                .font(.system(size: 30, weight: .regular))
+                .foregroundStyle(.orange)
+                .padding(.top, 6)
+
+            Text(String(localized: "尚未添加台灯"))
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+
+            Text(String(localized: "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。"))
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+            HStack(spacing: 8) {
+                Button(String(localized: "打开设置")) {
+                    SettingsWindowController.shared.show(tab: .lamps)
+                }
+                .buttonStyle(MiBarPrimaryButtonStyle())
+
+                Button(String(localized: "扫码添加")) {
+                    SettingsWindowController.shared.show(tab: .lamps, cloudImport: true)
+                }
+                .buttonStyle(MiBarSecondaryButtonStyle())
+            }
+            .padding(.top, 2)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 14)
+    }
+
     // MARK: - Main Control View
 
-    /// HomeView 风格 Bento 主控制视图
-    private var mainControlView: some View {
+    private func mainControlView(store: LightStore) -> some View {
         VStack(spacing: 10) {
+            if manager.lamps.count > 1 || !manager.groups.isEmpty {
+                switcherBar
+            }
+
             // MARK: - Minimal Status Header
             LightMenuHeaderView(store: store)
 
             if store.isDeviceOffline && !store.isWorking {
-                offlineBanner
+                offlineBanner(store: store)
+            }
+
+            if !manager.groups.isEmpty {
+                groupQuickStrip
             }
 
             // MARK: - HomeView Bento Hero Grid (Thermometer + Light Power)
             ThermometerDashboardView(store: store, thermometerStore: thermometerStore)
 
             // MARK: - Lighting Sliders Glass Card
-            lightingControlCard
+            lightingControlCard(store: store)
 
             // MARK: - HomeView Squircle Mode Tiles
             LightMenuModesSection(store: store)
@@ -100,15 +125,126 @@ struct LightMenuView: View {
             // MARK: - Compact Utility Bar Footer
             LightMenuFooterView(
                 store: store,
+                onOpenSettings: { SettingsWindowController.shared.show(tab: .general) },
                 isShowingAbout: $isShowingAbout
             )
             .padding(.top, 2)
         }
     }
 
+    // MARK: - Lamp Switcher
+
+    private var switcherBar: some View {
+        HStack(spacing: 6) {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(manager.lamps, id: \.lampID) { lamp in
+                        let isSelected = lamp.lampID == manager.selectedLampID
+                        Button {
+                            manager.selectLamp(lamp.lampID)
+                        } label: {
+                            HStack(spacing: 4) {
+                                Circle()
+                                    .fill(lamp.isConfigured
+                                        ? (lamp.state.isOn ? Color.orange : Color.secondary.opacity(0.45))
+                                        : Color.orange.opacity(0.35))
+                                    .frame(width: 5, height: 5)
+                                Text(lamp.displayName)
+                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
+                                    .foregroundStyle(isSelected ? .primary : .secondary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 7)
+                            .padding(.vertical, 3)
+                            .background {
+                                Capsule(style: .continuous)
+                                    .fill(isSelected ? Color.primary.opacity(0.10) : Color.clear)
+                            }
+                            .overlay {
+                                Capsule(style: .continuous)
+                                    .strokeBorder(
+                                        isSelected ? Color.primary.opacity(0.18) : Color.primary.opacity(0.06),
+                                        lineWidth: 0.7
+                                    )
+                            }
+                            .contentShape(Capsule(style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .help(lamp.isConfigured ? lamp.displayName : String(localized: "\(lamp.displayName)（未配置）"))
+                    }
+                }
+            }
+
+            Button {
+                SettingsWindowController.shared.show(tab: .lamps)
+            } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 22, height: 22)
+                    .background(Circle().fill(Color.primary.opacity(0.05)))
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "管理台灯与分组"))
+        }
+    }
+
+    // MARK: - Group Quick Strip
+
+    private var groupQuickStrip: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(manager.groups) { group in
+                    let members = manager.lamps(in: group).filter(\.isConfigured)
+                    let anyOn = members.contains(where: { $0.state.isOn })
+                    Button {
+                        Task { await manager.applyGroupCommand(.power(!anyOn), to: group.id) }
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "square.stack.3d.up.fill")
+                                .font(.system(size: 9.5, weight: .semibold))
+                                .foregroundStyle(anyOn ? .orange : .secondary)
+                            Text(group.name)
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                            Text("\(members.count)")
+                                .font(.system(size: 9, weight: .medium))
+                                .monospacedDigit()
+                                .foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(.ultraThinMaterial)
+                                .overlay {
+                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                        .fill(anyOn ? Color.orange.opacity(0.10) : Color.primary.opacity(0.03))
+                                }
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .strokeBorder(
+                                    anyOn ? Color.orange.opacity(0.25) : Color.primary.opacity(0.08),
+                                    lineWidth: 0.7
+                                )
+                        }
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(members.isEmpty)
+                    .help(anyOn
+                        ? String(localized: "关闭 \(group.name) 内全部台灯")
+                        : String(localized: "开启 \(group.name) 内全部台灯"))
+                }
+            }
+        }
+    }
+
     // MARK: - Offline Banner
 
-    private var offlineBanner: some View {
+    private func offlineBanner(store: LightStore) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 11, weight: .semibold))
@@ -170,10 +306,10 @@ struct LightMenuView: View {
 
     // MARK: - Lighting Control Bento Card
 
-    private var lightingControlCard: some View {
+    private func lightingControlCard(store: LightStore) -> some View {
         VStack(spacing: 14) {
-            brightnessSection
-            temperatureSection
+            brightnessSection(store: store)
+            temperatureSection(store: store)
             if store.supportsDelayOff {
                 Divider()
                     .overlay(Color.primary.opacity(0.08))
@@ -215,7 +351,7 @@ struct LightMenuView: View {
 
     // MARK: - Brightness Section
 
-    private var brightnessSection: some View {
+    private func brightnessSection(store: LightStore) -> some View {
         LightControlCapsuleSlider.brightness(
             value: Binding(
                 get: {
@@ -225,7 +361,7 @@ struct LightMenuView: View {
                     store.state.brightness = min(max(Int($0.rounded()), 1), 100)
                 }
             ),
-            systemImage: brightnessIcon,
+            systemImage: brightnessIcon(store: store),
             isEnabled: store.state.isOn,
             onChanged: { newValue in
                 store.scheduleBrightness(Int(newValue.rounded()))
@@ -236,7 +372,7 @@ struct LightMenuView: View {
 
     // MARK: - Temperature Section
 
-    private var temperatureSection: some View {
+    private func temperatureSection(store: LightStore) -> some View {
         let range = store.colorTemperatureRange
         let middle = range.lowerBound + (range.upperBound - range.lowerBound) / 2
         return VStack(spacing: 6) {
@@ -263,17 +399,17 @@ struct LightMenuView: View {
             .help(String(localized: "调节色温（← / →，每次 250K）"))
 
             HStack {
-                colorTempPresetLabel(String(localized: "暖 \(range.lowerBound)K"), kelvin: range.lowerBound)
+                colorTempPresetLabel(store: store, String(localized: "暖 \(range.lowerBound)K"), kelvin: range.lowerBound)
                 Spacer()
-                colorTempPresetLabel(String(localized: "中性 \(middle)K"), kelvin: middle)
+                colorTempPresetLabel(store: store, String(localized: "中性 \(middle)K"), kelvin: middle)
                 Spacer()
-                colorTempPresetLabel(String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound)
+                colorTempPresetLabel(store: store, String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound)
             }
             .font(.system(size: 9.5))
         }
     }
 
-    private func colorTempPresetLabel(_ title: String, kelvin: Int) -> some View {
+    private func colorTempPresetLabel(store: LightStore, _ title: String, kelvin: Int) -> some View {
         let isNear = store.state.isOn && abs(store.state.colorTemperature - kelvin) <= 100
         return Button {
             guard store.state.isOn else { return }
@@ -289,7 +425,7 @@ struct LightMenuView: View {
 
     // MARK: - Helpers
 
-    private var brightnessIcon: String {
+    private func brightnessIcon(store: LightStore) -> String {
         switch store.state.brightness {
         case 0..<25:
             return "sun.min"

@@ -5,6 +5,7 @@ import SwiftUI
 struct DiagnosticsView: View {
     @Bindable var store: LightStore
     let onBack: () -> Void
+    var showsBackButton: Bool = true
 
     @State private var isBackHovered = false
     @State private var entries: [MiIODiagnosticEntry] = []
@@ -12,7 +13,9 @@ struct DiagnosticsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            headerBar
+            if showsBackButton {
+                headerBar
+            }
 
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 10) {
@@ -20,8 +23,9 @@ struct DiagnosticsView: View {
                     actionsRow
                     requestsCard
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: showsBackButton ? 420 : .infinity)
         }
         .task {
             reloadEntries()

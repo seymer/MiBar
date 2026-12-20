@@ -97,6 +97,22 @@
         }
       }
     },
+    "另有 %lld 盏台灯开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld more lamps on"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "另有 %lld 盏台灯开启"
+          }
+        }
+      }
+    },
     "台灯已关闭": {
       "localizations": {
         "en": {

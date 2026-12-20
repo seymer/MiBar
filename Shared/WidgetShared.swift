@@ -23,6 +23,8 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     var temperature: Double?
     var humidity: Double?
     var battery: Int?
+    /// 除当前台灯外，其余处于开启状态的台灯数量（nil/0 表示没有）。
+    var otherOnCount: Int?
     var updatedAt: Date
 
     init(
@@ -36,6 +38,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         temperature: Double? = nil,
         humidity: Double? = nil,
         battery: Int? = nil,
+        otherOnCount: Int? = nil,
         updatedAt: Date = Date()
     ) {
         self.lampConfigured = lampConfigured
@@ -48,6 +51,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.temperature = temperature
         self.humidity = humidity
         self.battery = battery
+        self.otherOnCount = otherOnCount
         self.updatedAt = updatedAt
     }
 
@@ -63,6 +67,7 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
             && temperature == other.temperature
             && humidity == other.humidity
             && battery == other.battery
+            && otherOnCount == other.otherOnCount
     }
 }
 

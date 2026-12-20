@@ -13,6 +13,8 @@ xcrun swiftc -swift-version 6 \
   Shared/WidgetShared.swift \
   MiBar/Utilities/DataExtensions.swift \
   MiBar/Models/LightModels.swift \
+  MiBar/Models/LampCollectionModels.swift \
+  MiBar/Models/LampGroupCommands.swift \
   MiBar/Models/HotKeyShortcut.swift \
   MiBar/Models/XiaomiCloudModels.swift \
   MiBar/Models/ThermometerModels.swift \

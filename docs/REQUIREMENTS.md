@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.6（2026-12-20）
+> 版本：v1.7（2026-12-20）
 > 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 
@@ -18,20 +18,22 @@
 
 ---
 
-## 2. 已实现功能清单（截至 M5）
+## 2. 已实现功能清单（截至 M6）
 
 ### 2.1 设备接入与配置
 
 | 功能 | 状态 | 说明 / 代码位置 |
 | :-- | :--: | :-- |
 | 局域网 miIO 通信（UDP 54321，AES-128-CBC） | ✅ | `Services/MiIO/*`，握手、超时、失败重连重试一次 |
-| 米家扫码登录获取设备 IP/Token | ✅ | `Services/Cloud/*`、`LightStore.performCloudQRLogin` |
-| 扫码同时获取温湿度计 BeaconKey | ✅ | `LightStore.performCloudQRLogin` |
-| 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `UnifiedScanImportView`、`UnifiedDeviceListView` |
-| 手动添加 IP + Token | ✅ | `LightDetailView`、`LightStore.saveConfiguration` |
+| 米家扫码登录获取设备 IP/Token | ✅ | `Services/Cloud/*`、`CloudImportStore`、`LampsSettingsView`/`CloudImportView` |
+| 扫码同时获取温湿度计 BeaconKey | ✅ | `CloudImportStore`（回调写入 `ThermometerStore`） |
+| 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `LampsSettingsView`、`CloudImportView` |
+| 手动添加 IP + Token | ✅ | `LampsSettingsView`（`LampEditorView`）、`LampManager.addLamp`、`LightStore.saveConfiguration` |
+| 多台灯管理（添加 / 切换当前台灯 / 重命名 / 删除） | ✅ | `LampManager`、`LampCollection`（`LampCollectionModels.swift`）、每灯 Token 独立存 Keychain（`device-token.<uuid>`）；旧版单灯配置首次启动自动迁移为默认台灯并加入「全部台灯」分组 |
+| 分组控制（增删改 / 台灯分配 / 按组执行命令） | ✅ | `LampGroup`、`LampGroupCommandPlanner`、`LampGroupExecutionSummary`、`LampManager.applyGroupCommand`：按各灯 `LightProfile` 裁剪色温范围/模式/延时能力，并发下发并汇总成功/失败/跳过；主面板分组快捷条、右键菜单、设置窗口均可触发 |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
 | 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配 |
-| IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设备页「IP 自动发现」；后台失败 3 次自动限频查找 |
+| IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设置窗口「IP 自动发现」；后台失败 3 次自动限频查找 |
 | 更多型号自动适配 | ✅ | `MiIOSpecService` / `MiIOSpecParser`：在线解析 miot-spec.org 规格生成通用 `LightProfile`（基础属性位置、色温范围、模式、延时、toggle 动作），本地缓存 + 离线回退；失败回退基础 light 服务并提示 |
 
 ### 2.2 台灯控制
@@ -64,7 +66,8 @@
 | 多温湿度计、主设备选择、历史曲线 | ✅ | `ThermometerStore`、`ThermometerDashboardView`、`ThermometerHistoryChartView` |
 | 菜单栏显示主温湿度摘要（可开关） | ✅ | `ThermometerStore.configuration.showInMenuBar`、`AppDelegate.updateStatusButton` |
 | 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
-| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡/灯条/圆点）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设备页「菜单栏显示与外观」子页配置 |
+| 菜单栏多灯体验 | ✅ | 右键菜单「当前台灯」子菜单切换当前台灯、「分组控制」子菜单按组开关；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
+| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡/灯条/圆点）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置 |
 | 延时结束前通知 / 菜单栏倒计时 | ✅ | `LightNotificationCenter` 预约结束前 1 分钟本地通知（按需请求通知权限，前台也展示横幅）；菜单栏可选显示延时剩余分钟（`showDelayCountdown`） |
 | 用灯统计与数据导出 | ✅ | `LightUsageTracker`/`LightUsageStore` 基于约 5 秒后台同步采样估算每日开灯时长与模式时长（保留 90 天，注明近似统计）；`UsageStatisticsView` 展示近 7 天；`ThermometerHistoryExporter` 支持温湿度历史导出 CSV（UTF-8 BOM）/ JSON（系统保存面板，沙盒用户选择文件读写权限） |
 
@@ -73,8 +76,8 @@
 | 功能 | 状态 | 说明 / 代码位置 |
 | :-- | :--: | :-- |
 | 自定义全局快捷键（默认 ⌥⌘L） | ✅ | `HotKeyShortcut`、`HotKeyCenter`、`HotKeyRecorderButton`；支持 F1–F20、Esc 取消、恢复默认、冲突回滚 |
-| 面板内快捷键（空格/方向键/1–7/⌘,/⌘R/⌘Q） | ✅ | `AppDelegate.handleKeyDown` |
-| 右键菜单快捷操作 | ✅ | `AppDelegate.showContextMenu` 动态构建：开关、灯光模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、剩余时间、刷新；当前模式/亮度/延时打勾，未连接或忙碌时禁用 |
+| 面板内快捷键（空格/方向键/1–7/⌘,/⌘R/⌘Q） | ✅ | `AppDelegate.handleKeyDown`（⌘, 打开独立设置窗口） |
+| 右键菜单快捷操作 | ✅ | `AppDelegate.showContextMenu` 动态构建：开关、当前台灯子菜单、分组控制子菜单、灯光模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、剩余时间、刷新、设置…；当前模式/亮度/延时打勾，未连接或忙碌时禁用 |
 | 快捷指令 / App Intents / URL Scheme / CLI | ❌ | 未实现 |
 | 定时 / 日落 / 专注模式联动 / 空闲自动调节 | ❌ | 未实现 |
 
@@ -84,23 +87,28 @@
 | :-- | :--: | :-- |
 | 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 解决重建后钥匙串反复弹密码；README 有完整命令；`scripts/setup-dev-signing.sh` 一键初始化 |
 | 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
-| 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView` 等 |
-| 设备管理页、清除配置确认、关于弹窗 | ✅ | `UnifiedDeviceListView`、`LightMenuFooterView` |
+| 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView`（当前台灯控制、台灯切换条、分组快捷条、离线横幅、空状态引导） |
+| 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；状态栏图标宽度变化时弹窗自动重新定位 |
+| 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页支持语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）与外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效） |
+| 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`LightMenuFooterView` |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
 | 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
 | MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（266 项）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（314 项，含多灯集合/迁移、分组命令裁剪与结果汇总）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
-| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（471 键）与 `MiBarWidget/Localizable.xcstrings`（16 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
-| 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏显示与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
+| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（558 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
+| 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
 | 自动更新 / Homebrew Cask | ✅ 轻量检查 / 模板就绪 | 关于弹窗手动检查 GitHub Releases（`UpdateChecker` + `UpdateStore`，无自动下载）；`scripts/release.sh`、`scripts/generate-appcast.sh`、`packaging/homebrew/mibar.rb`、`.github/workflows/release.yml`、`docs/RELEASE.md`；Sparkle 自动更新与公证仍需正式 Developer ID |
 
 ### 2.6 已知问题 / 遗留
 
-- 菜单栏宽度变化（切换显示温湿度摘要）时弹窗位置不跟随，重新打开后正常；已纳入 M6-2 做自适应定位修复。
+- ~~菜单栏宽度变化（切换显示温湿度摘要）时弹窗位置不跟随~~ 已在 M6-2 修复（`repositionPopoverIfNeeded` 监听图标宽度变化后重设 `positioningRect`）。
+- 手动切换界面语言需重启应用后生效（`String(localized:)` 在启动时解析）；外观切换立即生效。
+- 分组命令为并发下发，部分台灯离线/不支持时按成功/失败/跳过汇总提示；跳过项不视为失败。
+- 多台灯后台同步与温湿度计 BLE 共存，后台刷新按当前台灯优先，其他台灯在切换或分组操作时刷新。
 - lamp22 延时关灯使用 vendor `delay-off-enable`，规格里另有 `delay-off` action，实际固件行为待真机确认。
 - lamp22 light 服务 mode 枚举无 0（自由模式在 vendor `scene-mode`），手动调光不会自动切回自由模式，待真机确认。
 - 模式切换后依赖 3 次短轮询回读，固件若异步更新很慢可能短暂显示旧亮度/色温。
@@ -246,7 +254,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 - **偏好跨设备同步**：`NSUbiquitousKeyValueStore` 仅同步界面偏好与快捷键，不同步 Token/IP。
 - **发布自动化**：完善打包/公证流程、Sparkle 自动更新（需正式 Developer ID 与公证）、Homebrew Cask。
 
-### P6 多台灯、分组与信息架构重构（M6 规划）
+### P6 多台灯、分组与信息架构重构（✅ 已完成，M6）
+
+> 状态：已完成。多灯数据层（`LampConfiguration`/`LampGroup`/`LampCollection` + 单灯配置自动迁移 + 每灯 Token 独立存 Keychain）；独立设置窗口（`SettingsWindowController`/`SettingsRootView` + 7 个侧边栏页签）；分组控制（`LampGroupCommandPlanner` 能力裁剪 + `LampManager.applyGroupCommand` 并发执行与结果汇总，主面板/右键菜单/设置窗口入口）；菜单栏与小组件多灯提示（右键当前台灯/分组子菜单、`otherOnCount`）；弹窗自适应重定位；语言与外观设置（`AppPreferencesStore`）；测试扩至 314 项；版本升至 v2.0.0。
 
 > 背景：功能已从单灯控制扩展为「台灯 + 温湿度计 + 诊断/统计/同步/小组件」，用户明确多台灯/分组控制可以做，且不再坚持 360pt 单面板、所有设置塞进设备页、禁止独立窗口等约束。原则：主面板只做高频快捷操作，复杂配置迁移到独立设置窗口，信息架构按复杂度拆分。
 
@@ -288,9 +298,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | ✅ M3 | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制；解析失败回退基础服务并提示（139 项测试通过） |
 | ✅ M4 | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出（213 项测试通过） |
 | ✅ M5 | P5 工程与长期 | 桌面小组件、英文本地化、iCloud 偏好同步、检查更新、发布自动化与 Homebrew Cask 模板（266 项测试通过） |
-| M6（下一步） | P6 多台灯、分组与信息架构重构 | 单灯配置自动迁移，多灯/分组可控，独立设置窗口上线，弹窗定位自适应 |
+| ✅ M6 | P6 多台灯、分组与信息架构重构 | 单灯配置自动迁移，多灯/分组可控，独立设置窗口上线，弹窗定位自适应，语言/外观可切换（314 项测试通过，v2.0.0） |
 
-**决定**：M1–M5 已全部完成。按用户 2026-12-20 的方向调整，下一步执行 **M6（多台灯/分组 + 独立设置窗口重构）**；M1–M5 的真机验证项与正式 Developer ID 后的公证/Sparkle 仍并行保留。
+**决定**：M1–M6 已全部完成。后续按需迭代，M1–M6 的真机验证项与正式 Developer ID 后的公证/Sparkle 仍并行保留。
 
 ---
 
@@ -317,3 +327,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-20 | v1.4 | M4 完成：P4 体验与状态反馈（延时关灯本地通知与菜单栏倒计时、右键菜单、诊断面板、菜单栏图标/配色/摘要格式定制、使用统计、温湿度历史 CSV/JSON 导出），测试扩至 213 项 |
 | 2026-12-20 | v1.5 | M5 完成：P5 工程与长期（桌面小组件、英文本地化、iCloud 偏好同步、手动检查更新、发布自动化与 Homebrew Cask 模板），测试扩至 266 项 |
 | 2026-12-20 | v1.6 | 需求方向调整：开放多台灯/分组控制，解除 360pt 单面板、禁止独立设置窗口与弹窗定位修正等约束；新增 P6 与 M6 规划（多灯数据迁移、独立设置窗口、分组控制、多灯菜单栏/小组件） |
+| 2026-12-20 | v1.7 | M6 完成：P6 多台灯/分组与信息架构重构（多灯数据层与自动迁移、独立设置窗口、分组命令裁剪与并发汇总、菜单栏/小组件多灯体验、弹窗自适应定位、语言与外观切换），测试扩至 314 项，版本 v2.0.0 |

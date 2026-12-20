@@ -64,11 +64,11 @@ nonisolated enum LocalConfigStore {
     }
 
     /// 读取钥匙串中的设备 token；条目不存在时返回 nil。
-    private static func readKeychainToken() throws -> String? {
+    private static func readKeychainToken(account: String = tokenAccount) throws -> String? {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: tokenService,
-            kSecAttrAccount as String: tokenAccount,
+            kSecAttrAccount as String: account,
             kSecReturnData as String: true,
             kSecMatchLimit as String: kSecMatchLimitOne,
         ]
@@ -86,11 +86,11 @@ nonisolated enum LocalConfigStore {
     }
 
     /// 写入或更新钥匙串中的设备 token。
-    private static func saveKeychainToken(_ token: String) -> Bool {
+    private static func saveKeychainToken(_ token: String, account: String = tokenAccount) -> Bool {
         let key: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: tokenService,
-            kSecAttrAccount as String: tokenAccount,
+            kSecAttrAccount as String: account,
         ]
         let attributes: [String: Any] = [
             kSecValueData as String: Data(token.utf8),
@@ -114,15 +114,87 @@ nonisolated enum LocalConfigStore {
     }
 
     /// 删除钥匙串中的设备 token，条目不存在时视为成功。
-    private static func deleteKeychainToken() throws {
+    private static func deleteKeychainToken(account: String = tokenAccount) throws {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: tokenService,
-            kSecAttrAccount as String: tokenAccount,
+            kSecAttrAccount as String: account,
         ]
         let status = SecItemDelete(query as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else {
             throw KeychainError.unexpectedStatus(status)
+        }
+    }
+
+    // MARK: - 多台灯存储
+
+    private static let lampCollectionKey = "lampCollection.v1"
+    private static let lampTokenAccountPrefix = "device-token."
+    private static let lampFallbackTokenPrefix = "deviceToken."
+
+    /// 读取指定台灯独立保存的 Token（优先钥匙串，失败时回退本地偏好）。
+    static func readToken(for lampID: UUID) -> String? {
+        let account = lampTokenAccountPrefix + lampID.uuidString
+        if let token = try? readKeychainToken(account: account), !token.isEmpty {
+            return token
+        }
+        if let fallback = UserDefaults.standard.string(forKey: lampFallbackTokenPrefix + lampID.uuidString),
+           !fallback.isEmpty {
+            return fallback
+        }
+        return nil
+    }
+
+    /// 保存指定台灯的 Token；钥匙串不可用时回退到本地偏好。
+    static func saveToken(_ token: String, for lampID: UUID) {
+        let normalized = token.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let account = lampTokenAccountPrefix + lampID.uuidString
+        let fallbackKey = lampFallbackTokenPrefix + lampID.uuidString
+        guard !normalized.isEmpty else {
+            deleteToken(for: lampID)
+            return
+        }
+        if saveKeychainToken(normalized, account: account) {
+            UserDefaults.standard.removeObject(forKey: fallbackKey)
+        } else {
+            Self.logger.warning("⚠️ [Storage] 台灯 Token 钥匙串写入失败，回退到本地偏好存储")
+            UserDefaults.standard.set(normalized, forKey: fallbackKey)
+        }
+    }
+
+    /// 删除指定台灯独立保存的 Token。
+    static func deleteToken(for lampID: UUID) {
+        let account = lampTokenAccountPrefix + lampID.uuidString
+        do {
+            try deleteKeychainToken(account: account)
+        } catch {
+            Self.logger.warning("⚠️ [Storage] 删除台灯钥匙串 Token 失败: \(String(describing: error), privacy: .public)")
+        }
+        UserDefaults.standard.removeObject(forKey: lampFallbackTokenPrefix + lampID.uuidString)
+    }
+
+    /// 读取多台灯集合配置（非敏感字段）。
+    static func readLampCollection() -> LampCollection? {
+        guard let data = UserDefaults.standard.data(forKey: lampCollectionKey) else { return nil }
+        return try? JSONDecoder().decode(LampCollection.self, from: data)
+    }
+
+    /// 保存多台灯集合配置。
+    static func saveLampCollection(_ collection: LampCollection) {
+        if let data = try? JSONEncoder().encode(collection) {
+            UserDefaults.standard.set(data, forKey: lampCollectionKey)
+        }
+    }
+
+    /// 清理旧版单台灯遗留的本地配置与 Token（完成迁移后调用）。
+    static func deleteLegacyDeviceConfig() {
+        UserDefaults.standard.removeObject(forKey: "deviceHost")
+        UserDefaults.standard.removeObject(forKey: modelKey)
+        UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+        do {
+            try deleteKeychainToken()
+        } catch {
+            Self.logger.warning("⚠️ [Storage] 删除旧版钥匙串 Token 失败: \(String(describing: error), privacy: .public)")
         }
     }
 

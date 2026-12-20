@@ -70,11 +70,8 @@ struct ThermometerDashboardView: View {
         let accent = temperatureAccent(for: reading?.temperature)
 
         return Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                thermometerStore.beginEditing(device: device)
-                store.targetDetailDeviceMAC = device.normalizedMAC
-                store.isEditingConfiguration = true
-            }
+            thermometerStore.beginEditing(device: device)
+            SettingsWindowController.shared.show(tab: .thermometers, thermometerMAC: device.normalizedMAC)
         } label: {
             VStack(alignment: .leading, spacing: 0) {
                 // 顶行：湿度胶囊 + 电量 / 状态点
@@ -203,7 +200,7 @@ struct ThermometerDashboardView: View {
 
         return Button {
             guard store.isConfigured else {
-                store.isEditingConfiguration = true
+                SettingsWindowController.shared.show(tab: .lamps)
                 return
             }
             Task {
@@ -307,7 +304,7 @@ struct ThermometerDashboardView: View {
 
         return Button {
             guard store.isConfigured else {
-                store.isEditingConfiguration = true
+                SettingsWindowController.shared.show(tab: .lamps)
                 return
             }
             Task {
@@ -404,11 +401,8 @@ struct ThermometerDashboardView: View {
         let isHovered = hoveredTileID == tileID
 
         return Button {
-            withAnimation(.spring(response: 0.28, dampingFraction: 0.82)) {
-                thermometerStore.beginEditing(device: device)
-                store.targetDetailDeviceMAC = device.normalizedMAC
-                store.isEditingConfiguration = true
-            }
+            thermometerStore.beginEditing(device: device)
+            SettingsWindowController.shared.show(tab: .thermometers, thermometerMAC: device.normalizedMAC)
         } label: {
             HStack(spacing: 6) {
                 Circle()
