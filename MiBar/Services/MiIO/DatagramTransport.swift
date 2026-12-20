@@ -29,6 +29,11 @@ nonisolated struct BroadcastResponse: Sendable, Equatable {
 }
 
 nonisolated enum DatagramTransport {
+    /// 将 `inet_ntop` 写入的 CChar 缓冲区解码为 IPv4 字符串。
+    private static func ipv4String(_ buffer: [CChar]) -> String {
+        String(decoding: buffer.prefix(while: { $0 != 0 }).map { UInt8(bitPattern: $0) }, as: UTF8.self)
+    }
+
     /// 在独立 GCD 后台队列执行一次阻塞式 UDP 请求并等待单个响应，避免阻塞 Swift 协作线程池。
     static func exchange(_ payload: Data, host: String, port: UInt16 = 54_321, timeout: TimeInterval = 3) async throws -> Data {
         logger.debug("🌐 [UDP] 准备发送数据到 \(host):\(port)，字节数: \(payload.count)")
@@ -217,7 +222,7 @@ nonisolated enum DatagramTransport {
             var senderAddress = sender.sin_addr
             var hostBuffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
             guard inet_ntop(AF_INET, &senderAddress, &hostBuffer, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
-            let host = String(cString: hostBuffer)
+            let host = ipv4String(hostBuffer)
             guard seenHosts.insert(host).inserted else { continue }
             responses.append(BroadcastResponse(host: host, data: Data(buffer.prefix(received))))
         }
@@ -254,7 +259,7 @@ nonisolated enum DatagramTransport {
                 var addressIn = in_addr(s_addr: broadcast.bigEndian)
                 var hostBuffer = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
                 guard inet_ntop(AF_INET, &addressIn, &hostBuffer, socklen_t(INET_ADDRSTRLEN)) != nil else { continue }
-                let host = String(cString: hostBuffer)
+                let host = ipv4String(hostBuffer)
                 if !results.contains(host) {
                     results.append(host)
                 }
