@@ -1,0 +1,260 @@
+# MiBar 需求文档与开发路线图
+
+> 版本：v1.0（2026-12-20）
+> 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
+> 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
+
+---
+
+## 1. 产品定位与约束
+
+- **定位**：轻量、常驻 macOS 菜单栏的米家台灯本地控制工具，顺带展示米家 BLE 温湿度计。
+- **核心约束（长期遵守）**：
+  1. **本地优先**：台灯控制只走局域网 miIO（UDP 54321），不提供云端控制回退，避免账号风控与隐私暴露；云端仅用于扫码登录阶段获取设备列表与温湿度计 BeaconKey。
+  2. **单台灯模型**：当前只支持一台台灯；多台灯/分组控制明确暂不做。
+  3. **Token 安全**：设备 Token 只存 macOS 钥匙串，不写日志、不参与偏好同步。
+  4. **UI 克制**：主面板宽度 360pt，功能设置尽量放在「设备」管理页；不做独立设置窗口、不做弹窗锚点 hack（状态栏宽度变化导致的弹窗错位为已知遗留，用户已接受）。
+  5. **型号能力数据化**：新型号/新属性通过 `LightProfile` 能力描述扩展，可选属性读取失败不能影响基础控制。
+
+---
+
+## 2. 已实现功能清单（截至 commit `45750c2`）
+
+### 2.1 设备接入与配置
+
+| 功能 | 状态 | 说明 / 代码位置 |
+| :-- | :--: | :-- |
+| 局域网 miIO 通信（UDP 54321，AES-128-CBC） | ✅ | `Services/MiIO/*`，握手、超时、失败重连重试一次 |
+| 米家扫码登录获取设备 IP/Token | ✅ | `Services/Cloud/*`、`LightStore.performCloudQRLogin` |
+| 扫码同时获取温湿度计 BeaconKey | ✅ | `LightStore.performCloudQRLogin` |
+| 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `UnifiedScanImportView`、`UnifiedDeviceListView` |
+| 手动添加 IP + Token | ✅ | `LightDetailView`、`LightStore.saveConfiguration` |
+| 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
+| 仅支持 `xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers` |
+| IP 自动发现 / IP 变化自动更新 / 离线引导 | ❌ | 仅支持手动改 IP 或重新扫码 |
+| 更多型号自动适配 | ❌ | 型号能力仍为手写 profile |
+
+### 2.2 台灯控制
+
+| 功能 | 状态 | 说明 / 代码位置 |
+| :-- | :--: | :-- |
+| 开关灯 | ✅ | `LightStore.setPower`、面板磁贴、空格键、全局快捷键 |
+| 亮度调节 1–100%（滑块/滚轮/↑↓） | ✅ | `LightControlCapsuleSlider`、`LightStore.scheduleBrightness`（180ms 防抖） |
+| 色温调节（按型号范围） | ✅ | lamp38 2700–5100K，lamp22 2700–6500K；滑块、三档标签、←→ 键 |
+| 官方灯光模式切换 | ✅ | lamp38 7 个（自由调节/阅读/电脑/温馨/休闲/办公/娱乐），lamp22 5 个（阅读/办公/休闲/温馨/电脑）；磁贴 + 数字键 1–7 |
+| 模式切换后回读真实亮度/色温 | ✅ | `LightStore.selectMode`：最多 3 次轮询，失败回滚 |
+| 手动调光自动切回自由调节（lamp38） | ✅ | 同一次 `set_properties` 先写 `mode=0` 再写亮度/色温 |
+| 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；lamp38 可读剩余时间，lamp22 仅显示设定分钟 |
+| 后台静默同步（外部开关灯自动反映） | ✅ | `LightStore.startBackgroundSync`：5 秒间隔，连续失败退避 15/30 秒，避让本地操作，版本号校验 |
+| 设备端动作（toggle / 亮度± / 色温±） | ❌ | 规格中存在，尚未接入 |
+| lamp38 专注模式（siid 5） | ❌ | 专注/休息时长、循环次数未接入 |
+| lamp38 开关灯渐变时间（siid 2 piid 13/14） | ❌ | 未接入 |
+| lamp38 默认上电状态（siid 2 piid 12） | ❌ | 未接入 |
+| lamp22 自定义模式 My Mode 1–4 | ❌ | vendor siid 3 piid 19–26 未接入 |
+| lamp22 双击/长按配置 | ❌ | vendor siid 3 piid 6/7/8/13–15 未接入 |
+| lamp22 设备端番茄钟 | ❌ | vendor siid 3 piid 16–18 未接入 |
+| lamp22 `save-state` | ❌ | vendor siid 3 piid 1 未接入 |
+| 自定义场景（用户自建亮度/色温/延时组合） | ❌ | 原硬编码四预设已删除，暂未提供自建能力 |
+
+### 2.3 温湿度计与菜单栏
+
+| 功能 | 状态 | 说明 / 代码位置 |
+| :-- | :--: | :-- |
+| BLE 米家广播（0xFE95）读取温湿度计 | ✅ | `Services/Bluetooth/*`，AES-CCM 解密、分包合并 |
+| 多温湿度计、主设备选择、历史曲线 | ✅ | `ThermometerStore`、`ThermometerDashboardView`、`ThermometerHistoryChartView` |
+| 菜单栏显示主温湿度摘要（可开关） | ✅ | `ThermometerStore.configuration.showInMenuBar`、`AppDelegate.updateStatusButton` |
+| 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
+| 菜单栏图标样式/颜色/摘要格式定制 | ❌ | 未实现 |
+| 延时结束前通知 / 菜单栏倒计时 | ❌ | 未实现 |
+| 用灯统计与数据导出 | ❌ | 未实现 |
+
+### 2.4 快捷键与交互
+
+| 功能 | 状态 | 说明 / 代码位置 |
+| :-- | :--: | :-- |
+| 自定义全局快捷键（默认 ⌥⌘L） | ✅ | `HotKeyShortcut`、`HotKeyCenter`、`HotKeyRecorderButton`；支持 F1–F20、Esc 取消、恢复默认、冲突回滚 |
+| 面板内快捷键（空格/方向键/1–7/⌘,/⌘R/⌘Q） | ✅ | `AppDelegate.handleKeyDown` |
+| 右键菜单快捷操作 | ❌ | 目前只有打开、开关、退出 |
+| 快捷指令 / App Intents / URL Scheme / CLI | ❌ | 未实现 |
+| 定时 / 日落 / 专注模式联动 / 空闲自动调节 | ❌ | 未实现 |
+
+### 2.5 工程与体验
+
+| 功能 | 状态 | 说明 |
+| :-- | :--: | :-- |
+| 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 解决重建后钥匙串反复弹密码；README 有完整命令 |
+| 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
+| 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView` 等 |
+| 设备管理页、清除配置确认、关于弹窗 | ✅ | `UnifiedDeviceListView`、`LightMenuFooterView` |
+| 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
+| 后台请求单飞/去重 | ❌ | 并发 `getState` 可能重复发请求 |
+| 自动化测试 target | ❌ | 当前无测试 |
+| 诊断面板 / 日志查看 / 一键复制诊断信息 | ❌ | 未实现 |
+| 桌面小组件 / 控制中心 | ❌ | 未实现 |
+| 英文本地化 | ❌ | 未实现 |
+| 偏好设置跨设备同步（不含 Token） | ❌ | 未实现 |
+| 自动更新 / Homebrew Cask | ❌ | 未实现 |
+
+### 2.6 已知问题 / 遗留
+
+- 菜单栏宽度变化（切换显示温湿度摘要）时弹窗位置不跟随，重新打开后正常；用户已决定暂不处理。
+- lamp22 延时关灯使用 vendor `delay-off-enable`，规格里另有 `delay-off` action，实际固件行为待真机确认。
+- lamp22 light 服务 mode 枚举无 0（自由模式在 vendor `scene-mode`），手动调光不会自动切回自由模式，待真机确认。
+- 模式切换后依赖 3 次短轮询回读，固件若异步更新很慢可能短暂显示旧亮度/色温。
+- lamp38 延时服务（siid 4）与专注模式（siid 5）尚未在真机验证语义。
+
+---
+
+## 3. 未实现需求与详细设计
+
+### P0 工程底座（下一步优先）
+
+**目标**：为 P1–P3 打基础，降低回归风险。
+
+1. **`MiIOClient` 请求单飞**
+   - 对并发 `getState`/`getDelayState` 做 in-flight 合并：actor 内保存 `Task<LightState, Error>`，相同请求共享结果；发起方取消不应取消共享任务。
+   - 写操作（`setPower`/`setBrightness`/`setMode`/延时等）保持顺序执行，不与读合并。
+   - 验收：后台同步 + 延时轮询 + 面板刷新同时触发时，设备只收到一次 `get_properties`。
+2. **`LightProfile` 能力扩展**
+   - 在现有 `colorTemperatureRange`、`mode`、`delay` 基础上增加可选能力：
+     - `gradientTime`（开/关渐变时间属性位置与范围）
+     - `defaultPowerOnState`（属性位置与选项列表）
+     - `focusMode`（siid 5 属性位置与范围）
+     - `vendor`（lamp22 的 siid 3 扩展属性）
+     - `actions`（设备端动作定义）
+   - 所有能力保持 `nil` 默认值，不影响现有两型号。
+3. **测试与 CI**
+   - 新增测试：MIoT 报文加解密与编解码、`LightProfile` 映射、`HotKeyShortcut` 解析、状态合并/版本号逻辑、MIoT 规格解析（P3）。
+   - GitHub Actions macOS 构建（`CODE_SIGNING_ALLOWED=NO`）+ 测试；本地自签名初始化脚本 `scripts/setup-dev-signing.sh`。
+   - 注意：本机命令行 `xcodebuild` 存在 Swift 宏插件环境异常，最终编译仍需 Xcode GUI 验证。
+
+### P1 IP 自动发现与更新引导（用户明确需要）
+
+**目标**：台灯 IP 变化后无需手动抓包/改配置即可自动找回，找不到时给出清晰引导。
+
+**技术方案**：
+1. `DatagramTransport` 增加局域网广播能力：
+   - 用 `getifaddrs` 枚举所有非回环 IPv4 接口，收集广播地址（`ifa_broadaddr`，无则按 IP+netmask 计算），并附加 `255.255.255.255`。
+   - 设置 `SO_BROADCAST`，向各广播地址的 UDP 54321 发送现有 32 字节 `MiIOPacket.hello`。
+   - 在约 1.5 秒窗口内用 `poll` + `recvfrom` 收集多个响应，记录来源 IP 与 deviceID（`MiIOPacket.parseHandshake`），按 IP 去重。
+2. 候选探测：
+   - 对每个候选 IP 用已保存 Token 创建临时 `MiIOClient`，调用 `miIO.info`（缩短超时，如 1–1.5 秒）或 `get_properties` 读 siid 2 piid 1；能成功返回即确认是当前台灯。
+   - 校验返回型号与已保存型号一致（若已知），避免误连同网段其他设备。
+3. 更新配置：
+   - 成功后更新 `deviceHost`、重建 `client`、立即 `refresh()`，在面板/状态栏给出“已找到台灯，IP 已更新为 x.x.x.x”。
+4. 触发入口：
+   - 设备详情/设备管理页增加「自动发现设备」按钮。
+   - 后台同步连续失败达到阈值（如 3 次）时，面板顶部显示“设备离线”提示与「查找设备」入口；自动发现限频（如 60 秒一次），不阻塞用户操作。
+5. 失败引导：
+   - 弹出说明：确认 Mac 与台灯在同一 Wi-Fi、路由器未开启 AP 隔离、台灯已通电；提供「重新扫码更新 IP」「手动修改 IP」按钮。
+   - 说明 IP 变化不需要更换 Token；只有设备重置/重新配网才需要重新获取 Token。
+
+**风险与边界**：路由器拦截广播或开启 AP 隔离时发现会失败，此时回退现有扫码/手动路径；多网卡/ VPN 需跳过 `utun` 等虚拟接口；不在局域网时不做无效广播。
+
+**验收**：修改路由器 DHCP 分配使台灯 IP 变化后，点击自动发现 2 秒内找回并恢复控制；拔掉台灯电源时给出离线提示与引导，不反复刷屏。
+
+### P2 型号专属能力
+
+UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力动态显示；读取失败隐藏/提示，不影响主面板。
+
+#### P2.1 lamp38
+
+| 能力 | MIoT 位置 | 需求说明 |
+| :-- | :-- | :-- |
+| 开关灯渐变时间 | siid 2 / piid 13（开）、14（关），float 0–5s，步进 0.5 | 设备设置页两个滑块/步进器；`LightState` 增加 `onGradientTime`/`offGradientTime` |
+| 默认上电状态 | siid 2 / piid 12，uint8：0 断电记忆 / 1 上电打开 / 2 上电关闭 | 分段选择器 |
+| 专注模式 | siid 5：piid 1 开关、2 专注时长 1–90 分、3 休息时长 1–90 分、4 循环次数 1–60 | 开关 + 三个步进器；仅展示配置，规格无剩余时间属性，不做虚假倒计时 |
+| 设备端动作 | siid 2：aiid 1 toggle、2/3 亮度±、4/5 色温± | 先实现无参 `toggle` 并真机验证 `action` 报文；亮度/色温步进动作的 `in` 参数格式需实测后再开放 |
+
+#### P2.2 lamp22（vendor siid 3）
+
+| 能力 | 属性 | 需求说明 |
+| :-- | :-- | :-- |
+| 自定义模式 My Mode 1–4 | piid 19–26（bright 1–100 / ct 2700–6500） | 4 组亮度/色温编辑；激活方式（写 `scene-mode` 还是 `apply-scene` action）需真机确认 |
+| 双击行为 | piid 6 使能、piid 7 值 1 番茄钟 / 2 延时关灯 | 开关 + 二选一 |
+| 长按配置 | piid 8 使能、piid 13–15 数值 0–10、action 13/14 | 语义不明确，先只读展示或暂缓 |
+| 设备端番茄钟 | piid 16 工作 1–60 分、17 休息 1–60 分、18 使能 | 开关 + 两个步进器 |
+| 保存状态 | piid 1 `save-state` | 开关 |
+| 自由模式 | vendor `scene-mode` piid 9 = 0 | 真机确认后用于手动调光时切回自由模式（当前 `freeModeValue` 为 nil） |
+
+**风险**：lamp22 vendor 属性规格注释与实际固件语义可能不一致，所有写入需先读取确认、失败回滚并记录日志；未真机验证的能力不放进主流程。
+
+### P3 更多型号自动适配
+
+**目标**：新增台灯型号不再改代码，至少能自动获得基础控制（开关/亮度/色温/模式/延时）。
+
+**方案**：
+1. 新增 `MiIOSpecService`：
+   - 通过 `https://miot-spec.org/miot-spec-v2/instances?status=released` 获取 model → type 映射（约 2MB，本地缓存，TTL 7–30 天）。
+   - 通过 `https://miot-spec.org/miot-spec-v2/instance?type=<type>` 获取实例规格（几 KB）。
+   - 解析 `service:light`（`on`/`brightness`/`color-temperature`/`mode`）、`service:delay`（`delay`/`delay-time`/`delay-remain-time`）：
+     - 属性按 type URN 中的属性名匹配，读取 `value-range`、`value-list`（`value` + `comment`/`description`）。
+     - 模式列表取 `value-list`，`comment` 优先作为中文名；`Auto`/`自由调节` 识别为 `freeModeValue`。
+     - 色温范围取 `color-temperature` 的 `value-range`，默认 2700–6500。
+   - 生成通用 `LightProfile`，缓存到 Application Support（按 model + 规格版本）。
+2. 内置覆盖层：
+   - lamp38/lamp22 继续使用内置 profile 的专属能力（专注模式、vendor 属性等），通用解析只补全基础能力。
+3. 添加流程放宽：
+   - 手动添加任意 IP+Token：`miIO.info` 识别型号 → 在线解析规格 → 成功则保存；失败回退基础 light 服务（siid 2 piid 1/2/3）并提示“部分功能不可用”。
+   - 云扫码列表：不再只按两个型号过滤，改为对候选灯具尝试解析规格或按 light 类型筛选；非灯具（温湿度计）仍走原逻辑。
+4. 隐私：只请求公开规格元数据，控制仍纯局域网；离线时用缓存/内置 profile。
+
+**验收**：给一个未内置的米家灯具型号手动添加，能正确显示名称、色温范围、模式列表并完成开关/亮度/色温控制。
+
+### P4 体验与状态反馈
+
+按优先级实施：
+1. **延时关灯增强**：设置延时 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯时撤销；可选在菜单栏显示剩余分钟。
+2. **右键菜单**：开关、模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、刷新；当前状态打勾。
+3. **诊断面板**：内存环形缓冲记录最近 N 条 miIO 请求（方法、siid/piid、耗时、错误码，自动脱敏 Token）；一键复制诊断信息。
+4. **菜单栏图标定制**：图标样式（灯泡/灯条/圆点）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
+5. **统计与导出**：本地记录每日开灯时长/常用模式（基于 5 秒同步采样，注明为近似统计）；温湿度历史导出 CSV/JSON。
+
+### P5 工程与长期
+
+- **桌面小组件 / 控制中心**：WidgetKit 展示温湿度与台灯开关；需评估 App Group 与自签名签名/沙盒的兼容性（可能需调整签名或沙盒配置）。
+- **English 本地化**：迁移到 String Catalog，补英文文案。
+- **偏好跨设备同步**：`NSUbiquitousKeyValueStore` 仅同步界面偏好与快捷键，不同步 Token/IP。
+- **发布自动化**：完善打包/公证流程、Sparkle 自动更新（需正式 Developer ID 与公证）、Homebrew Cask。
+
+---
+
+## 4. 明确暂不做
+
+- 多台台灯/分组控制（当前无需求）。
+- 云端控制回退（风控与隐私风险）。
+- 独立设置窗口、弹窗锚点跟随 hack（用户已否决）。
+- 高风险未验证的 lamp22 长按/设备端动作直接暴露到主面板。
+
+---
+
+## 5. 里程碑与建议顺序
+
+| 里程碑 | 内容 | 交付标准 |
+| :-- | :-- | :-- |
+| **M1（下一步）** | P0 工程底座 + P1 IP 自动发现/引导 | 单飞与测试通过；IP 变化后 2 秒内自动找回；离线有引导 |
+| M2 | P2 lamp38 + lamp22 专属能力 | 设备设置页按型号显示并可读写，真机验证通过 |
+| M3 | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制 |
+| M4 | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出 |
+| M5 | P5 长期项 | 小组件、i18n、偏好同步、发布自动化 |
+
+**决定**：先执行 **M1（P0 + P1）**。理由：IP 自动发现直接解决离线痛点；单飞与测试底座能降低后续 P2/P3 改动的回归风险；P2/P3 依赖的 profile 能力扩展也在 M1 完成接口预留。
+
+---
+
+## 6. 开发约定与建议
+
+1. 新能力一律通过 `LightProfile` 能力字段 + `LightState` 可选字段 + 可选属性容错读取接入；不支持时 UI 隐藏，不能抛错影响基础状态。
+2. 所有写操作使用版本号/回滚保护；后台任务避让本地操作。
+3. Token 永远不进日志、诊断报告、偏好同步；诊断信息只保留 siid/piid/错误码。
+4. 设备语义不确定的能力先在真机验证再开放写入；默认保守实现。
+5. 每完成一个里程碑更新本文件状态表、README 与 CHANGELOG；提交按功能拆分。
+6. 本机命令行完整编译受宏插件环境影响，开发时用 `swiftc -parse` / 非 UI 类型检查快速自检，最终以 Xcode 构建与真机测试为准。
+
+---
+
+## 7. 变更记录
+
+| 日期 | 版本 | 变更 |
+| :-- | :-- | :-- |
+| 2026-12-20 | v1.0 | 初版：盘点已实现/未实现功能，确定 P0–P5 路线与 M1 起步 |
