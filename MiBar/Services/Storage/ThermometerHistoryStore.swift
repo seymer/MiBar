@@ -168,6 +168,39 @@ final class ThermometerHistoryStore: Sendable {
         getOrLoadRecords(for: mac.normalizedMACAddress).last
     }
 
+    /// 获取某设备最近一次可展示的读数。
+    /// 温湿度计可能把温度、湿度、电量拆分到不同广播包，这里回看最近几条记录补全缺失字段。
+    func latestReading(for mac: String) -> ThermometerReading? {
+        let records = getOrLoadRecords(for: mac.normalizedMACAddress)
+        guard let newest = records.last else { return nil }
+
+        var merged = ThermometerReading(
+            temperature: newest.temperature,
+            humidity: newest.humidity,
+            battery: newest.battery,
+            timestamp: newest.timestamp
+        )
+
+        let cutoff = newest.timestamp.addingTimeInterval(-1800)
+        var index = records.count - 2
+        var mergedCount = 1
+        while index >= 0, mergedCount < 6 {
+            let record = records[index]
+            guard record.timestamp >= cutoff else { break }
+            let older = ThermometerReading(
+                temperature: record.temperature,
+                humidity: record.humidity,
+                battery: record.battery,
+                timestamp: record.timestamp
+            )
+            // 新记录的字段优先，旧记录仅用于补全缺失项
+            merged = older.merged(with: merged)
+            index -= 1
+            mergedCount += 1
+        }
+        return merged
+    }
+
     /// 清除指定设备的历史记录。
     func clearHistory(for mac: String) {
         let cleanMAC = mac.normalizedMACAddress

@@ -19,6 +19,10 @@ final class BluetoothThermometerService: NSObject, @unchecked Sendable {
     private var lastDiscoveredBroadcastAt: Date = .distantPast
     private let discoveredBroadcastThrottle: TimeInterval = 2.0
     private let discoveredStaleInterval: TimeInterval = 60.0
+    private var lastProcessedFrames: [String: Date] = [:]
+    private let duplicateFrameWindow: TimeInterval = 1.0
+    private var lastNearbyCallbackAt: [String: Date] = [:]
+    private let nearbyCallbackThrottle: TimeInterval = 1.5
 
     var onDeviceReadingUpdated: (@Sendable (String, ThermometerReading) -> Void)?
     var onDiscoveredDevicesUpdated: (@Sendable ([DiscoveredBLEDevice]) -> Void)?
@@ -60,7 +64,7 @@ final class BluetoothThermometerService: NSObject, @unchecked Sendable {
 
             Self.logger.info("⚙️ [BLE] 目标温湿度计配置已更新: 共 \(config.devices.count, privacy: .public) 台设备 (有效解密设备 \(newMap.count, privacy: .public) 台)")
             for (mac, _) in newMap {
-                Self.logger.info("   -> 监听设备 MAC: \(mac, privacy: .public)")
+                Self.logger.info("   -> 监听设备 MAC: \(mac, privacy: .private)")
             }
 
             self.startScanningIfNeeded()
@@ -100,11 +104,13 @@ final class BluetoothThermometerService: NSObject, @unchecked Sendable {
         }
 
         isScanning = true
+        // 不按 Service UUID 过滤：部分米家温湿度计只在 Service Data (0x16) 中携带 0xFE95，
+        // 不在标准 Service UUIDs 列表里，带过滤条件会完全收不到广播。这里全局扫描并在回调中筛选 0xFE95。
         central.scanForPeripherals(
             withServices: nil,
             options: [CBCentralManagerScanOptionAllowDuplicatesKey: true]
         )
-        Self.logger.info("📡 [BLE] 已开启全局低功耗广播扫描 (被动监听 0xFE95 广播帧)")
+        Self.logger.info("📡 [BLE] 已开启全局 BLE 广播扫描（监听 0xFE95 米家广播帧）")
         notifyState()
     }
 
@@ -165,13 +171,32 @@ extension BluetoothThermometerService: CBCentralManagerDelegate {
             return
         }
 
+        // 同一广播包常会在极短时间内被 CoreBluetooth 重复上报多次，做短窗口去重。
+        let now = Date()
+        let dedupeKey = "\(peripheral.identifier.uuidString):\(miBeaconData.hexString)"
+        if let lastSeen = lastProcessedFrames[dedupeKey],
+           now.timeIntervalSince(lastSeen) < duplicateFrameWindow {
+            return
+        }
+        lastProcessedFrames[dedupeKey] = now
+        if lastProcessedFrames.count > 256 {
+            lastProcessedFrames = lastProcessedFrames.filter { now.timeIntervalSince($0.value) < 5 }
+        }
+
         Self.logger.debug("📥 [BLE] 收到 0xFE95 广播帧: 设备=\(peripheral.name ?? "Unknown"), RSSI=\(RSSI)dBm, 长度=\(miBeaconData.count)B")
 
         if let (detectedMAC, pid) = MiBeaconParser.extractDeviceInfo(from: miBeaconData) {
-            let now = Date()
             let mType = ThermometerModelType.from(productID: pid)
             let mCode = peripheral.name ?? mType.defaultModelCode
-            onNearbyDeviceDetected?(detectedMAC, mCode, RSSI.intValue)
+            // 按 MAC 维度节流，避免附近有多台设备时互相挤占上报机会。
+            let lastNearbyAt = lastNearbyCallbackAt[detectedMAC] ?? .distantPast
+            if now.timeIntervalSince(lastNearbyAt) >= nearbyCallbackThrottle {
+                lastNearbyCallbackAt[detectedMAC] = now
+                if lastNearbyCallbackAt.count > 64 {
+                    lastNearbyCallbackAt = lastNearbyCallbackAt.filter { now.timeIntervalSince($0.value) < 60 }
+                }
+                onNearbyDeviceDetected?(detectedMAC, mCode, RSSI.intValue)
+            }
 
             let isNewDevice = discoveredDevicesMap[detectedMAC] == nil
             let discoveredDev = DiscoveredBLEDevice(
@@ -202,7 +227,7 @@ extension BluetoothThermometerService: CBCentralManagerDelegate {
             serviceData: miBeaconData,
             candidateDevices: targetDevicesMap
         ) {
-            Self.logger.info("🎉 [BLE] 成功提取 [MAC: \(matchedMAC, privacy: .public)] 读数！室温: \(reading.temperatureString, privacy: .public), 湿度: \(reading.humidityString, privacy: .public), 电量: \(reading.battery.map { "\($0)%" } ?? "无", privacy: .public), RSSI: \(RSSI, privacy: .public)dBm")
+            Self.logger.info("🎉 [BLE] 成功提取 [MAC: \(matchedMAC, privacy: .private)] 读数！室温: \(reading.temperatureString, privacy: .public), 湿度: \(reading.humidityString, privacy: .public), 电量: \(reading.battery.map { "\($0)%" } ?? "无", privacy: .public), RSSI: \(RSSI, privacy: .public)dBm")
             onDeviceReadingUpdated?(matchedMAC, reading)
         }
     }

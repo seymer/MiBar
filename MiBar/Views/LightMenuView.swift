@@ -46,7 +46,7 @@ struct LightMenuView: View {
             if isConfirmingClearConfiguration {
                 MenuBarModal(
                     title: "删除本机配置",
-                    message: "只清除这台 Mac 上的配置，不影响米家账号和挂灯本身。",
+                    message: "只清除这台 Mac 上的配置，不影响米家账号和台灯本身。",
                     confirmTitle: "删除配置",
                     isDestructive: true,
                     onCancel: { isConfirmingClearConfiguration = false },
@@ -160,6 +160,7 @@ struct LightMenuView: View {
                 store.scheduleBrightness(Int(newValue.rounded()))
             }
         )
+        .help("调节亮度（↑ / ↓，每次 5%）")
     }
 
     // MARK: - Temperature Section
@@ -182,6 +183,7 @@ struct LightMenuView: View {
                     )
                 }
             )
+            .help("调节色温（← / →，每次 250K）")
 
             HStack {
                 colorTempPresetLabel("暖 2700K", kelvin: 2_700)

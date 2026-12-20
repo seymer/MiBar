@@ -59,7 +59,7 @@ struct AboutModal: View {
                         .multilineTextAlignment(.center)
                         .fixedSize(horizontal: false, vertical: true)
 
-                    Text("挂灯 1S 局域网直连控制 · 蓝牙温湿度计实时看板与历史趋势 · 扫码一键导入")
+                    Text("台灯局域网直连控制 · 蓝牙温湿度计实时看板与历史趋势 · 扫码一键导入")
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)

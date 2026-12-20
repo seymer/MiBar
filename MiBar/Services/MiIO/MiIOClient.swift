@@ -11,7 +11,7 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case let .commandFailed(code, message):
-            return "挂灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")"
+            return "台灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")"
         case let .propertyMissing(name):
             return "响应缺少属性：\(name)"
         }
@@ -32,7 +32,17 @@ actor MiIOClient {
         }
         self.host = host
         self.token = token
-        logger.info("📱 [MiIOClient] 已配置目标挂灯: IP=\(host), Token=\(tokenHex.prefix(6))...\(tokenHex.suffix(4))")
+        logger.info("📱 [MiIOClient] 已配置目标台灯: IP=\(host), Token 长度=\(token.count) 字节")
+    }
+
+    /// 读取设备上报的型号、固件与硬件版本信息。
+    func getDeviceInfo() async throws -> MiIODeviceInfo {
+        let response = try await send(method: "miIO.info", params: [])
+        guard let info = response.deviceInfo else {
+            logger.error("❌ [MiIOClient] miIO.info 响应缺少设备信息")
+            throw MiIOClientError.propertyMissing("deviceInfo")
+        }
+        return info
     }
 
     /// 读取挂灯开关、亮度和色温。

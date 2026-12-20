@@ -17,7 +17,7 @@ nonisolated enum DatagramTransportError: LocalizedError, Sendable {
         case let .socketFailure(message):
             return "局域网通信失败：\(message)"
         case .timeout:
-            return "挂灯没有响应，请检查 IP、token 和同一局域网"
+            return "台灯没有响应，请检查 IP、token 和同一局域网"
         }
     }
 }

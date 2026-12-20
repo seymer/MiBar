@@ -59,7 +59,12 @@ nonisolated struct ThermometerReading: Sendable, Equatable {
 
     /// 相对更新时间，例如 "刚刚更新"、"1 分钟前"。
     var relativeTimeString: String {
-        let diff = max(0, Date().timeIntervalSince(timestamp))
+        Self.relativeTimeString(from: timestamp)
+    }
+
+    /// 按指定基准时间格式化相对更新时间，供界面周期刷新复用。
+    nonisolated static func relativeTimeString(from timestamp: Date, to now: Date = Date()) -> String {
+        let diff = max(0, now.timeIntervalSince(timestamp))
         if diff < 15 {
             return "刚刚更新"
         } else if diff < 60 {

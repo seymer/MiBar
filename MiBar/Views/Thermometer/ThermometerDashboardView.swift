@@ -1,8 +1,9 @@
+import CoreBluetooth
 import SwiftUI
 
 /// 参考 Apple HomeView 设计的 Bento 毛玻璃主看板：
-/// - 有温湿度计时：左侧大数字环境主卡（温度焦点 + 湿度/电量/房间名）+ 右侧挂灯 1S 电源方格磁贴；多台温湿度计时底部附带次要房间快捷条。
-/// - 无温湿度计时：全宽挂灯 1S 状态与电源主磁贴。
+/// - 有温湿度计时：左侧大数字环境主卡（温度焦点 + 湿度/电量/房间名）+ 右侧台灯电源方格磁贴；多台温湿度计时底部附带次要房间快捷条。
+/// - 无温湿度计时：全宽台灯状态与电源主磁贴。
 struct ThermometerDashboardView: View {
     @Bindable var store: LightStore
     @Bindable var thermometerStore: ThermometerStore
@@ -142,10 +143,19 @@ struct ThermometerDashboardView: View {
 
                     Spacer(minLength: 4)
 
-                    Text(reading?.relativeTimeString ?? "等待广播")
-                        .font(.system(size: 9))
-                        .foregroundStyle(.tertiary)
-                        .lineLimit(1)
+                    if let reading {
+                        ThermometerRelativeTimeText(timestamp: reading.timestamp)
+                            .font(.system(size: 9))
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                            .help("最近一次收到温湿度计蓝牙广播的时间")
+                    } else {
+                        Text(thermometerStore.waitingBroadcastText)
+                            .font(.system(size: 9))
+                            .foregroundStyle(thermometerStore.bluetoothState == .poweredOn ? Color.secondary : Color.orange)
+                            .lineLimit(1)
+                            .help(thermometerStore.waitingBroadcastHelp)
+                    }
 
                     Image(systemName: "chevron.right")
                         .font(.system(size: 8, weight: .bold))
@@ -238,10 +248,11 @@ struct ThermometerDashboardView: View {
                 Spacer()
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("挂灯 1S")
+                    Text(store.displayName)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.85)
 
                     Text(
                         isOn
@@ -282,7 +293,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help(isOn ? "点击关闭米家挂灯 1S" : "点击开启米家挂灯 1S")
+        .help(isOn ? "点击关闭\(store.displayName) (空格 / ⌃⌥L)" : "点击开启\(store.displayName) (空格 / ⌃⌥L)")
     }
 
     // MARK: - Full-Width Light Tile (When No Thermometer Configured)
@@ -314,7 +325,7 @@ struct ThermometerDashboardView: View {
                 }
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("米家显示器挂灯 1S")
+                    Text(store.displayName)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary)
 
@@ -368,6 +379,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
+        .help(isOn ? "点击关闭\(store.displayName) (空格 / ⌃⌥L)" : "点击开启\(store.displayName) (空格 / ⌃⌥L)")
     }
 
     // MARK: - Secondary Thermometers Row (2+ Devices)

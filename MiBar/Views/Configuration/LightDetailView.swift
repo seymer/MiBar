@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// 挂灯 1S 详情参数配置与移除组件
+/// 台灯详情参数配置与移除组件
 struct LightDetailView: View {
     @Bindable var store: LightStore
     let onBack: () -> Void
@@ -10,6 +10,14 @@ struct LightDetailView: View {
     @State private var isTokenVisible = false
     @State private var isBackHovered = false
     @State private var isConfirmingRemove = false
+
+    private var showsHostError: Bool {
+        !store.host.isEmpty && !store.isHostInputValid
+    }
+
+    private var showsTokenError: Bool {
+        !store.tokenHex.isEmpty && !store.isTokenInputValid
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -50,7 +58,7 @@ struct LightDetailView: View {
 
             Spacer()
 
-            Text("挂灯 1S 详情配置")
+            Text("台灯详情配置")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -75,7 +83,7 @@ struct LightDetailView: View {
                     .foregroundStyle(.secondary)
                     .frame(width: 16)
 
-                TextField("挂灯 IPv4 地址 (例: 192.168.31.200)", text: $store.host)
+                TextField("台灯 IPv4 地址 (例: 192.168.31.200)", text: $store.host)
                     .textFieldStyle(.plain)
                     .font(.system(size: 12))
 
@@ -93,7 +101,17 @@ struct LightDetailView: View {
             .padding(.horizontal, 10)
             .frame(height: 36)
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.045)))
-            .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
+            .overlay(
+                RoundedRectangle(cornerRadius: 8)
+                    .strokeBorder(
+                        showsHostError ? Color.orange.opacity(0.55) : Color.primary.opacity(0.08),
+                        lineWidth: 1
+                    )
+            )
+
+            if showsHostError {
+                validationHint("请输入有效的 IPv4 地址，例如 192.168.1.100")
+            }
 
             // Token 输入
             HStack(spacing: 8) {
@@ -137,9 +155,28 @@ struct LightDetailView: View {
             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.045)))
             .overlay(
                 RoundedRectangle(cornerRadius: 8)
-                    .strokeBorder(!store.tokenHex.isEmpty && store.tokenHex.count != 32 ? Color.orange.opacity(0.4) : Color.primary.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(
+                        showsTokenError ? Color.orange.opacity(0.55) : Color.primary.opacity(0.08),
+                        lineWidth: 1
+                    )
             )
+
+            if showsTokenError {
+                validationHint("Token 应为 32 位十六进制字符")
+            }
         }
+    }
+
+    private func validationHint(_ message: String) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 9))
+            Text(message)
+                .font(.system(size: 10))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(.orange)
+        .padding(.leading, 2)
     }
 
     // MARK: - Action Buttons
@@ -184,7 +221,7 @@ struct LightDetailView: View {
                         }
                     }
                 } label: {
-                    Text(isConfirmingRemove ? "确认移除?" : "移除挂灯")
+                    Text(isConfirmingRemove ? "确认移除?" : "移除台灯")
                         .foregroundStyle(.red)
                         .padding(.horizontal, 6)
                 }

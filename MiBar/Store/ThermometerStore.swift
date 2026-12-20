@@ -36,12 +36,15 @@ final class ThermometerStore {
 
     private let bluetoothService = BluetoothThermometerService()
     private var isStarted = false
+    /// 本次会话内真正收到过 BLE 广播的设备，用于区分实时在线与历史缓存读数。
+    private var sessionLiveMACs: Set<String> = []
     let historyStore: ThermometerHistoryStore
 
-    init(historyStore: ThermometerHistoryStore = .shared) {
-        self.historyStore = historyStore
+    init(historyStore: ThermometerHistoryStore? = nil) {
+        self.historyStore = historyStore ?? .shared
         self.configuration = LocalConfigStore.readThermometerConfig()
         self.cachedCloudThermometers = LocalConfigStore.readCachedCloudThermometers()
+        restoreCachedReadings()
         syncDraftWithPrimary()
     }
 
@@ -60,6 +63,24 @@ final class ThermometerStore {
         readings[device.normalizedMAC]
     }
 
+    /// 从历史缓存恢复各设备最近一次读数，避免重启后长时间空白显示“等待广播”。
+    private func restoreCachedReadings() {
+        for device in configuration.devices where device.isValid {
+            restoreCachedReadingIfNeeded(for: device)
+        }
+    }
+
+    /// 若该设备内存中尚无读数，则从历史记录补全缓存值。
+    private func restoreCachedReadingIfNeeded(for device: ThermometerDevice) {
+        let mac = device.normalizedMAC
+        guard readings[mac] == nil, let cached = historyStore.latestReading(for: mac) else { return }
+        readings[mac] = cached
+        if primaryDevice?.normalizedMAC == mac || reading == nil {
+            reading = cached
+        }
+        Self.logger.info("💾 [ThermometerStore] 已恢复缓存读数 [MAC: \(mac, privacy: .public)]: \(cached.temperatureString), \(cached.humidityString), 更新时间=\(cached.timestamp, privacy: .public)")
+    }
+
     /// 启动温湿度计蓝牙监听与状态监听。
     func start() {
         guard !isStarted else { return }
@@ -73,10 +94,11 @@ final class ThermometerStore {
                 let current = self.readings[mac]
                 let merged = (current ?? ThermometerReading()).merged(with: newReading)
                 self.readings[mac] = merged
+                self.sessionLiveMACs.insert(mac)
                 if self.configuration.primaryDevice?.normalizedMAC == mac || self.reading == nil {
                     self.reading = merged
-                    self.statusText = "已连接（刚刚更新）"
                 }
+                self.updateStatusText()
                 self.historyStore.record(reading: merged, for: mac)
                 Self.logger.info("📊 [ThermometerStore] 收到 [MAC: \(mac, privacy: .public)] 读数: \(merged.temperatureString), \(merged.humidityString), 电量=\(merged.battery.map { "\($0)%" } ?? "无")")
             }
@@ -111,9 +133,8 @@ final class ThermometerStore {
         }
 
         bluetoothService.start()
-        if configuration.isValid {
-            bluetoothService.updateConfiguration(configuration)
-        }
+        // 即使尚未配置设备也启动扫描，保证「附近发现的新设备」雷达可用。
+        bluetoothService.updateConfiguration(configuration)
         updateStatusText()
     }
 
@@ -152,6 +173,9 @@ final class ThermometerStore {
         configuration.devices = updated
         LocalConfigStore.saveThermometerConfig(configuration)
         bluetoothService.updateConfiguration(configuration)
+        if let added = configuration.devices.first(where: { $0.normalizedMAC == cleanMAC }) {
+            restoreCachedReadingIfNeeded(for: added)
+        }
 
         if bindKey.isEmpty {
             // 云端未匹配到密钥，引导到编辑页快速输入或扫码
@@ -187,6 +211,9 @@ final class ThermometerStore {
         configuration.devices = updated
         LocalConfigStore.saveThermometerConfig(configuration)
         bluetoothService.updateConfiguration(configuration)
+        if let added = configuration.devices.first(where: { $0.normalizedMAC == cleanMAC }) {
+            restoreCachedReadingIfNeeded(for: added)
+        }
         isEditingConfiguration = false
         editingDeviceID = nil
         updateStatusText()
@@ -255,6 +282,7 @@ final class ThermometerStore {
         let clean = mac.normalizedMACAddress
         configuration.devices.removeAll { $0.normalizedMAC == clean }
         readings.removeValue(forKey: clean)
+        sessionLiveMACs.remove(clean)
         historyStore.clearHistory(for: clean)
 
         if configuration.primaryDevice == nil, let first = configuration.devices.first {
@@ -367,6 +395,7 @@ final class ThermometerStore {
     func clearConfiguration() {
         configuration = ThermometerConfiguration()
         readings.removeAll()
+        sessionLiveMACs.removeAll()
         reading = nil
         draftMAC = ""
         draftBindKey = ""
@@ -440,6 +469,49 @@ final class ThermometerStore {
         }
     }
 
+    /// 尚未收到读数时，根据蓝牙状态给出准确的等待提示。
+    var waitingBroadcastText: String {
+        switch bluetoothState {
+        case .poweredOn:
+            return isScanning ? "等待广播数据…" : "正在启动蓝牙监听…"
+        case .poweredOff:
+            return "蓝牙已关闭"
+        case .unauthorized:
+            return "未授权蓝牙"
+        case .unsupported:
+            return "不支持低功耗蓝牙"
+        case .resetting:
+            return "蓝牙重置中…"
+        case .unknown:
+            return "等待蓝牙就绪…"
+        @unknown default:
+            return "蓝牙状态未知"
+        }
+    }
+
+    /// 等待蓝牙广播时的悬浮说明与可操作指引。
+    var waitingBroadcastHelp: String {
+        switch bluetoothState {
+        case .poweredOn:
+            if isScanning {
+                return "米家温湿度计通过蓝牙广播上报读数，通常每 2–5 分钟一次；若长时间无数据，请确认米家 App 未占用该设备连接，或点击“重新扫描”。"
+            }
+            return "正在启动蓝牙广播监听，请稍候。"
+        case .poweredOff:
+            return "请在 macOS 控制中心或系统设置中开启蓝牙。"
+        case .unauthorized:
+            return "请在「系统设置」→「隐私与安全性」→「蓝牙」中允许 MiBar 访问蓝牙，然后重新启动 MiBar。"
+        case .unsupported:
+            return "此 Mac 不支持低功耗蓝牙（BLE），无法接收温湿度计的蓝牙广播。"
+        case .resetting:
+            return "系统蓝牙正在重置，请稍候。"
+        case .unknown:
+            return "正在等待系统蓝牙就绪；若系统弹出蓝牙权限请求，请点击“允许”。"
+        @unknown default:
+            return "请检查 macOS 蓝牙状态后重试。"
+        }
+    }
+
     private func updateStatusText() {
         guard configuration.isValid else {
             statusText = "未配置"
@@ -454,10 +526,24 @@ final class ThermometerStore {
         case .unsupported:
             statusText = "设备不支持蓝牙"
         case .poweredOn:
-            if !readings.isEmpty {
-                statusText = "已连接（\(readings.count) 台在线）"
+            guard isScanning else {
+                statusText = "正在启动蓝牙监听…"
+                return
+            }
+            let configuredMACs = Set(configuration.devices.filter(\.isValid).map(\.normalizedMAC))
+            let configuredReadings = readings.filter { configuredMACs.contains($0.key) }
+            if configuredReadings.isEmpty {
+                statusText = "等待温湿度计广播…"
             } else {
-                statusText = "正在搜索温湿度计广播…"
+                let now = Date()
+                let onlineCount = configuredReadings.filter {
+                    sessionLiveMACs.contains($0.key) && now.timeIntervalSince($0.value.timestamp) < 900
+                }.count
+                if onlineCount > 0 {
+                    statusText = "已连接（\(onlineCount) 台在线）"
+                } else {
+                    statusText = "显示上次读数，等待新广播…"
+                }
             }
         default:
             statusText = "蓝牙初始化中…"

@@ -119,7 +119,29 @@ nonisolated struct MiIOResponseError: Decodable, Sendable {
 nonisolated struct MiIOResponse: Decodable, Sendable {
     let id: Int?
     let result: [MiIOPropertyResult]?
+    let deviceInfo: MiIODeviceInfo?
     let error: MiIOResponseError?
+
+    private enum CodingKeys: String, CodingKey {
+        case id, result, error
+    }
+
+    /// `result` 在 `get_properties` 中为数组，在 `miIO.info` 中为对象，需要兼容两种结构。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decodeIfPresent(Int.self, forKey: .id)
+        error = try container.decodeIfPresent(MiIOResponseError.self, forKey: .error)
+        if let properties = try? container.decodeIfPresent([MiIOPropertyResult].self, forKey: .result) {
+            result = properties
+            deviceInfo = nil
+        } else if let info = try? container.decodeIfPresent(MiIODeviceInfo.self, forKey: .result) {
+            result = nil
+            deviceInfo = info
+        } else {
+            result = nil
+            deviceInfo = nil
+        }
+    }
 }
 
 /// 握手返回的设备标识和时钟。
@@ -127,4 +149,37 @@ nonisolated struct MiIOHandshake: Sendable {
     let deviceID: UInt32
     let timestamp: UInt32
     let receivedAt: Date
+}
+
+/// miIO `miIO.info` 返回的设备基础信息。
+nonisolated struct MiIODeviceInfo: Decodable, Sendable, Equatable {
+    let model: String?
+    let firmwareVersion: String?
+    let hardwareVersion: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case model
+        case firmwareVersion = "fw_ver"
+        case hardwareVersion = "hw_ver"
+    }
+}
+
+/// 支持本地 miIO 控制的台灯型号映射。
+nonisolated enum LightHardwareModel {
+    static let supportedIdentifiers: Set<String> = [
+        "yeelink.light.lamp22",   // 米家智能显示器挂灯 1S
+        "xiaomi.light.lamp38",    // 米家台灯2 清视版
+    ]
+
+    /// 根据设备上报型号返回界面展示名称。
+    static func displayName(for identifier: String) -> String {
+        switch identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        case "xiaomi.light.lamp38":
+            return "米家台灯2 清视版"
+        case "yeelink.light.lamp22":
+            return "挂灯 1S"
+        default:
+            return "米家台灯"
+        }
+    }
 }

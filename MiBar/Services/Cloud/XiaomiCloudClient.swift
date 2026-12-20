@@ -23,7 +23,7 @@ nonisolated enum XiaomiCloudError: LocalizedError, Sendable {
         case .missingServiceToken:
             return "小米云没有返回登录凭据"
         case .deviceNotFound:
-            return "账号中没有找到支持的挂灯或温湿度计设备"
+            return "账号中没有找到支持的台灯或温湿度计设备"
         }
     }
 }
@@ -54,6 +54,27 @@ actor XiaomiCloudClient {
             ownsSession = true
         }
         userAgent = Self.makeUserAgent()
+    }
+
+    /// 查询 BeaconKey 的请求体。
+    private struct BeaconKeyRequest: Encodable {
+        let did: String
+        let pdid: Int
+    }
+
+    /// 使用 JSONEncoder 生成请求体，避免 did 等字段中的特殊字符破坏手工拼接的 JSON。
+    private static func encodedJSONString<T: Encodable>(_ value: T) throws -> String {
+        do {
+            let data = try JSONEncoder().encode(value)
+            guard let text = String(data: data, encoding: .utf8) else {
+                throw XiaomiCloudError.invalidResponse("请求体编码失败")
+            }
+            return text
+        } catch let error as XiaomiCloudError {
+            throw error
+        } catch {
+            throw XiaomiCloudError.invalidResponse("请求体编码失败")
+        }
     }
 
     /// 立即中止所有进行中的网络请求并释放临时 URLSession。
@@ -245,7 +266,7 @@ actor XiaomiCloudClient {
     func fetchBeaconKey(did: String, using cloudSession: XiaomiCloudSession) async throws -> String? {
         let endpoint = URL(string: "https://api.io.mi.com/app/v2/device/blt_get_beaconkey")!
         Self.logger.info("☁️ [XiaomiCloud] 正在查询设备 BeaconKey，did=\(did, privacy: .public)")
-        let plainData = #"{"did":"\#(did)","pdid":1}"#
+        let plainData = try Self.encodedJSONString(BeaconKeyRequest(did: did, pdid: 1))
         do {
             let decrypted = try await executeEncryptedCall(endpoint: endpoint, plainData: plainData, using: cloudSession)
             let response = try JSONDecoder().decode(XiaomiBeaconKeyResponse.self, from: decrypted)

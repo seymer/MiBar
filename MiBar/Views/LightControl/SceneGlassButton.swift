@@ -7,6 +7,7 @@ struct SceneGlassButton: View {
     let preset: LightPresetItem
     let isSelected: Bool
     let isEnabled: Bool
+    var shortcutHint: String? = nil
     let action: () -> Void
 
     @State private var isHovered = false
@@ -132,7 +133,7 @@ struct SceneGlassButton: View {
         .onHover { hovering in
             isHovered = isEnabled && hovering
         }
-        .help("\(preset.title) · \(preset.subtitle)")
+        .help(shortcutHint.map { "\(preset.title) · \(preset.subtitle)（快捷键 \($0)）" } ?? "\(preset.title) · \(preset.subtitle)")
     }
 }
 
@@ -144,7 +145,7 @@ struct LightMenuPresetsSection: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            ForEach(LightPresetItem.allPresets) { preset in
+            ForEach(Array(LightPresetItem.allPresets.enumerated()), id: \.element.id) { index, preset in
                 let isSelected =
                     store.state.isOn
                     && abs(store.state.brightness - preset.brightness) <= 5
@@ -153,7 +154,8 @@ struct LightMenuPresetsSection: View {
                 SceneGlassButton(
                     preset: preset,
                     isSelected: isSelected,
-                    isEnabled: store.isConfigured
+                    isEnabled: store.isConfigured,
+                    shortcutHint: "\(index + 1)"
                 ) {
                     store.applyPreset(
                         colorTemperature: preset.colorTemperature,

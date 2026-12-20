@@ -1,23 +1,149 @@
 import Foundation
+import Security
+import os.log
 
-/// 本地设备配置与 Token 存储管理（基于本地 UserDefaults 存储，避免每次弹出 macOS 钥匙串授权密码对话框）
+/// 本地设备配置与 Token 存储管理：Token 优先保存到 macOS 钥匙串，旧版 UserDefaults 数据自动迁移。
 nonisolated enum LocalConfigStore {
-    private static let tokenKey = "deviceToken"
-    private static let hostKey = "deviceHost"
+    private static let logger = Logger(subsystem: "MiBar", category: "LocalConfigStore")
+    private static let tokenService = "com.lujinping.MiBar"
+    private static let tokenAccount = "device-token"
+    private static let legacyTokenKey = "deviceToken"
+    private static let modelKey = "deviceModel"
 
-    /// 读取保存在本地的设备 token。
+    private enum KeychainError: Error {
+        case unexpectedStatus(OSStatus)
+        case invalidData
+    }
+
+    /// 读取保存在本地的设备 token，并自动迁移旧版明文存储。
     static func readToken() -> String? {
-        UserDefaults.standard.string(forKey: tokenKey)
+        if let legacyToken = UserDefaults.standard.string(forKey: legacyTokenKey),
+           !legacyToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            if saveKeychainToken(legacyToken) {
+                UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+                Self.logger.info("🔐 [Storage] 已将旧版 UserDefaults Token 迁移到钥匙串")
+            } else {
+                Self.logger.warning("⚠️ [Storage] 钥匙串写入失败，暂保留旧版本地 Token")
+            }
+            return legacyToken
+        }
+
+        do {
+            if let token = try readKeychainToken(), !token.isEmpty {
+                return token
+            }
+        } catch {
+            Self.logger.warning("⚠️ [Storage] 读取钥匙串 Token 失败: \(String(describing: error), privacy: .public)")
+        }
+        return nil
     }
 
-    /// 新增或更新保存在本地的设备 token。
+    /// 新增或更新钥匙串中的设备 token；钥匙串不可用时保留本地回退存储。
     static func saveToken(_ token: String) {
-        UserDefaults.standard.set(token, forKey: tokenKey)
+        let normalized = token.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !normalized.isEmpty else {
+            deleteToken()
+            return
+        }
+        if saveKeychainToken(normalized) {
+            UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+        } else {
+            Self.logger.warning("⚠️ [Storage] 钥匙串写入失败，回退到本地偏好存储")
+            UserDefaults.standard.set(normalized, forKey: legacyTokenKey)
+        }
     }
 
-    /// 删除保存在本地的设备 token。
+    /// 删除保存在钥匙串及旧版本地偏好中的设备 token。
     static func deleteToken() {
-        UserDefaults.standard.removeObject(forKey: tokenKey)
+        do {
+            try deleteKeychainToken()
+        } catch {
+            Self.logger.warning("⚠️ [Storage] 删除钥匙串 Token 失败: \(String(describing: error), privacy: .public)")
+        }
+        UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+    }
+
+    /// 读取钥匙串中的设备 token；条目不存在时返回 nil。
+    private static func readKeychainToken() throws -> String? {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: tokenService,
+            kSecAttrAccount as String: tokenAccount,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecItemNotFound { return nil }
+        guard status == errSecSuccess else {
+            throw KeychainError.unexpectedStatus(status)
+        }
+        guard let data = item as? Data,
+              let token = String(data: data, encoding: .utf8) else {
+            throw KeychainError.invalidData
+        }
+        return token
+    }
+
+    /// 写入或更新钥匙串中的设备 token。
+    private static func saveKeychainToken(_ token: String) -> Bool {
+        let key: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: tokenService,
+            kSecAttrAccount as String: tokenAccount,
+        ]
+        let attributes: [String: Any] = [
+            kSecValueData as String: Data(token.utf8),
+        ]
+
+        let updateStatus = SecItemUpdate(key as CFDictionary, attributes as CFDictionary)
+        if updateStatus == errSecSuccess { return true }
+        guard updateStatus == errSecItemNotFound else {
+            Self.logger.error("❌ [Storage] 更新钥匙串 Token 失败: OSStatus=\(updateStatus)")
+            return false
+        }
+
+        var newItem = key
+        newItem[kSecValueData as String] = Data(token.utf8)
+        let addStatus = SecItemAdd(newItem as CFDictionary, nil)
+        guard addStatus == errSecSuccess else {
+            Self.logger.error("❌ [Storage] 写入钥匙串 Token 失败: OSStatus=\(addStatus)")
+            return false
+        }
+        return true
+    }
+
+    /// 删除钥匙串中的设备 token，条目不存在时视为成功。
+    private static func deleteKeychainToken() throws {
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: tokenService,
+            kSecAttrAccount as String: tokenAccount,
+        ]
+        let status = SecItemDelete(query as CFDictionary)
+        guard status == errSecSuccess || status == errSecItemNotFound else {
+            throw KeychainError.unexpectedStatus(status)
+        }
+    }
+
+    /// 读取已识别台灯型号标识。
+    static func readDeviceModel() -> String {
+        UserDefaults.standard.string(forKey: modelKey) ?? ""
+    }
+
+    /// 保存已识别台灯型号标识。
+    static func saveDeviceModel(_ model: String) {
+        let normalized = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if normalized.isEmpty {
+            UserDefaults.standard.removeObject(forKey: modelKey)
+        } else {
+            UserDefaults.standard.set(normalized, forKey: modelKey)
+        }
+    }
+
+    /// 删除已保存的台灯型号标识。
+    static func deleteDeviceModel() {
+        UserDefaults.standard.removeObject(forKey: modelKey)
     }
 
     private static let thermometerConfigKey = "thermometerConfig"
@@ -84,4 +210,3 @@ nonisolated enum LocalConfigStore {
 
 /// 兼容别名
 typealias KeychainStore = LocalConfigStore
-

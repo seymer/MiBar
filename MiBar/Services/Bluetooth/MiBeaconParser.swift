@@ -180,7 +180,7 @@ nonisolated enum MiBeaconParser {
             plaintext = serviceData[offset...]
         }
 
-        // 解析 Payload 中的对象定义
+        // 解析 Payload 中的 TLV 对象（2 字节对象 ID + 1 字节长度 + 数据）
         var temp: Double?
         var hum: Double?
         var bat: Int?
@@ -192,42 +192,73 @@ nonisolated enum MiBeaconParser {
             pOffset += 3
 
             guard pOffset + objLen <= plaintext.endIndex else { break }
-            let val = plaintext[pOffset..<(pOffset + objLen)]
+            let bytes = Array(plaintext[pOffset..<(pOffset + objLen)])
             pOffset += objLen
 
             switch objID {
-            case 0x1004, 0x4801, 0x4C01: // 温度
-                if val.count >= 4 {
-                    let u32 = UInt32(val[val.startIndex]) | (UInt32(val[val.startIndex + 1]) << 8) | (UInt32(val[val.startIndex + 2]) << 16) | (UInt32(val[val.startIndex + 3]) << 24)
-                    temp = Double(Float(bitPattern: u32))
-                    Self.logger.debug("📊 解析到温度对象 0x\(String(format: "%04X", objID)): \(temp ?? 0)°C (4B float)")
-                } else if val.count >= 2 {
-                    let raw = Int16(bitPattern: UInt16(val[val.startIndex]) | (UInt16(val[val.startIndex + 1]) << 8))
+            case 0x1004: // 温度：int16 LE，单位 0.1°C；兼容旧固件的 4 字节 float32
+                if bytes.count == 2 {
+                    let raw = Int16(bitPattern: UInt16(bytes[0]) | (UInt16(bytes[1]) << 8))
                     temp = Double(raw) / 10.0
-                    Self.logger.debug("📊 解析到温度对象 0x\(String(format: "%04X", objID)): \(temp ?? 0)°C (2B int)")
+                    Self.logger.debug("📊 解析到温度对象 0x1004: \(temp ?? 0)°C (2B int16)")
+                } else if bytes.count == 4 {
+                    let u32 = UInt32(bytes[0]) | (UInt32(bytes[1]) << 8) | (UInt32(bytes[2]) << 16) | (UInt32(bytes[3]) << 24)
+                    let value = Float(bitPattern: u32)
+                    if value.isFinite {
+                        temp = Double(value)
+                        Self.logger.debug("📊 解析到温度对象 0x1004: \(temp ?? 0)°C (4B float32 兼容)")
+                    }
                 }
-            case 0x1006, 0x4802, 0x4C02: // 湿度
-                if val.count == 1 {
-                    hum = Double(val[val.startIndex])
-                    Self.logger.debug("📊 解析到湿度对象 0x\(String(format: "%04X", objID)): \(hum ?? 0)% (1B)")
-                } else if val.count >= 2 {
-                    let raw = UInt16(val[val.startIndex]) | (UInt16(val[val.startIndex + 1]) << 8)
+
+            case 0x1006: // 湿度：uint16 LE，单位 0.1%；兼容 1 字节百分比
+                if bytes.count == 2 {
+                    let raw = UInt16(bytes[0]) | (UInt16(bytes[1]) << 8)
                     hum = Double(raw) / 10.0
-                    Self.logger.debug("📊 解析到湿度对象 0x\(String(format: "%04X", objID)): \(hum ?? 0)% (2B)")
+                    Self.logger.debug("📊 解析到湿度对象 0x1006: \(hum ?? 0)% (2B uint16)")
+                } else if bytes.count == 1 {
+                    hum = Double(bytes[0])
+                    Self.logger.debug("📊 解析到湿度对象 0x1006: \(hum ?? 0)% (1B 兼容)")
                 }
-            case 0x100D, 0x4804, 0x4C08: // 复合温湿度
-                if val.count >= 4 {
-                    let rawT = Int16(bitPattern: UInt16(val[val.startIndex]) | (UInt16(val[val.startIndex + 1]) << 8))
-                    let rawH = UInt16(val[val.startIndex + 2]) | (UInt16(val[val.startIndex + 3]) << 8)
-                    temp = Double(rawT) / 10.0
-                    hum = Double(rawH) / 10.0
-                    Self.logger.debug("📊 解析到复合温湿度对象 0x\(String(format: "%04X", objID)): \(temp ?? 0)°C, \(hum ?? 0)%")
+
+            case 0x100D: // 复合温湿度：int16 温度 + uint16 湿度
+                guard bytes.count >= 4 else { break }
+                let rawT = Int16(bitPattern: UInt16(bytes[0]) | (UInt16(bytes[1]) << 8))
+                let rawH = UInt16(bytes[2]) | (UInt16(bytes[3]) << 8)
+                temp = Double(rawT) / 10.0
+                hum = Double(rawH) / 10.0
+                Self.logger.debug("📊 解析到复合温湿度对象 0x100D: \(temp ?? 0)°C, \(hum ?? 0)%")
+
+            case 0x4801, 0x4C01: // 温度：float32 LE（MJWSD05MMC 等新型号）
+                guard bytes.count == 4 else { break }
+                let u32 = UInt32(bytes[0]) | (UInt32(bytes[1]) << 8) | (UInt32(bytes[2]) << 16) | (UInt32(bytes[3]) << 24)
+                let value = Float(bitPattern: u32)
+                guard value.isFinite else { break }
+                temp = Double(value)
+                Self.logger.debug("📊 解析到温度对象 0x\(String(format: "%04X", objID)): \(temp ?? 0)°C (4B float32)")
+
+            case 0x4802, 0x4C02: // 湿度：uint8（%）/ 兼容 uint16 0.1%
+                if bytes.count == 1 {
+                    hum = Double(bytes[0])
+                } else if bytes.count == 2 {
+                    hum = Double(UInt16(bytes[0]) | (UInt16(bytes[1]) << 8)) / 10.0
                 }
-            case 0x100A, 0x4803, 0x4C03: // 电池电量 (1 byte, %)
-                if let first = val.first {
-                    bat = Int(first)
-                    Self.logger.debug("📊 解析到电池电量对象 0x\(String(format: "%04X", objID)): \(bat ?? 0)%")
+                if hum != nil {
+                    Self.logger.debug("📊 解析到湿度对象 0x\(String(format: "%04X", objID)): \(hum ?? 0)%")
                 }
+
+            case 0x4808, 0x4C08: // 湿度：float32 LE
+                guard bytes.count == 4 else { break }
+                let u32 = UInt32(bytes[0]) | (UInt32(bytes[1]) << 8) | (UInt32(bytes[2]) << 16) | (UInt32(bytes[3]) << 24)
+                let value = Float(bitPattern: u32)
+                guard value.isFinite else { break }
+                hum = Double(value)
+                Self.logger.debug("📊 解析到湿度对象 0x\(String(format: "%04X", objID)): \(hum ?? 0)% (4B float32)")
+
+            case 0x100A, 0x4803, 0x4C03: // 电池电量：uint8（%）
+                guard let first = bytes.first else { break }
+                bat = Int(first)
+                Self.logger.debug("📊 解析到电池电量对象 0x\(String(format: "%04X", objID)): \(bat ?? 0)%")
+
             default:
                 Self.logger.debug("📊 遇到未处理的 MiBeacon 对象: 0x\(String(format: "%04X", objID)), 长度=\(objLen)")
             }

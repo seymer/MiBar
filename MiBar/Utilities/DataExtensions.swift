@@ -1,10 +1,12 @@
+import Darwin
 import Foundation
 
 extension Data {
-    /// 从偶数长度的十六进制字符串创建二进制数据。
+    /// 从偶数长度的十六进制字符串创建二进制数据（仅接受 0-9、a-f、A-F）。
     init?(hexString: String) {
         let normalized = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard normalized.count.isMultiple(of: 2) else { return nil }
+        guard normalized.count.isMultiple(of: 2),
+              normalized.allSatisfy({ $0.isHexDigit }) else { return nil }
 
         var bytes: [UInt8] = []
         bytes.reserveCapacity(normalized.count / 2)
@@ -54,6 +56,14 @@ extension Data {
 }
 
 extension String {
+    /// 校验是否为合法 IPv4 地址（忽略首尾空白）。
+    nonisolated var isValidIPv4Address: Bool {
+        let value = trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !value.isEmpty else { return false }
+        var address = in_addr()
+        return value.withCString { inet_pton(AF_INET, $0, &address) } == 1
+    }
+
     /// 规范化 MAC 地址为 12 位大写十六进制字符串（去除冒号、连字符与空白）。
     nonisolated var normalizedMACAddress: String {
         uppercased().filter { ("0"..."9").contains($0) || ("A"..."F").contains($0) }

@@ -122,9 +122,19 @@ struct ThermometerDetailView: View {
                                 Circle()
                                     .fill(reading != nil ? Color.green : Color.orange)
                                     .frame(width: 6, height: 6)
-                                Text(reading?.relativeTimeString ?? "等待广播")
-                                    .font(.system(size: 9))
-                                    .foregroundStyle(.secondary)
+                                if let reading {
+                                    ThermometerRelativeTimeText(timestamp: reading.timestamp)
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .help("最近一次收到温湿度计蓝牙广播的时间")
+                                } else {
+                                    Text(store.waitingBroadcastText)
+                                        .font(.system(size: 9))
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(1)
+                                        .help(store.waitingBroadcastHelp)
+                                }
                             }
 
                             if let bat = reading?.battery {
@@ -137,6 +147,10 @@ struct ThermometerDetailView: View {
                     }
                     .padding(10)
                     .background(RoundedRectangle(cornerRadius: 9).fill(Color.primary.opacity(0.04)))
+
+                    if reading == nil {
+                        ThermometerWaitingHintView(store: store)
+                    }
 
                     // 2. 历史趋势图表 Section
                     ThermometerHistoryChartView(mac: cleanMAC, store: store)

@@ -20,7 +20,7 @@ struct LightMenuFooterView: View {
             UtilityPillButton(
                 title: "刷新",
                 icon: "arrow.clockwise",
-                helpText: "刷新挂灯状态 (⌘R)"
+                helpText: "刷新台灯状态 (⌘R)"
             ) {
                 Task {
                     await store.refresh()

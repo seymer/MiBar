@@ -4,11 +4,26 @@ import os.log
 
 private let logger = Logger(subsystem: "MiBar", category: "LightStore")
 
+nonisolated enum LightConfigurationError: LocalizedError, Sendable {
+    case invalidHost
+    case invalidToken
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidHost:
+            return "请输入有效的 IPv4 地址，例如 192.168.1.100"
+        case .invalidToken:
+            return "Token 应为 32 位十六进制字符"
+        }
+    }
+}
+
 @MainActor
 @Observable
 final class LightStore {
     var host: String
     var tokenHex: String
+    var model: String
     var state = LightState()
     var statusText = "尚未连接"
     var isConnected = false
@@ -33,6 +48,8 @@ final class LightStore {
     var targetDetailDeviceMAC: String? = nil
 
     private var client: MiIOClient?
+    private var hasStarted = false
+    private var lastRefreshAt = Date.distantPast
     private var activeOperations = 0
     private var brightnessTask: Task<Void, Never>?
     private var temperatureTask: Task<Void, Never>?
@@ -43,15 +60,20 @@ final class LightStore {
     private var activeCloudClient: XiaomiCloudClient?
     private var cloudLoginGeneration = 0
 
-    /// 从本机偏好设置恢复设备配置。
+    /// 从本机偏好设置恢复设备配置（Token 由 LocalConfigStore 从钥匙串读取或迁移）。
     init() {
         let savedHost = UserDefaults.standard.string(forKey: "deviceHost") ?? ""
         let savedToken = LocalConfigStore.readToken() ?? ""
+        let savedModel = LocalConfigStore.readDeviceModel()
         host = savedHost
         tokenHex = savedToken
-        isEditingConfiguration = savedHost.isEmpty || savedToken.isEmpty
-        logger.info("🚀 [LightStore] 初始化: 读取到已存 IP='\(savedHost)', Token已读取=\(!savedToken.isEmpty), 进入配置页=\(self.isEditingConfiguration)")
-        if !savedHost.isEmpty, !savedToken.isEmpty {
+        model = savedModel
+        let hasValidSavedConfiguration = !savedHost.isEmpty
+            && savedHost.isValidIPv4Address
+            && Self.isValidToken(savedToken)
+        isEditingConfiguration = !hasValidSavedConfiguration
+        logger.info("🚀 [LightStore] 初始化: 读取到已存 IP='\(savedHost)', Token已读取=\(!savedToken.isEmpty), 型号='\(savedModel)', 进入配置页=\(self.isEditingConfiguration)")
+        if hasValidSavedConfiguration {
             do {
                 client = try MiIOClient(host: savedHost, tokenHex: savedToken)
                 logger.info("✅ [LightStore] 成功创建 MiIOClient: IP=\(savedHost)")
@@ -61,22 +83,49 @@ final class LightStore {
         }
     }
 
-    /// 判断当前 IP 和 token 是否已完整填写。
-    var isConfigured: Bool {
-        !host.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && tokenHex.trimmingCharacters(in: .whitespacesAndNewlines).count == 32
+    /// 根据识别到的型号展示对应名称。
+    var displayName: String {
+        LightHardwareModel.displayName(for: model)
     }
 
-    /// 菜单首次展示时读取一次真实设备状态。
+    /// 判断当前 IP 输入是否为有效 IPv4 地址。
+    var isHostInputValid: Bool {
+        host.isValidIPv4Address
+    }
+
+    /// 判断当前 Token 输入是否为 32 位十六进制字符。
+    var isTokenInputValid: Bool {
+        Self.isValidToken(tokenHex)
+    }
+
+    /// 判断当前 IP 和 token 是否已完整且格式有效。
+    var isConfigured: Bool {
+        isHostInputValid && isTokenInputValid
+    }
+
+    private static func isValidToken(_ rawToken: String) -> Bool {
+        let normalized = rawToken.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        return normalized.count == 32 && Data(hexString: normalized)?.count == 16
+    }
+
+    /// 启动时只执行一次初次刷新，避免启动任务与面板出现任务重复请求设备。
     func start() async {
+        guard !hasStarted else { return }
         guard isConfigured else {
             logger.info("ℹ️ [LightStore] 设备尚未完整配置，跳过初次连接刷新")
             return
         }
+        hasStarted = true
         logger.info("🔄 [LightStore] 启动并初次刷新设备状态...")
         await refresh()
     }
 
+    /// 打开面板或从睡眠唤醒时按节流间隔自动刷新一次状态。
+    func refreshIfNeeded(minInterval: TimeInterval = 3) async {
+        guard isConfigured, client != nil, !isWorking else { return }
+        guard Date().timeIntervalSince(lastRefreshAt) >= minInterval else { return }
+        await refresh()
+    }
 
     /// 校验并保存 IP/token，随后立即验证连接。返回是否保存成功。
     @discardableResult
@@ -93,21 +142,59 @@ final class LightStore {
         }
     }
 
-    /// 把 IP/token 写入内存和本地偏好设置，不立刻访问局域网。
-    func applyConfiguration(host rawHost: String, token rawToken: String, dismissConfiguration: Bool = true) throws {
+    /// 把 IP/token 写入内存和本地存储，不立刻访问局域网；格式错误时抛出可展示错误。
+    func applyConfiguration(
+        host rawHost: String,
+        token rawToken: String,
+        model rawModel: String? = nil,
+        dismissConfiguration: Bool = true
+    ) throws {
         let normalizedHost = rawHost.trimmingCharacters(in: .whitespacesAndNewlines)
         let normalizedToken = rawToken.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        host = normalizedHost
-        tokenHex = normalizedToken
+
         if normalizedHost.isEmpty {
+            cancelPendingControlTasks()
             client = nil
             isEditingConfiguration = true
-            if Data(hexString: normalizedToken)?.count == 16 {
+            isConnected = false
+            isWorking = false
+            activeOperations = 0
+            state = LightState()
+            lastRefreshAt = .distantPast
+            statusText = "尚未连接"
+            host = normalizedHost
+            tokenHex = normalizedToken
+            model = ""
+            UserDefaults.standard.removeObject(forKey: "deviceHost")
+            LocalConfigStore.deleteDeviceModel()
+            if Self.isValidToken(normalizedToken) {
                 LocalConfigStore.saveToken(normalizedToken)
+            } else {
+                LocalConfigStore.deleteToken()
             }
             logger.info("ℹ️ [LightStore] 配置已清空或 IP 为空")
             return
         }
+
+        guard normalizedHost.isValidIPv4Address else {
+            throw LightConfigurationError.invalidHost
+        }
+        guard Self.isValidToken(normalizedToken) else {
+            throw LightConfigurationError.invalidToken
+        }
+
+        let previousHost = host
+        host = normalizedHost
+        tokenHex = normalizedToken
+        if let rawModel {
+            let normalizedModel = rawModel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            model = normalizedModel
+            LocalConfigStore.saveDeviceModel(normalizedModel)
+        } else if previousHost != normalizedHost {
+            model = ""
+            LocalConfigStore.deleteDeviceModel()
+        }
+
         let newClient = try MiIOClient(host: normalizedHost, tokenHex: normalizedToken)
         LocalConfigStore.saveToken(normalizedToken)
         UserDefaults.standard.set(normalizedHost, forKey: "deviceHost")
@@ -115,7 +202,7 @@ final class LightStore {
         if dismissConfiguration {
             isEditingConfiguration = false
         }
-        logger.info("✅ [LightStore] 成功写入新配置到本地存储: host=\(normalizedHost)")
+        logger.info("✅ [LightStore] 成功写入新配置到本地存储: host=\(normalizedHost), model=\(self.model)")
     }
 
     /// 删除本机保存的 IP/token，方便重新扫码或手工配置。
@@ -125,39 +212,74 @@ final class LightStore {
         cancelPendingControlTasks()
         host = ""
         tokenHex = ""
+        model = ""
         client = nil
         isConnected = false
         isWorking = false
         activeOperations = 0
         state = LightState()
         isEditingConfiguration = true
+        targetDetailDeviceMAC = nil
         cloudLoginStatus = ""
+        lastRefreshAt = .distantPast
         UserDefaults.standard.removeObject(forKey: "deviceHost")
         LocalConfigStore.deleteToken()
+        LocalConfigStore.deleteDeviceModel()
         statusText = "已删除本机配置"
         logger.info("✅ [LightStore] 已成功清除本地配置")
     }
 
-    /// 导入用户选中的挂灯 IP/token 并交给现有配置流程保存。
+    /// 导入用户选中的灯具 IP/token 并交给现有配置流程保存。
     func importCloudDevice(_ device: XiaomiCloudDevice) async {
-        guard device.model == "yeelink.light.lamp22" else { return }
-        logger.info("📥 [LightStore] 导入云端挂灯: name=\(device.name), IP=\(device.localIP)")
+        guard LightHardwareModel.supportedIdentifiers.contains(device.model) else { return }
+        logger.info("📥 [LightStore] 导入云端灯具: name=\(device.name), model=\(device.model), IP=\(device.localIP)")
         qrImageData = nil
         qrLoginURL = nil
-        do {
-            try applyConfiguration(host: device.localIP, token: device.token, dismissConfiguration: false)
-            if device.localIP.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                cloudLoginStatus = "已导入 \(device.name) 的 token，请填写 IP 后保存"
-                return
+        let normalizedIP = device.localIP.trimmingCharacters(in: .whitespacesAndNewlines)
+        let normalizedToken = device.token.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let normalizedModel = device.model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+        if normalizedIP.isEmpty || !normalizedIP.isValidIPv4Address {
+            cancelPendingControlTasks()
+            client = nil
+            isConnected = false
+            isWorking = false
+            activeOperations = 0
+            state = LightState()
+            lastRefreshAt = .distantPast
+            statusText = "请先填写设备配置"
+            host = normalizedIP
+            tokenHex = normalizedToken
+            model = normalizedModel
+            isEditingConfiguration = true
+            UserDefaults.standard.removeObject(forKey: "deviceHost")
+            if Self.isValidToken(normalizedToken) {
+                LocalConfigStore.saveToken(normalizedToken)
+            } else {
+                LocalConfigStore.deleteToken()
             }
+            LocalConfigStore.saveDeviceModel(normalizedModel)
+            cloudLoginStatus = "已导入 \(device.name) 的 token，请填写有效的 IPv4 地址后保存"
+            return
+        }
+
+        do {
+            try applyConfiguration(
+                host: normalizedIP,
+                token: normalizedToken,
+                model: normalizedModel,
+                dismissConfiguration: false
+            )
             cloudLoginStatus = "已导入 \(device.name)"
             await refresh()
         } catch {
-            host = device.localIP
-            tokenHex = device.token
+            host = normalizedIP
+            tokenHex = normalizedToken
+            model = normalizedModel
             isEditingConfiguration = true
+            LocalConfigStore.saveDeviceModel(normalizedModel)
             cloudLoginStatus = "已填入 \(device.name) 的 IP 和 token，请点击保存并连接"
-            logger.error("❌ [LightStore] 导入云端挂灯失败: \(error.localizedDescription)")
+            logger.error("❌ [LightStore] 导入云端台灯失败: \(error.localizedDescription)")
             show(error)
         }
     }
@@ -208,7 +330,7 @@ final class LightStore {
         isWaitingExternalBrowserLogin = false
     }
 
-    /// 从挂灯刷新电源、亮度和色温状态。
+    /// 从台灯刷新电源、亮度和色温状态，首次连接时自动识别型号。
     func refresh() async {
         guard let client else {
             isEditingConfiguration = true
@@ -216,22 +338,41 @@ final class LightStore {
             logger.warning("⚠️ [LightStore] 尝试刷新但客户端未初始化 (client == nil)")
             return
         }
-        logger.info("🔄 [LightStore] 开始刷新挂灯状态...")
+        lastRefreshAt = Date()
+        logger.info("🔄 [LightStore] 开始刷新台灯状态...")
         beginOperation(message: "正在连接…")
         defer { endOperation() }
         do {
             state = try await client.getState()
             isConnected = true
             statusText = "已通过局域网连接"
-            logger.info("✅ [LightStore] 挂灯连接成功并已同步状态")
+            logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
+            if model.isEmpty {
+                await detectModelIfNeeded(using: client)
+            }
         } catch {
-            logger.error("❌ [LightStore] 刷新挂灯失败: \(error.localizedDescription)")
+            logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
             show(error)
         }
     }
 
+    /// 型号未知时通过 `miIO.info` 读取并保存，失败不影响正常控制。
+    private func detectModelIfNeeded(using client: MiIOClient) async {
+        do {
+            let info = try await client.getDeviceInfo()
+            // 等待期间用户可能已切换设备，避免把旧台灯型号写入新配置。
+            guard self.client === client else { return }
+            let detected = info.model?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+            guard !detected.isEmpty else { return }
+            model = detected
+            LocalConfigStore.saveDeviceModel(detected)
+            logger.info("🏷️ [LightStore] 已识别台灯型号: \(detected), 显示名称: \(self.displayName)")
+        } catch {
+            logger.warning("⚠️ [LightStore] 读取台灯型号失败，保留默认名称: \(error.localizedDescription)")
+        }
+    }
 
-    /// 切换挂灯电源，并只在设备确认后更新界面状态。
+    /// 切换台灯电源，并只在设备确认后更新界面状态。
     func setPower(_ isOn: Bool) async {
         guard let client else { return }
         beginOperation(message: isOn ? "正在开灯…" : "正在关灯…")
@@ -240,7 +381,8 @@ final class LightStore {
             try await client.setPower(isOn)
             state.isOn = isOn
             isConnected = true
-            statusText = isOn ? "挂灯已开启" : "挂灯已关闭"
+            lastRefreshAt = Date()
+            statusText = isOn ? "台灯已开启" : "台灯已关闭"
         } catch {
             show(error)
         }
@@ -304,6 +446,7 @@ final class LightStore {
                       expectedTempRev == self.temperatureRevision else { return }
                 self.state.isOn = true
                 self.isConnected = true
+                self.lastRefreshAt = Date()
                 self.statusText = "\(clampedTemp)K · \(clampedBrightness)%"
             } catch is CancellationError {
                 return
@@ -324,6 +467,7 @@ final class LightStore {
             try await client.setBrightness(value)
             guard revision == brightnessRevision else { return }
             isConnected = true
+            lastRefreshAt = Date()
             statusText = "亮度 \(value)%"
         } catch {
             guard revision == brightnessRevision else { return }
@@ -340,6 +484,7 @@ final class LightStore {
             try await client.setColorTemperature(value)
             guard revision == temperatureRevision else { return }
             isConnected = true
+            lastRefreshAt = Date()
             statusText = "色温 \(value)K"
         } catch {
             guard revision == temperatureRevision else { return }
@@ -347,20 +492,24 @@ final class LightStore {
         }
     }
 
-    /// 移除当前挂灯设备配置
+    /// 移除当前台灯设备配置
     func removeLightDevice() {
+        cancelCloudQRLogin(silent: true)
         cancelPendingControlTasks()
         host = ""
         tokenHex = ""
+        model = ""
         UserDefaults.standard.removeObject(forKey: "deviceHost")
         LocalConfigStore.deleteToken()
+        LocalConfigStore.deleteDeviceModel()
         client = nil
         isConnected = false
         isWorking = false
         activeOperations = 0
+        lastRefreshAt = .distantPast
         state = LightState()
         statusText = "未配置"
-        logger.info("🗑️ [LightStore] 已移除挂灯设备配置")
+        logger.info("🗑️ [LightStore] 已移除台灯设备配置")
     }
 
     private func cancelPendingControlTasks() {
@@ -400,7 +549,7 @@ final class LightStore {
             guard generation == cloudLoginGeneration else { return }
 
             let lightBars = devices.filter {
-                $0.model == "yeelink.light.lamp22"
+                LightHardwareModel.supportedIdentifiers.contains($0.model)
                     && Data(hexString: $0.token)?.count == 16
             }
             let reachableLights = lightBars.filter { !$0.localIP.isEmpty }

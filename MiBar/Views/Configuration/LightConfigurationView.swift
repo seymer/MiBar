@@ -51,6 +51,9 @@ struct LightConfigurationView: View {
                     },
                     onDeviceAdded: {
                         currentPage = .list
+                    },
+                    onManualEntry: {
+                        currentPage = .lightDetail
                     }
                 )
 

@@ -1,19 +1,41 @@
 import AppKit
 import SwiftUI
 
-/// 米家扫码快速导入与设备候选选择组件
-/// 展示授权二维码，并在扫码成功后呈现账号下所有可用设备供用户自主选择添加。
+/// 添加设备入口：先让用户选择添加方式（手动输入 IP / Token 或米家扫码），
+/// 扫码后才申请二维码并呈现账号下可添加的设备列表。
 struct UnifiedScanImportView: View {
     @Bindable var store: LightStore
     @Bindable var thermometerStore: ThermometerStore
     let canGoBack: Bool
     let onBack: () -> Void
     let onDeviceAdded: () -> Void
+    let onManualEntry: () -> Void
+
+    /// 选择页上的两种添加方式。
+    private enum MethodOption {
+        case manual
+        case qr
+    }
 
     @State private var isBackHovered = false
+    @State private var hoveredMethod: MethodOption? = nil
 
     private var hasDiscoveredItems: Bool {
         !store.cloudDevices.isEmpty || !store.scannedCloudThermometers.isEmpty
+    }
+
+    /// 尚未选择添加方式、也未开始扫码时展示方式选择页，避免一进入就发起云端请求。
+    private var isChoosingMethod: Bool {
+        !store.isCloudLoginActive
+            && !hasDiscoveredItems
+            && store.qrImageData == nil
+            && store.cloudLoginStatus.isEmpty
+    }
+
+    private var headerTitle: String {
+        if hasDiscoveredItems { return "选择要添加的设备" }
+        if isChoosingMethod { return "添加设备" }
+        return "米家扫码获取"
     }
 
     var body: some View {
@@ -21,19 +43,26 @@ struct UnifiedScanImportView: View {
             // MARK: - Header Bar
             headerBar
 
-            // MARK: - QR Code View
-            qrCodeSection
+            if isChoosingMethod {
+                // MARK: - Method Selection
+                methodSelectionSection
+            } else {
+                // MARK: - QR Code View
+                if !hasDiscoveredItems {
+                    qrCodeSection
+                }
 
-            // MARK: - Login Status
-            loginStatusSection
+                // MARK: - Login Status
+                loginStatusSection
 
-            // MARK: - Candidates Selection List
-            if hasDiscoveredItems {
-                candidatesSelectionList
+                // MARK: - Candidates Selection List
+                if hasDiscoveredItems {
+                    candidatesSelectionList
+                }
+
+                // MARK: - Bottom Actions
+                bottomActionSection
             }
-
-            // MARK: - Bottom Actions
-            bottomActionSection
         }
         .onDisappear {
             if store.isCloudLoginActive && !store.isWaitingExternalBrowserLogin {
@@ -73,7 +102,7 @@ struct UnifiedScanImportView: View {
 
             Spacer()
 
-            Text("米家扫码导入设备")
+            Text(headerTitle)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
@@ -81,6 +110,91 @@ struct UnifiedScanImportView: View {
 
             if canGoBack {
                 Color.clear.frame(width: 70, height: 32)
+            }
+        }
+    }
+
+    // MARK: - Method Selection Section
+
+    private var methodSelectionSection: some View {
+        VStack(spacing: 8) {
+            methodOptionButton(
+                option: .manual,
+                icon: "keyboard",
+                title: "手动输入 IP / Token",
+                subtitle: "本地直连，不联网；需要台灯的 IPv4 地址和 32 位 Token"
+            ) {
+                store.cancelCloudQRLogin(silent: true)
+                withAnimation { onManualEntry() }
+            }
+
+            methodOptionButton(
+                option: .qr,
+                icon: "qrcode.viewfinder",
+                title: "米家扫码获取",
+                subtitle: "用米家 App 扫码临时登录，自动读取账号下的台灯 Token 与温湿度计 BindKey"
+            ) {
+                store.startCloudQRLogin()
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    private func methodOptionButton(
+        option: MethodOption,
+        icon: String,
+        title: String,
+        subtitle: String,
+        action: @escaping () -> Void
+    ) -> some View {
+        let isHovered = hoveredMethod == option
+        return Button(action: action) {
+            HStack(spacing: 10) {
+                ZStack {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.accentColor.opacity(isHovered ? 0.16 : 0.10))
+                        .frame(width: 34, height: 34)
+                    Image(systemName: icon)
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Color.accentColor)
+                }
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(.primary)
+                    Text(subtitle)
+                        .font(.system(size: 10))
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 4)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.tertiary)
+            }
+            .padding(.horizontal, 10)
+            .padding(.vertical, 9)
+            .background {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .fill(isHovered ? Color.primary.opacity(0.07) : Color.primary.opacity(0.04))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    .strokeBorder(
+                        isHovered ? Color.accentColor.opacity(0.35) : Color.primary.opacity(0.08),
+                        lineWidth: 0.8
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.12)) {
+                hoveredMethod = hovering ? option : (hoveredMethod == option ? nil : hoveredMethod)
             }
         }
     }
@@ -108,11 +222,22 @@ struct UnifiedScanImportView: View {
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(.primary)
 
-                Text("系统将自动读取你名下的挂灯与温湿度计密钥")
+                Text("系统将自动读取你名下的台灯与温湿度计密钥")
                     .font(.system(size: 10))
                     .foregroundStyle(.secondary)
             }
             .padding(.vertical, 4)
+        } else {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("米家扫码获取")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(.primary)
+                Text("请使用米家 App 扫描二维码并确认登录，系统会临时读取账号下的台灯与温湿度计信息。")
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.vertical, 2)
         }
     }
 
@@ -241,32 +366,45 @@ struct UnifiedScanImportView: View {
     // MARK: - Bottom Action Section
 
     private var bottomActionSection: some View {
-        HStack(spacing: 8) {
+        VStack(spacing: 8) {
             if store.isCloudLoginActive {
-                if let loginURL = store.qrLoginURL {
+                HStack(spacing: 8) {
+                    if let loginURL = store.qrLoginURL {
+                        Button {
+                            store.markExternalBrowserLoginOpened()
+                            NSWorkspace.shared.open(loginURL)
+                        } label: {
+                            Label("浏览器打开", systemImage: "safari")
+                                .frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(MiBarSecondaryButtonStyle())
+                    }
+
                     Button {
-                        store.markExternalBrowserLoginOpened()
-                        NSWorkspace.shared.open(loginURL)
+                        store.cancelCloudQRLogin(silent: true)
                     } label: {
-                        Label("浏览器打开", systemImage: "safari")
+                        Text("取消")
                             .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(MiBarSecondaryButtonStyle())
                 }
-
-                Button("取消") {
-                    store.cancelCloudQRLogin()
-                }
-                .buttonStyle(MiBarSecondaryButtonStyle())
-                .frame(maxWidth: store.qrLoginURL != nil ? 64 : .infinity)
             } else if !hasDiscoveredItems {
                 Button {
                     store.startCloudQRLogin()
                 } label: {
-                    Label("米家扫码快速获取", systemImage: "qrcode.viewfinder")
+                    Label("重新扫码", systemImage: "qrcode.viewfinder")
                         .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(MiBarPrimaryButtonStyle())
+
+                Button {
+                    store.cancelCloudQRLogin(silent: true)
+                    withAnimation { onManualEntry() }
+                } label: {
+                    Label("手动输入 IP / Token（本地直连）", systemImage: "keyboard")
+                        .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(MiBarSecondaryButtonStyle())
             }
         }
     }

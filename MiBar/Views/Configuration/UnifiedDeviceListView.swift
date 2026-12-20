@@ -1,4 +1,5 @@
 import AppKit
+import CoreBluetooth
 import SwiftUI
 
 /// 统一设备列表视图组件
@@ -11,6 +12,7 @@ struct UnifiedDeviceListView: View {
 
     @State private var isBackHovered = false
     @State private var isAddHovered = false
+    @State private var isManualAddHovered = false
     @State private var hoveredRowID: String? = nil
 
     private var totalDeviceCount: Int {
@@ -48,7 +50,7 @@ struct UnifiedDeviceListView: View {
     // MARK: - Header Bar
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 6) {
             Button {
                 onFinish()
             } label: {
@@ -59,7 +61,7 @@ struct UnifiedDeviceListView: View {
                         .font(.system(size: 12, weight: .medium))
                 }
                 .foregroundStyle(.primary)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 6)
                 .frame(height: 32)
                 .background {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
@@ -69,36 +71,64 @@ struct UnifiedDeviceListView: View {
             .buttonStyle(.plain)
             .onHover { isBackHovered = $0 }
 
-            Spacer()
-
             Text("已连接设备 (\(totalDeviceCount))")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                .padding(.leading, 2)
 
-            Spacer()
+            Spacer(minLength: 4)
 
-            Button {
-                withAnimation {
-                    store.startCloudQRLogin()
-                    onNavigate(.scanImport)
+            HStack(spacing: 6) {
+                Button {
+                    withAnimation {
+                        store.startCloudQRLogin()
+                        onNavigate(.scanImport)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "qrcode.viewfinder")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("扫码添加")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 7)
+                    .frame(height: 30)
+                    .background {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(isAddHovered ? Color.accentColor.opacity(0.12) : Color.accentColor.opacity(0.06))
+                    }
                 }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 11, weight: .semibold))
-                    Text("扫码添加")
-                        .font(.system(size: 11.5, weight: .medium))
+                .buttonStyle(.plain)
+                .onHover { isAddHovered = $0 }
+                .help("使用米家扫码自动获取设备 Token")
+
+                Button {
+                    withAnimation {
+                        store.cancelCloudQRLogin(silent: true)
+                        onNavigate(.lightDetail)
+                    }
+                } label: {
+                    HStack(spacing: 3) {
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 10.5, weight: .semibold))
+                        Text("手动添加")
+                            .font(.system(size: 11, weight: .medium))
+                    }
+                    .foregroundStyle(Color.accentColor)
+                    .padding(.horizontal, 7)
+                    .frame(height: 30)
+                    .background {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(isManualAddHovered ? Color.accentColor.opacity(0.12) : Color.accentColor.opacity(0.06))
+                    }
                 }
-                .foregroundStyle(Color.accentColor)
-                .padding(.horizontal, 8)
-                .frame(height: 32)
-                .background {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isAddHovered ? Color.accentColor.opacity(0.12) : Color.accentColor.opacity(0.06))
-                }
+                .buttonStyle(.plain)
+                .onHover { isManualAddHovered = $0 }
+                .help("手动输入台灯 IPv4 地址与 Token（本地直连）")
             }
-            .buttonStyle(.plain)
-            .onHover { isAddHovered = $0 }
         }
     }
 
@@ -119,7 +149,7 @@ struct UnifiedDeviceListView: View {
                         .foregroundStyle(.yellow)
                         .frame(width: 16)
 
-                    Text("米家智能显示器挂灯 1S")
+                    Text(store.displayName)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
@@ -263,10 +293,11 @@ struct UnifiedDeviceListView: View {
                         }
                         .lineLimit(1)
                     } else {
-                        Text("等待广播数据...")
+                        Text(thermometerStore.waitingBroadcastText)
                             .font(.system(size: 9.5))
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(thermometerStore.bluetoothState == .poweredOn ? Color.secondary : Color.orange)
                             .lineLimit(1)
+                            .help(thermometerStore.waitingBroadcastHelp)
                     }
                 }
             }
