@@ -36,6 +36,42 @@ struct CoreTests {
         check(intValue?.intValue == 42, "JSONValue int decode")
         check(doubleValue?.intValue == 3, "JSONValue double intValue")
         check(stringValue == .string("ok"), "JSONValue string decode")
+        check(doubleValue?.doubleValue == 3.5, "JSONValue double value")
+        check(intValue?.doubleValue == 42, "JSONValue int doubleValue")
+        check(boolValue?.looseBoolValue == true, "JSONValue loose bool from bool")
+        let intZeroValue = try? JSONDecoder().decode(JSONValue.self, from: Data("0".utf8))
+        let intOneValue = try? JSONDecoder().decode(JSONValue.self, from: Data("1".utf8))
+        check(intZeroValue?.looseBoolValue == false, "JSONValue loose bool from int 0")
+        check(intOneValue?.looseBoolValue == true, "JSONValue loose bool from int 1")
+        check(stringValue?.looseBoolValue == nil, "JSONValue loose bool nil for string")
+
+        // MARK: 请求编码
+        do {
+            let request = MiIORequest(id: 7, method: "action", params: [
+                MiIOActionParameter(did: "toggle", siid: 2, aiid: 1, input: []),
+            ])
+            let data = try JSONEncoder().encode(request)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let params = json?["params"] as? [[String: Any]]
+            check(json?["method"] as? String == "action", "action request method")
+            check(params?.first?["aiid"] as? Int == 1, "action request aiid")
+            check(params?.first?["siid"] as? Int == 2, "action request siid")
+            check(params?.first?["in"] is [Any], "action request in array")
+            check(params?.first?["piid"] == nil, "action request has no piid")
+        } catch {
+            check(false, "action request encoding threw \(error)")
+        }
+        do {
+            let request = MiIORequest(id: 8, method: "set_properties", params: [
+                MiIOPropertyParameter(did: "set-on-gradient", siid: 2, piid: 13, value: .double(2.5)),
+            ])
+            let data = try JSONEncoder().encode(request)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let params = json?["params"] as? [[String: Any]]
+            check(params?.first?["value"] as? Double == 2.5, "property request double value encoding")
+        } catch {
+            check(false, "property request encoding threw \(error)")
+        }
 
         // MARK: 加密与报文
         let token = Data(hexString: "00112233445566778899aabbccddeeff")!
@@ -122,9 +158,54 @@ struct CoreTests {
         check(lamp22.vendor?.saveStatePiid == 1, "lamp22 save state")
         check(lamp22.gradientTime == nil && lamp22.focusMode == nil, "lamp22 has no lamp38-only capabilities")
 
+        // MARK: 型号专属能力归一化
+        if let gradient = lamp38.gradientTime {
+            check(gradient.normalized(-1) == 0, "gradient clamps lower bound")
+            check(gradient.normalized(7) == 5, "gradient clamps upper bound")
+            check(gradient.normalized(2.3) == 2.5, "gradient rounds up to 0.5 step")
+            check(gradient.normalized(2.2) == 2.0, "gradient rounds down to 0.5 step")
+        } else {
+            check(false, "lamp38 gradient capability missing")
+        }
+        if let focus = lamp38.focusMode {
+            check(focus.normalizedFocusMinutes(0) == 1 && focus.normalizedFocusMinutes(120) == 90, "focus minutes clamp")
+            check(focus.normalizedRestMinutes(0) == 1 && focus.normalizedRestMinutes(120) == 90, "rest minutes clamp")
+            check(focus.normalizedRecycleCount(0) == 1 && focus.normalizedRecycleCount(100) == 60, "recycle count clamp")
+        } else {
+            check(false, "lamp38 focus capability missing")
+        }
+        if let powerOn = lamp38.powerOnState {
+            check(powerOn.isValid(0) && powerOn.isValid(2) && !powerOn.isValid(3), "power on state validation")
+        } else {
+            check(false, "lamp38 power on capability missing")
+        }
+        if let vendor = lamp22.vendor {
+            if let doubleClick = vendor.doubleClick {
+                check(doubleClick.isValidMode(1) && doubleClick.isValidMode(2) && !doubleClick.isValidMode(3), "double click mode validation")
+            } else {
+                check(false, "lamp22 double click capability missing")
+            }
+            if let pomodoro = vendor.pomodoro {
+                check(pomodoro.normalizedWorkMinutes(0) == 1 && pomodoro.normalizedWorkMinutes(99) == 60, "pomodoro work clamp")
+                check(pomodoro.normalizedBreakMinutes(0) == 1 && pomodoro.normalizedBreakMinutes(99) == 60, "pomodoro break clamp")
+            } else {
+                check(false, "lamp22 pomodoro capability missing")
+            }
+            if let mode = vendor.customModes.first {
+                check(mode.normalizedBrightness(0) == 1 && mode.normalizedBrightness(200) == 100, "custom mode brightness clamp")
+                check(mode.normalizedTemperature(1_000) == 2_700 && mode.normalizedTemperature(9_000) == 6_500, "custom mode temperature clamp")
+            } else {
+                check(false, "lamp22 custom mode capability missing")
+            }
+        } else {
+            check(false, "lamp22 vendor capability missing")
+        }
+        check(lamp38.supportsModelSpecificSettings && lamp22.supportsModelSpecificSettings, "profiles support model specific settings")
+
         let unknown = LightHardwareModel.profile(for: "some.unknown.light")
         check(unknown.colorTemperatureRange == 2_700...6_500, "unknown profile default range")
         check(unknown.modes.isEmpty && unknown.delay == nil && !unknown.supportsModes, "unknown profile has no modes/delay")
+        check(!unknown.supportsModelSpecificSettings, "unknown profile has no model specific settings")
         check(LightHardwareModel.displayName(for: "XIAOMI.LIGHT.LAMP38") == "米家台灯2 清视版", "model display name normalizes case")
         check(LightHardwareModel.supportedIdentifiers.contains("xiaomi.light.lamp38"), "supported identifiers contains lamp38")
 
@@ -150,6 +231,49 @@ struct CoreTests {
         // MARK: LightState
         let defaultState = LightState()
         check(defaultState.mode == nil && !defaultState.delayEnabled && defaultState.delayRemainMinutes == 0, "LightState defaults")
+        check(
+            defaultState.onGradientTime == nil
+                && defaultState.offGradientTime == nil
+                && defaultState.powerOnState == nil
+                && defaultState.focusModeEnabled == nil
+                && defaultState.saveStateEnabled == nil
+                && defaultState.doubleClickMode == nil
+                && defaultState.pomodoroEnabled == nil
+                && defaultState.customModes == nil,
+            "LightState capability defaults nil"
+        )
+
+        var richState = LightState()
+        richState.mode = 1
+        richState.onGradientTime = 2.5
+        richState.offGradientTime = 1.0
+        richState.powerOnState = 1
+        richState.focusModeEnabled = true
+        richState.focusMinutes = 30
+        richState.restMinutes = 10
+        richState.focusRecycleCount = 3
+        richState.saveStateEnabled = true
+        richState.doubleClickEnabled = true
+        richState.doubleClickMode = 2
+        richState.pomodoroEnabled = false
+        richState.pomodoroWorkMinutes = 25
+        richState.pomodoroBreakMinutes = 5
+        richState.customModes = [LightCustomModeState(id: 1, brightness: 80, temperature: 4_000)]
+
+        var freshState = LightState(isOn: true, brightness: 70, colorTemperature: 3_500)
+        freshState.preserveMissingCapabilities(from: richState)
+        check(freshState.mode == 1 && freshState.onGradientTime == 2.5 && freshState.offGradientTime == 1.0, "preserve gradient and mode")
+        check(freshState.powerOnState == 1 && freshState.focusModeEnabled == true, "preserve power on and focus flag")
+        check(freshState.focusMinutes == 30 && freshState.restMinutes == 10 && freshState.focusRecycleCount == 3, "preserve focus settings")
+        check(freshState.saveStateEnabled == true && freshState.doubleClickMode == 2, "preserve lamp22 vendor flags")
+        check(freshState.pomodoroWorkMinutes == 25 && freshState.pomodoroBreakMinutes == 5, "preserve pomodoro settings")
+        check(freshState.customModes?.first?.brightness == 80 && freshState.customModes?.first?.temperature == 4_000, "preserve custom modes")
+        check(freshState.isOn && freshState.brightness == 70, "preserve keeps fresh base state")
+
+        var overrideFresh = freshState
+        overrideFresh.onGradientTime = 4.0
+        overrideFresh.preserveMissingCapabilities(from: richState)
+        check(overrideFresh.onGradientTime == 4.0, "preserve does not overwrite fresh values")
 
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")

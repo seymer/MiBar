@@ -29,6 +29,7 @@ struct UnifiedDeviceListView: View {
                 if store.isLightConfigured {
                     lightDeviceRow
                     lightDiscoveryRow
+                    lightCapabilitiesRow
                 }
 
                 ForEach(thermometerStore.devices) { device in
@@ -254,6 +255,71 @@ struct UnifiedDeviceListView: View {
             .disabled(store.isDiscovering || store.isWorking)
         }
         .padding(.horizontal, 2)
+    }
+
+    // MARK: - Light Model-Specific Settings Row
+
+    @ViewBuilder
+    private var lightCapabilitiesRow: some View {
+        if store.supportsModelSpecificSettings {
+            let isHovered = hoveredRowID == "lightCapabilities"
+            Button {
+                withAnimation {
+                    onNavigate(.lightCapabilities)
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "slider.horizontal.3")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+                        .frame(width: 16)
+
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("型号专属设置")
+                            .font(.system(size: 11.5, weight: .medium))
+                            .foregroundStyle(.primary)
+                        Text(capabilitySummary)
+                            .font(.system(size: 9.5))
+                            .foregroundStyle(.secondary)
+                            .lineLimit(2)
+                    }
+
+                    Spacer(minLength: 6)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9.5, weight: .semibold))
+                        .foregroundStyle(isHovered ? .secondary : .tertiary)
+                }
+                .padding(.horizontal, 8)
+                .padding(.vertical, 7)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(isHovered ? 0.075 : 0.04))
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(isHovered ? 0.16 : 0.08), lineWidth: 0.8)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .onHover { hovering in
+                withAnimation(.easeOut(duration: 0.14)) {
+                    hoveredRowID = hovering ? "lightCapabilities" : (hoveredRowID == "lightCapabilities" ? nil : hoveredRowID)
+                }
+            }
+        }
+    }
+
+    private var capabilitySummary: String {
+        let profile = store.profile
+        if profile.focusMode != nil {
+            return "渐变时间、上电默认状态、专注模式、设备端动作"
+        }
+        if profile.vendor != nil {
+            return "自定义模式、双击行为、设备端番茄钟、断电记忆"
+        }
+        return "当前型号暂无专属能力"
     }
 
     // MARK: - Thermometer Device Row

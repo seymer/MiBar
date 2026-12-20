@@ -63,6 +63,7 @@ final class LightStore {
     private var brightnessRevision = 0
     private var temperatureRevision = 0
     private var delayRevision = 0
+    private var settingsRevision = 0
     private var cloudLoginTask: Task<Void, Never>?
     private var activeCloudClient: XiaomiCloudClient?
     private var cloudLoginGeneration = 0
@@ -113,6 +114,11 @@ final class LightStore {
     /// 设备是否处于离线/不可达状态（后台连续失败或最近一次刷新失败）。
     var isDeviceOffline: Bool {
         consecutiveSyncFailures >= 3
+    }
+
+    /// 当前型号是否具备可在「型号专属设置」中展示的能力。
+    var supportsModelSpecificSettings: Bool {
+        profile.supportsModelSpecificSettings
     }
 
     /// 判断当前 IP 输入是否为有效 IPv4 地址。
@@ -382,7 +388,14 @@ final class LightStore {
         beginOperation(message: "正在连接…")
         defer { endOperation() }
         do {
-            state = try await client.getState(profile: profile)
+            let requestedProfile = profile
+            let hasKnownModel = !model.isEmpty
+            var fresh = try await client.getState(profile: requestedProfile)
+            // 型号已知时保留瞬时读取失败的可选能力字段，避免设置项闪烁消失。
+            if hasKnownModel, profile == requestedProfile {
+                fresh.preserveMissingCapabilities(from: state)
+            }
+            state = fresh
             consecutiveSyncFailures = 0
             isConnected = true
             statusText = "已通过局域网连接"
@@ -673,6 +686,238 @@ final class LightStore {
         }
     }
 
+    // MARK: - 型号专属设置
+
+    /// 设置 lamp38 开/关灯渐变时间（秒，0.5 秒步进）。
+    func setGradientTime(on: Double? = nil, off: Double? = nil) async {
+        guard let client, let capability = profile.gradientTime else { return }
+        let targetOn = capability.normalized(on ?? state.onGradientTime ?? capability.range.lowerBound)
+        let targetOff = capability.normalized(off ?? state.offGradientTime ?? capability.range.lowerBound)
+        let previousOn = state.onGradientTime
+        let previousOff = state.offGradientTime
+        state.onGradientTime = targetOn
+        state.offGradientTime = targetOff
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: "正在设置渐变时间…")
+        defer { endOperation() }
+        do {
+            try await client.setGradientTime(on: targetOn, off: targetOff, profile: profile)
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "渐变时间已更新"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.onGradientTime = previousOn
+            state.offGradientTime = previousOff
+            show(error)
+        }
+    }
+
+    /// 设置 lamp38 上电默认状态。
+    func setPowerOnState(_ value: Int) async {
+        guard let client, let capability = profile.powerOnState, capability.isValid(value) else { return }
+        let previous = state.powerOnState
+        state.powerOnState = value
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: "正在设置上电状态…")
+        defer { endOperation() }
+        do {
+            try await client.setPowerOnState(value, profile: profile)
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "上电状态已更新"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.powerOnState = previous
+            show(error)
+        }
+    }
+
+    /// 设置 lamp38 专注模式；未传入的参数沿用当前值。
+    func setFocusMode(
+        enabled: Bool? = nil,
+        focusMinutes: Int? = nil,
+        restMinutes: Int? = nil,
+        recycleCount: Int? = nil
+    ) async {
+        guard let client, let capability = profile.focusMode else { return }
+        let targetEnabled = enabled ?? state.focusModeEnabled ?? false
+        let targetFocus = capability.normalizedFocusMinutes(focusMinutes ?? state.focusMinutes ?? 25)
+        let targetRest = capability.normalizedRestMinutes(restMinutes ?? state.restMinutes ?? 5)
+        let targetRecycle = capability.normalizedRecycleCount(recycleCount ?? state.focusRecycleCount ?? 4)
+        let previousEnabled = state.focusModeEnabled
+        let previousFocus = state.focusMinutes
+        let previousRest = state.restMinutes
+        let previousRecycle = state.focusRecycleCount
+        state.focusModeEnabled = targetEnabled
+        state.focusMinutes = targetFocus
+        state.restMinutes = targetRest
+        state.focusRecycleCount = targetRecycle
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: targetEnabled ? "正在开启专注模式…" : "正在设置专注模式…")
+        defer { endOperation() }
+        do {
+            try await client.setFocusMode(
+                enabled: targetEnabled,
+                focusMinutes: targetFocus,
+                restMinutes: targetRest,
+                recycleCount: targetRecycle,
+                profile: profile
+            )
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = targetEnabled ? "专注模式已开启" : "专注模式已关闭"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.focusModeEnabled = previousEnabled
+            state.focusMinutes = previousFocus
+            state.restMinutes = previousRest
+            state.focusRecycleCount = previousRecycle
+            show(error)
+        }
+    }
+
+    /// 设置 lamp22 断电记忆（vendor `save-state`）。
+    func setSaveState(_ enabled: Bool) async {
+        guard let client, profile.vendor?.saveStatePiid != nil else { return }
+        let previous = state.saveStateEnabled
+        state.saveStateEnabled = enabled
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: "正在设置断电记忆…")
+        defer { endOperation() }
+        do {
+            try await client.setSaveState(enabled, profile: profile)
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = enabled ? "已开启断电记忆" : "已关闭断电记忆"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.saveStateEnabled = previous
+            show(error)
+        }
+    }
+
+    /// 设置 lamp22 双击行为（使能 + 番茄钟/延时关灯模式）。
+    func setDoubleClick(enabled: Bool? = nil, mode: Int? = nil) async {
+        guard let client, let capability = profile.vendor?.doubleClick else { return }
+        let targetEnabled = enabled ?? state.doubleClickEnabled ?? false
+        let targetMode = mode ?? state.doubleClickMode ?? capability.pomodoroValue
+        guard capability.isValidMode(targetMode) else { return }
+        let previousEnabled = state.doubleClickEnabled
+        let previousMode = state.doubleClickMode
+        state.doubleClickEnabled = targetEnabled
+        state.doubleClickMode = targetMode
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: "正在设置双击行为…")
+        defer { endOperation() }
+        do {
+            try await client.setDoubleClick(enabled: targetEnabled, mode: targetMode, profile: profile)
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "双击行为已更新"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.doubleClickEnabled = previousEnabled
+            state.doubleClickMode = previousMode
+            show(error)
+        }
+    }
+
+    /// 设置 lamp22 设备端番茄钟；未传入的参数沿用当前值。
+    func setPomodoro(enabled: Bool? = nil, workMinutes: Int? = nil, breakMinutes: Int? = nil) async {
+        guard let client, let capability = profile.vendor?.pomodoro else { return }
+        let targetEnabled = enabled ?? state.pomodoroEnabled ?? false
+        let targetWork = capability.normalizedWorkMinutes(workMinutes ?? state.pomodoroWorkMinutes ?? 25)
+        let targetBreak = capability.normalizedBreakMinutes(breakMinutes ?? state.pomodoroBreakMinutes ?? 5)
+        let previousEnabled = state.pomodoroEnabled
+        let previousWork = state.pomodoroWorkMinutes
+        let previousBreak = state.pomodoroBreakMinutes
+        state.pomodoroEnabled = targetEnabled
+        state.pomodoroWorkMinutes = targetWork
+        state.pomodoroBreakMinutes = targetBreak
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: targetEnabled ? "正在开启番茄钟…" : "正在设置番茄钟…")
+        defer { endOperation() }
+        do {
+            try await client.setPomodoro(
+                enabled: targetEnabled,
+                workMinutes: targetWork,
+                breakMinutes: targetBreak,
+                profile: profile
+            )
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = targetEnabled ? "番茄钟已开启" : "番茄钟已关闭"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.pomodoroEnabled = previousEnabled
+            state.pomodoroWorkMinutes = previousWork
+            state.pomodoroBreakMinutes = previousBreak
+            show(error)
+        }
+    }
+
+    /// 保存 lamp22 自定义模式（My Mode）的亮度与色温预设；未传入的参数沿用当前值。
+    func setCustomMode(id: Int, brightness: Int? = nil, temperature: Int? = nil) async {
+        guard let client, let capability = profile.vendor?.customModes.first(where: { $0.id == id }) else { return }
+        let current = state.customModes?.first(where: { $0.id == id })
+        let targetBrightness = capability.normalizedBrightness(brightness ?? current?.brightness ?? 50)
+        let targetTemperature = capability.normalizedTemperature(temperature ?? current?.temperature ?? 4_000)
+        let previousModes = state.customModes
+        var modes = state.customModes ?? []
+        if let index = modes.firstIndex(where: { $0.id == id }) {
+            modes[index].brightness = targetBrightness
+            modes[index].temperature = targetTemperature
+        } else {
+            modes.append(LightCustomModeState(id: id, brightness: targetBrightness, temperature: targetTemperature))
+            modes.sort { $0.id < $1.id }
+        }
+        state.customModes = modes
+        settingsRevision += 1
+        let revision = settingsRevision
+        beginOperation(message: "正在保存自定义模式…")
+        defer { endOperation() }
+        do {
+            try await client.setCustomMode(brightness: targetBrightness, temperature: targetTemperature, capability: capability)
+            guard revision == settingsRevision else { return }
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = "自定义模式 \(id) 已保存"
+        } catch {
+            guard revision == settingsRevision else { return }
+            state.customModes = previousModes
+            show(error)
+        }
+    }
+
+    /// 执行设备端无参动作（当前用于验证 toggle），完成后刷新完整状态。
+    func performDeviceAction(_ actionID: String) async {
+        guard let client, let action = profile.actions.first(where: { $0.id == actionID }) else { return }
+        beginOperation(message: "正在执行设备动作…")
+        defer { endOperation() }
+        do {
+            try await client.performAction(action)
+            await refresh()
+            if isConnected {
+                statusText = "已执行设备动作：\(actionID)"
+            }
+        } catch {
+            show(error)
+        }
+    }
+
     // MARK: - 后台静默同步
 
     /// 启动后台静默同步：周期性读取设备状态，让菜单栏图标与面板能反映物理按键或米家 App 的改动。
@@ -716,21 +961,22 @@ final class LightStore {
         let brightnessRev = brightnessRevision
         let temperatureRev = temperatureRevision
         let delayRev = delayRevision
+        let settingsRev = settingsRevision
         let profile = profile
         do {
             let fresh = try await client.getState(profile: profile)
             // 请求期间用户可能已经开始本地操作，或设备配置已切换，此时丢弃本次同步结果。
             guard self.client === client,
                   !isWorking,
+                  self.profile == profile,
                   brightnessRev == brightnessRevision,
                   temperatureRev == temperatureRevision,
                   delayRev == delayRevision,
+                  settingsRev == settingsRevision,
                   Date().timeIntervalSince(lastLocalControlAt) >= 1.5 else { return }
             consecutiveSyncFailures = 0
             var merged = fresh
-            if merged.mode == nil {
-                merged.mode = state.mode
-            }
+            merged.preserveMissingCapabilities(from: state)
             if merged != state {
                 state = merged
                 syncDelayRefreshTask()

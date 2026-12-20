@@ -68,6 +68,14 @@ struct LightConfigurationView: View {
                     }
                 )
 
+            case .lightCapabilities:
+                LightCapabilitiesView(
+                    store: store,
+                    onBack: {
+                        currentPage = .list
+                    }
+                )
+
             case .thermometerDetail(let mac):
                 ThermometerDetailView(
                     mac: mac,

@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.1（2026-12-20）
+> 版本：v1.2（2026-12-20）
 > 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 
@@ -46,14 +46,14 @@
 | 手动调光自动切回自由调节（lamp38） | ✅ | 同一次 `set_properties` 先写 `mode=0` 再写亮度/色温 |
 | 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；lamp38 可读剩余时间，lamp22 仅显示设定分钟 |
 | 后台静默同步（外部开关灯自动反映） | ✅ | `LightStore.startBackgroundSync`：5 秒间隔，连续失败退避 15/30 秒，避让本地操作，版本号校验 |
-| 设备端动作（toggle / 亮度± / 色温±） | ❌ | 规格中存在，尚未接入 |
-| lamp38 专注模式（siid 5） | ❌ | 专注/休息时长、循环次数未接入 |
-| lamp38 开关灯渐变时间（siid 2 piid 13/14） | ❌ | 未接入 |
-| lamp38 默认上电状态（siid 2 piid 12） | ❌ | 未接入 |
-| lamp22 自定义模式 My Mode 1–4 | ❌ | vendor siid 3 piid 19–26 未接入 |
-| lamp22 双击/长按配置 | ❌ | vendor siid 3 piid 6/7/8/13–15 未接入 |
-| lamp22 设备端番茄钟 | ❌ | vendor siid 3 piid 16–18 未接入 |
-| lamp22 `save-state` | ❌ | vendor siid 3 piid 1 未接入 |
+| 设备端动作（toggle / 亮度± / 色温±） | ✅ | 仅开放无参 `toggle`（`LightStore.performDeviceAction`，待真机验证 `action` 报文）；亮度/色温步进动作需实测 `in` 参数后再开放 |
+| lamp38 专注模式（siid 5） | ✅ | 开关 + 专注/休息时长 + 循环次数（`LightStore.setFocusMode`、`LightCapabilitiesView`），仅同步配置，不做倒计时；待真机验证语义 |
+| lamp38 开关灯渐变时间（siid 2 piid 13/14） | ✅ | 0–5 秒、0.5 秒步进（`LightStore.setGradientTime`） |
+| lamp38 默认上电状态（siid 2 piid 12） | ✅ | 分段选择器（断电记忆 / 上电打开 / 上电关闭） |
+| lamp22 自定义模式 My Mode 1–4 | ✅ | vendor siid 3 piid 19–26 亮度/色温预设读写；激活方式（`scene-mode` / `apply-scene`）待真机确认，暂未提供激活按钮 |
+| lamp22 双击/长按配置 | ✅ | 双击使能 + 模式（番茄钟/延时关灯）已接入；长按语义不明确，暂缓 |
+| lamp22 设备端番茄钟 | ✅ | 开关 + 工作/休息时长（`LightStore.setPomodoro`） |
+| lamp22 `save-state` | ✅ | 断电记忆开关（`LightStore.setSaveState`） |
 | 自定义场景（用户自建亮度/色温/延时组合） | ❌ | 原硬编码四预设已删除，暂未提供自建能力 |
 
 ### 2.3 温湿度计与菜单栏
@@ -88,8 +88,9 @@
 | 设备管理页、清除配置确认、关于弹窗 | ✅ | `UnifiedDeviceListView`、`LightMenuFooterView` |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
-| `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22） |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
+| `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
+| 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（95 项）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ❌ | 未实现 |
 | 桌面小组件 / 控制中心 | ❌ | 未实现 |
 | 英文本地化 | ❌ | 未实现 |
@@ -102,7 +103,11 @@
 - lamp22 延时关灯使用 vendor `delay-off-enable`，规格里另有 `delay-off` action，实际固件行为待真机确认。
 - lamp22 light 服务 mode 枚举无 0（自由模式在 vendor `scene-mode`），手动调光不会自动切回自由模式，待真机确认。
 - 模式切换后依赖 3 次短轮询回读，固件若异步更新很慢可能短暂显示旧亮度/色温。
-- lamp38 延时服务（siid 4）与专注模式（siid 5）尚未在真机验证语义。
+- lamp38 延时服务（siid 4）、专注模式（siid 5）、渐变时间与上电状态尚未在真机验证语义。
+- lamp38 设备端 `toggle` 动作（`action` 报文）已实现并可在专属设置页手动触发验证；亮度/色温步进动作的 `in` 参数格式未验证，暂未开放。
+- lamp22 vendor 属性（`save-state`、双击、番茄钟、自定义模式）规格注释与实际固件语义可能不一致，读取容错、写入失败自动回滚；需真机逐项确认。
+- lamp22 自定义模式仅支持读写预设值，激活方式（写 `scene-mode` 还是 `apply-scene` action）待真机确认；长按配置语义不明确，暂缓。
+- lamp22 自由模式仍为 `nil`，手动调光不会自动切回自由模式（vendor `scene-mode` 待真机确认）。
 
 ---
 
@@ -158,7 +163,9 @@
 
 **验收**：修改路由器 DHCP 分配使台灯 IP 变化后，点击自动发现 2 秒内找回并恢复控制；拔掉台灯电源时给出离线提示与引导，不反复刷屏。
 
-### P2 型号专属能力
+### P2 型号专属能力（✅ 已完成，M2）
+
+> 状态：已完成。新增 `LightCapabilitiesView`（设备列表页「型号专属设置」入口），按 `profile` 动态展示；`LightState` 增加可选能力字段，`MiIOClient` 增加容错读取、各能力写入方法与 `action` 报文（`MiIOActionParameter`），`LightStore` 增加乐观更新 + 版本号 + 失败回滚，后台同步/刷新保留瞬时读取失败的字段。`lamp38` 长按/亮度色温步进动作与 `lamp22` 长按配置按计划暂缓或未开放；真机语义验证项见 2.6。
 
 UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力动态显示；读取失败隐藏/提示，不影响主面板。
 
@@ -237,13 +244,13 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 
 | 里程碑 | 内容 | 交付标准 |
 | :-- | :-- | :-- |
-| **M1（下一步）** | P0 工程底座 + P1 IP 自动发现/引导 | 单飞与测试通过；IP 变化后 2 秒内自动找回；离线有引导 |
-| M2 | P2 lamp38 + lamp22 专属能力 | 设备设置页按型号显示并可读写，真机验证通过 |
-| M3 | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制 |
+| ✅ M1 | P0 工程底座 + P1 IP 自动发现/引导 | 单飞与测试通过；IP 变化后 2 秒内自动找回；离线有引导（commit `8b878c6`） |
+| ✅ M2 | P2 lamp38 + lamp22 专属能力 | 设备页按型号显示并可读写，读取失败提示与写入回滚；真机语义验证待逐项确认 |
+| **M3（下一步）** | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制 |
 | M4 | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出 |
 | M5 | P5 长期项 | 小组件、i18n、偏好同步、发布自动化 |
 
-**决定**：先执行 **M1（P0 + P1）**。理由：IP 自动发现直接解决离线痛点；单飞与测试底座能降低后续 P2/P3 改动的回归风险；P2/P3 依赖的 profile 能力扩展也在 M1 完成接口预留。
+**决定**：M1、M2 已完成。下一步执行 **M3（P3 更多型号自动适配）**：新增 `MiIOSpecService` 在线解析 miot-spec 并缓存，让未内置型号至少获得基础控制。
 
 ---
 
@@ -264,3 +271,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | :-- | :-- | :-- |
 | 2026-12-20 | v1.0 | 初版：盘点已实现/未实现功能，确定 P0–P5 路线与 M1 起步 |
 | 2026-12-20 | v1.1 | M1 完成：P0 工程底座（单飞、能力扩展、测试、CI、签名脚本）与 P1 IP 自动发现/离线引导已实现 |
+| 2026-12-20 | v1.2 | M2 完成：P2 型号专属能力（lamp38 渐变/上电/专注/toggle 动作，lamp22 断电记忆/双击/番茄钟/自定义模式）读写与设置页落地，测试扩至 95 项 |

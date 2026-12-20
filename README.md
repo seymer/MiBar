@@ -38,6 +38,7 @@
   - **色温微调**：按型号自动匹配色温范围（台灯2 清视版 2700K–5100K，挂灯 1S 2700K–6500K），三档快捷标签随范围自适应。
   - **官方灯光模式**：与米家 App 一致的模式切换（台灯2 清视版：自由调节、阅读、电脑、温馨、休闲、办公、娱乐；挂灯 1S：阅读、办公、休闲、温馨、电脑），切换后自动回读设备实际亮度与色温；手动拖动滑块时自动切回自由调节，保证写入值生效。
   - **延时关灯**：支持 15 / 30 / 60 分钟延时关闭，面板内实时显示剩余时间并可随时取消，倒计时结束后自动同步关灯状态。
+  - **型号专属设置**：在「设备」页进入「型号专属设置」，按型号动态展示扩展能力——台灯2 清视版支持开关灯渐变时间（0–5 秒，0.5 秒步进）、上电默认状态、专注模式（专注/休息时长与循环次数）及设备端 toggle 动作；挂灯 1S 支持断电记忆、双击行为（番茄钟/延时关灯）、设备端番茄钟与 4 组自定义模式（My Mode）亮度/色温预设。读取失败的项会单独提示，不影响主面板控制。
 - ⌨️ **键盘快捷键**：
   - **全局快捷键**：默认 `⌥⌘L` 一键开关台灯，可在「设备」页点击录制自定义组合键（支持 F1–F20，Esc 取消，冲突时保留原快捷键并提示）。
   - **面板内快捷键**：`空格` 开关、`↑/↓` 调亮度（每次 5%）、`←/→` 调色温（每次 250K）、`1–7` 切换官方灯光模式、`⌘,` 打开设备页、`⌘R` 刷新、`⌘Q` 退出。
@@ -73,6 +74,8 @@
 | 米家 BLE 温湿度计 | 米家 `0xFE95` 广播设备 | — | — | — | BLE 广播 |
 
 > 其他型号暂未内置能力描述（色温范围、模式枚举与延时属性）；如需扩展，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中按对应 MIoT 规格补充。
+>
+> **型号专属设置**（设备页 →「型号专属设置」）：`lamp38` 支持开关灯渐变、上电默认状态、专注模式、设备端 `toggle` 动作；`lamp22` 支持断电记忆、双击行为、设备端番茄钟、自定义模式 My Mode 1–4。部分 vendor 属性与设备端动作尚未真机验证，写入失败会自动回滚并提示；`lamp22` 长按配置语义不明确，暂未开放。
 
 ---
 
@@ -142,10 +145,11 @@ MiBar/
 │   │   ├── GlobalHotKey.swift          # Carbon 全局热键注册
 │   │   └── HotKeyCenter.swift          # 快捷键状态与持久化
 │   ├── MiIO/
-│   │   ├── MiIOClient.swift            # miIO 客户端：状态读取、亮度/色温/模式/延时控制
+│   │   ├── MiIOClient.swift            # miIO 客户端：状态读取、亮度/色温/模式/延时/型号专属能力与 action 控制
+│   │   ├── MiIODeviceDiscovery.swift   # 局域网广播发现与 Token 探测
 │   │   ├── MiIOCrypto.swift            # AES-128-CBC 与 MD5 报文加解密
 │   │   ├── MiIOPacket.swift            # miIO 报文帧编解码
-│   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层
+│   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层（含广播发现）
 │   └── Storage/
 │       ├── KeychainStore.swift         # 本地安全配置与 Token 存储 (LocalConfigStore)
 │       └── ThermometerHistoryStore.swift # 温湿度历史数据持久化
@@ -164,6 +168,7 @@ MiBar/
 │   │   ├── UnifiedDeviceListView.swift # 统一设备列表与设置项
 │   │   ├── UnifiedScanImportView.swift # 扫码导入设备页
 │   │   ├── LightDetailView.swift       # 台灯详情配置
+│   │   ├── LightCapabilitiesView.swift # 型号专属设置页（按 profile 动态展示）
 │   │   └── ThermometerDetailView.swift # 温湿度计详情配置
 │   ├── LightControl/
 │   │   ├── LightMenuHeaderView.swift   # 顶部状态与连接指示
@@ -252,6 +257,7 @@ open MiBar.xcodeproj
 - **扫码后找不到设备？** 请确认设备已在米家 App 中绑定且支持上表中的型号；温湿度计需要至少完成一次米家绑定并开启蓝牙广播。
 - **温湿度计一直显示等待？** 米家温湿度计通过 BLE 广播上报，通常每 2–5 分钟一次，温度/湿度/电量可能拆分在相邻广播包中；请确认蓝牙已授权并保持开启。
 - **重新编译后反复要求输入钥匙串密码？** 请确认已按上方「构建步骤」创建并信任 `MiBar Local Dev` 自签名证书；若仍提示，可在终端执行一次 `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "MiBar Local Dev" ~/Library/Keychains/login.keychain-db`。
+- **型号专属设置显示「未读取到…」或写入失败？** 该属性可能不被当前固件支持或读取超时，可点击提示右侧「重试」或页头刷新按钮；`lamp22` vendor 属性与 `lamp38` 设备端动作的语义因固件版本而异，写入被拒绝时会自动回滚并显示错误码。
 - **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
 
 ---

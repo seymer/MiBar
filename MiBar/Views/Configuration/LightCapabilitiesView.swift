@@ -1,0 +1,587 @@
+import AppKit
+import SwiftUI
+
+/// 型号专属设置页：按当前台灯 profile 动态展示 lamp38 / lamp22 的扩展能力。
+/// 所有能力均来自 `LightProfile` 可选字段，读取失败的区块只显示提示，不影响主面板控制。
+struct LightCapabilitiesView: View {
+    @Bindable var store: LightStore
+    let onBack: () -> Void
+
+    @State private var isBackHovered = false
+    @State private var isCustomModesExpanded = false
+
+    private var profile: LightProfile {
+        store.profile
+    }
+
+    /// 台灯离线或正在执行命令时禁用写入控件。
+    private var isBusy: Bool {
+        store.isWorking || !store.isConnected
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            headerBar
+
+            ScrollView(.vertical, showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 10) {
+                    if !store.isConnected {
+                        offlineHint
+                    }
+
+                    if let gradient = profile.gradientTime {
+                        gradientSection(gradient)
+                    }
+                    if let powerOn = profile.powerOnState {
+                        powerOnSection(powerOn)
+                    }
+                    if let focus = profile.focusMode {
+                        focusSection(focus)
+                    }
+                    if let toggle = profile.actions.first(where: { $0.id == "toggle" }) {
+                        actionSection(toggle)
+                    }
+                    if let vendor = profile.vendor {
+                        vendorSections(vendor)
+                    }
+                }
+            }
+            .frame(maxHeight: 420)
+        }
+    }
+
+    // MARK: - Header
+
+    private var headerBar: some View {
+        HStack(spacing: 8) {
+            Button {
+                withAnimation { onBack() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 11, weight: .semibold))
+                    Text("列表")
+                        .font(.system(size: 12, weight: .medium))
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isBackHovered ? Color.primary.opacity(0.08) : Color.clear)
+                }
+            }
+            .buttonStyle(.plain)
+            .onHover { isBackHovered = $0 }
+
+            Spacer(minLength: 4)
+
+            Text("\(store.displayName) · 专属设置")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Spacer(minLength: 4)
+
+            Button {
+                Task { await store.refresh() }
+            } label: {
+                Image(systemName: "arrow.clockwise")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 28, height: 28)
+                    .background {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .fill(Color.primary.opacity(0.05))
+                    }
+            }
+            .buttonStyle(.plain)
+            .disabled(store.isWorking)
+            .help("重新读取台灯设置")
+        }
+    }
+
+    private var offlineHint: some View {
+        HStack(spacing: 6) {
+            Image(systemName: "wifi.slash")
+                .font(.system(size: 10, weight: .semibold))
+            Text("台灯未连接，暂时无法读取或修改专属设置")
+                .font(.system(size: 10.5))
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(.orange)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 7)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.orange.opacity(0.1))
+        }
+    }
+
+    // MARK: - lamp38: 渐变时间
+
+    private func gradientSection(_ capability: LightGradientTimeCapability) -> some View {
+        sectionCard(title: "开关灯渐变", icon: "sun.horizon.fill") {
+            if let on = store.state.onGradientTime, let off = store.state.offGradientTime {
+                gradientRow(title: "开灯渐变", value: on, range: capability.range, isEnabled: !isBusy) { newValue in
+                    Task { await store.setGradientTime(on: newValue) }
+                }
+                gradientRow(title: "关灯渐变", value: off, range: capability.range, isEnabled: !isBusy) { newValue in
+                    Task { await store.setGradientTime(off: newValue) }
+                }
+                Text("0–5 秒，步进 0.5 秒；时间越短开关灯变化越迅速。")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.tertiary)
+            } else {
+                missingHint("未读取到渐变时间设置")
+            }
+        }
+    }
+
+    private func gradientRow(
+        title: String,
+        value: Double,
+        range: ClosedRange<Double>,
+        isEnabled: Bool,
+        onChange: @escaping (Double) -> Void
+    ) -> some View {
+        let step = 0.5
+        let canDecrease = value > range.lowerBound + 0.001
+        let canIncrease = value < range.upperBound - 0.001
+        return HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 6)
+            Text(String(format: "%.1f 秒", value))
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .frame(minWidth: 48, alignment: .trailing)
+            HStack(spacing: 2) {
+                Button {
+                    onChange(value - step)
+                } label: {
+                    Image(systemName: "minus")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled || !canDecrease)
+
+                Button {
+                    onChange(value + step)
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled || !canIncrease)
+            }
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+    }
+
+    // MARK: - lamp38: 上电默认状态
+
+    private func powerOnSection(_ capability: LightPowerOnStateCapability) -> some View {
+        sectionCard(title: "上电默认状态", icon: "power") {
+            if let current = store.state.powerOnState {
+                Picker("", selection: Binding(
+                    get: { current },
+                    set: { newValue in
+                        Task { await store.setPowerOnState(newValue) }
+                    }
+                )) {
+                    ForEach(capability.options) { option in
+                        Text(option.title).tag(option.id)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .disabled(isBusy)
+            } else {
+                missingHint("未读取到上电默认状态")
+            }
+        }
+    }
+
+    // MARK: - lamp38: 专注模式
+
+    private func focusSection(_ capability: LightFocusModeCapability) -> some View {
+        sectionCard(title: "专注模式", icon: "timer") {
+            if let enabled = store.state.focusModeEnabled,
+               let focus = store.state.focusMinutes,
+               let rest = store.state.restMinutes,
+               let recycle = store.state.focusRecycleCount {
+                HStack {
+                    Text("开启专注模式")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.primary)
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { enabled },
+                        set: { newValue in
+                            Task { await store.setFocusMode(enabled: newValue) }
+                        }
+                    ))
+                    .labelsHidden()
+                    .toggleStyle(.switch)
+                    .controlSize(.mini)
+                    .disabled(isBusy)
+                }
+                stepperRow(
+                    title: "专注时长",
+                    value: focus,
+                    range: capability.focusTimeRange,
+                    valueText: "\(focus) 分钟",
+                    isEnabled: !isBusy
+                ) { newValue in
+                    Task { await store.setFocusMode(focusMinutes: newValue) }
+                }
+                stepperRow(
+                    title: "休息时长",
+                    value: rest,
+                    range: capability.restTimeRange,
+                    valueText: "\(rest) 分钟",
+                    isEnabled: !isBusy
+                ) { newValue in
+                    Task { await store.setFocusMode(restMinutes: newValue) }
+                }
+                stepperRow(
+                    title: "循环次数",
+                    value: recycle,
+                    range: capability.recycleRange,
+                    valueText: "\(recycle) 次",
+                    isEnabled: !isBusy
+                ) { newValue in
+                    Task { await store.setFocusMode(recycleCount: newValue) }
+                }
+                Text("专注模式由台灯固件执行，本应用仅同步配置。")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.tertiary)
+            } else {
+                missingHint("未读取到专注模式设置")
+            }
+        }
+    }
+
+    // MARK: - lamp38: 设备端动作
+
+    private func actionSection(_ action: LightDeviceAction) -> some View {
+        sectionCard(title: "设备端动作", icon: "bolt.fill") {
+            HStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("设备端开关（toggle）")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.primary)
+                    Text("直接发送 miIO action 报文，用于验证固件支持")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 6)
+                Button {
+                    Task { await store.performDeviceAction(action.id) }
+                } label: {
+                    Text("执行")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(Color.accentColor)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 5)
+                        .background(Capsule(style: .continuous).fill(Color.accentColor.opacity(0.1)))
+                }
+                .buttonStyle(.plain)
+                .disabled(isBusy)
+            }
+        }
+    }
+
+    // MARK: - lamp22: vendor 能力
+
+    @ViewBuilder
+    private func vendorSections(_ vendor: LightVendorCapability) -> some View {
+        if vendor.saveStatePiid != nil {
+            sectionCard(title: "断电记忆", icon: "memorychip") {
+                if let enabled = store.state.saveStateEnabled {
+                    HStack {
+                        Text("保存当前灯光状态")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { enabled },
+                            set: { newValue in
+                                Task { await store.setSaveState(newValue) }
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .disabled(isBusy)
+                    }
+                } else {
+                    missingHint("未读取到断电记忆设置")
+                }
+            }
+        }
+
+        if let doubleClick = vendor.doubleClick {
+            sectionCard(title: "双击行为", icon: "cursorarrow.click.2") {
+                if let enabled = store.state.doubleClickEnabled, let mode = store.state.doubleClickMode {
+                    HStack {
+                        Text("启用双击功能")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { enabled },
+                            set: { newValue in
+                                Task { await store.setDoubleClick(enabled: newValue) }
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .disabled(isBusy)
+                    }
+                    Picker("", selection: Binding(
+                        get: { mode },
+                        set: { newValue in
+                            Task { await store.setDoubleClick(mode: newValue) }
+                        }
+                    )) {
+                        Text("番茄钟").tag(doubleClick.pomodoroValue)
+                        Text("延时关灯").tag(doubleClick.delayOffValue)
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .disabled(isBusy)
+                } else {
+                    missingHint("未读取到双击行为设置")
+                }
+            }
+        }
+
+        if let pomodoro = vendor.pomodoro {
+            sectionCard(title: "设备端番茄钟", icon: "timer.circle") {
+                if let enabled = store.state.pomodoroEnabled,
+                   let work = store.state.pomodoroWorkMinutes,
+                   let rest = store.state.pomodoroBreakMinutes {
+                    HStack {
+                        Text("启用番茄钟")
+                            .font(.system(size: 11))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { enabled },
+                            set: { newValue in
+                                Task { await store.setPomodoro(enabled: newValue) }
+                            }
+                        ))
+                        .labelsHidden()
+                        .toggleStyle(.switch)
+                        .controlSize(.mini)
+                        .disabled(isBusy)
+                    }
+                    stepperRow(
+                        title: "工作时长",
+                        value: work,
+                        range: pomodoro.workRange,
+                        valueText: "\(work) 分钟",
+                        isEnabled: !isBusy
+                    ) { newValue in
+                        Task { await store.setPomodoro(workMinutes: newValue) }
+                    }
+                    stepperRow(
+                        title: "休息时长",
+                        value: rest,
+                        range: pomodoro.breakRange,
+                        valueText: "\(rest) 分钟",
+                        isEnabled: !isBusy
+                    ) { newValue in
+                        Task { await store.setPomodoro(breakMinutes: newValue) }
+                    }
+                } else {
+                    missingHint("未读取到番茄钟设置")
+                }
+            }
+        }
+
+        if !vendor.customModes.isEmpty {
+            customModesSection(vendor)
+        }
+    }
+
+    private func customModesSection(_ vendor: LightVendorCapability) -> some View {
+        sectionCard(title: "自定义模式", icon: "slider.horizontal.2.square") {
+            if let modes = store.state.customModes, !modes.isEmpty {
+                Button {
+                    withAnimation(.easeInOut(duration: 0.18)) {
+                        isCustomModesExpanded.toggle()
+                    }
+                } label: {
+                    HStack(spacing: 5) {
+                        Text(isCustomModesExpanded ? "收起 My Mode 1–\(modes.count)" : "编辑 My Mode 1–\(modes.count)")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundStyle(.primary)
+                        Spacer()
+                        Image(systemName: isCustomModesExpanded ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 9, weight: .semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+
+                if isCustomModesExpanded {
+                    ForEach(vendor.customModes) { capability in
+                        if let current = modes.first(where: { $0.id == capability.id }) {
+                            customModeEditor(capability: capability, current: current)
+                        }
+                    }
+                    Text("仅保存自定义模式预设值；激活方式待真机验证。")
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.tertiary)
+                }
+            } else {
+                missingHint("未读取到自定义模式设置")
+            }
+        }
+    }
+
+    private func customModeEditor(capability: LightCustomModeCapability, current: LightCustomModeState) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("模式 \(capability.id)")
+                .font(.system(size: 10.5, weight: .semibold))
+                .foregroundStyle(.secondary)
+            stepperRow(
+                title: "亮度",
+                value: current.brightness,
+                range: capability.brightnessRange,
+                valueText: "\(current.brightness)%",
+                isEnabled: !isBusy
+            ) { newValue in
+                Task {
+                    await store.setCustomMode(
+                        id: capability.id,
+                        brightness: newValue
+                    )
+                }
+            }
+            stepperRow(
+                title: "色温",
+                value: current.temperature,
+                range: capability.temperatureRange,
+                step: 100,
+                valueText: "\(current.temperature)K",
+                isEnabled: !isBusy
+            ) { newValue in
+                Task {
+                    await store.setCustomMode(
+                        id: capability.id,
+                        temperature: newValue
+                    )
+                }
+            }
+        }
+        .padding(.top, 2)
+    }
+
+    // MARK: - Shared Components
+
+    private func sectionCard<Content: View>(
+        title: String,
+        icon: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                Text(title)
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            content()
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .fill(Color.primary.opacity(0.04))
+        }
+        .overlay {
+            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
+        }
+    }
+
+    private func missingHint(_ text: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "questionmark.circle")
+                .font(.system(size: 10))
+            Text(text)
+                .font(.system(size: 10))
+            Spacer(minLength: 4)
+            Button("重试") {
+                Task { await store.refresh() }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(Color.accentColor)
+            .disabled(store.isWorking)
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    private func stepperRow(
+        title: String,
+        value: Int,
+        range: ClosedRange<Int>,
+        step: Int = 1,
+        valueText: String,
+        isEnabled: Bool,
+        onChange: @escaping (Int) -> Void
+    ) -> some View {
+        HStack(spacing: 6) {
+            Text(title)
+                .font(.system(size: 11))
+                .foregroundStyle(.primary)
+            Spacer(minLength: 6)
+            Text(valueText)
+                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .monospacedDigit()
+                .foregroundStyle(.primary)
+                .frame(minWidth: 48, alignment: .trailing)
+            HStack(spacing: 2) {
+                Button {
+                    onChange(max(range.lowerBound, value - step))
+                } label: {
+                    Image(systemName: "minus")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled || value <= range.lowerBound)
+
+                Button {
+                    onChange(min(range.upperBound, value + step))
+                } label: {
+                    Image(systemName: "plus")
+                        .font(.system(size: 9, weight: .semibold))
+                        .frame(width: 22, height: 22)
+                        .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled || value >= range.upperBound)
+            }
+            .opacity(isEnabled ? 1 : 0.4)
+        }
+    }
+}

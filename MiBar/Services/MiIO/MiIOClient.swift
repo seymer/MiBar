@@ -46,7 +46,7 @@ actor MiIOClient {
 
     /// 读取设备上报的型号、固件与硬件版本信息。
     func getDeviceInfo() async throws -> MiIODeviceInfo {
-        let response = try await send(method: "miIO.info", params: [])
+        let response = try await send(method: "miIO.info", params: [MiIOPropertyParameter]())
         guard let info = response.deviceInfo else {
             logger.error("❌ [MiIOClient] miIO.info 响应缺少设备信息")
             throw MiIOClientError.propertyMissing("deviceInfo")
@@ -108,6 +108,38 @@ actor MiIOClient {
                 params.append(.init(did: "delay-remain-time", siid: remainSiid, piid: remainPiid, value: nil))
             }
         }
+        // 型号专属可选能力：读取失败时对应字段保持 nil，不影响基础状态。
+        if let gradient = profile.gradientTime {
+            params.append(.init(did: "on-gradient", siid: gradient.onSiid, piid: gradient.onPiid, value: nil))
+            params.append(.init(did: "off-gradient", siid: gradient.offSiid, piid: gradient.offPiid, value: nil))
+        }
+        if let powerOn = profile.powerOnState {
+            params.append(.init(did: "power-on-state", siid: powerOn.siid, piid: powerOn.piid, value: nil))
+        }
+        if let focus = profile.focusMode {
+            params.append(.init(did: "focus-mode", siid: focus.siid, piid: focus.onPiid, value: nil))
+            params.append(.init(did: "focus-time", siid: focus.siid, piid: focus.focusTimePiid, value: nil))
+            params.append(.init(did: "rest-time", siid: focus.siid, piid: focus.restTimePiid, value: nil))
+            params.append(.init(did: "recycle-number", siid: focus.siid, piid: focus.recycleNumberPiid, value: nil))
+        }
+        if let vendor = profile.vendor {
+            if let savePiid = vendor.saveStatePiid {
+                params.append(.init(did: "save-state", siid: vendor.siid, piid: savePiid, value: nil))
+            }
+            if let doubleClick = vendor.doubleClick {
+                params.append(.init(did: "double-click-enable", siid: doubleClick.enableSiid, piid: doubleClick.enablePiid, value: nil))
+                params.append(.init(did: "double-click", siid: doubleClick.modeSiid, piid: doubleClick.modePiid, value: nil))
+            }
+            if let pomodoro = vendor.pomodoro {
+                params.append(.init(did: "pomodoro-enable", siid: pomodoro.enableSiid, piid: pomodoro.enablePiid, value: nil))
+                params.append(.init(did: "work-minutes", siid: pomodoro.workSiid, piid: pomodoro.workPiid, value: nil))
+                params.append(.init(did: "break-minutes", siid: pomodoro.breakSiid, piid: pomodoro.breakPiid, value: nil))
+            }
+            for mode in vendor.customModes {
+                params.append(.init(did: "custom-mode-\(mode.id)-brightness", siid: mode.brightnessSiid, piid: mode.brightnessPiid, value: nil))
+                params.append(.init(did: "custom-mode-\(mode.id)-temperature", siid: mode.temperatureSiid, piid: mode.temperaturePiid, value: nil))
+            }
+        }
         let response = try await send(method: "get_properties", params: params)
         let isOn = try propertyValue(in: response, siid: 2, piid: 1, name: "开关").boolValue
         let brightness = try propertyValue(in: response, siid: 2, piid: 2, name: "亮度").intValue
@@ -139,6 +171,58 @@ actor MiIOClient {
             state.delayRemainMinutes = enabled
                 ? max(remain ?? state.delayMinutes, 1)
                 : 0
+        }
+        // 型号专属可选能力：任一属性读取失败只让对应字段保持 nil。
+        if let gradient = profile.gradientTime {
+            if let on = optionalValue(in: response, siid: gradient.onSiid, piid: gradient.onPiid)?.doubleValue {
+                state.onGradientTime = gradient.normalized(on)
+            }
+            if let off = optionalValue(in: response, siid: gradient.offSiid, piid: gradient.offPiid)?.doubleValue {
+                state.offGradientTime = gradient.normalized(off)
+            }
+        }
+        if let powerOn = profile.powerOnState,
+           let value = optionalValue(in: response, siid: powerOn.siid, piid: powerOn.piid)?.intValue,
+           powerOn.isValid(value) {
+            state.powerOnState = value
+        }
+        if let focus = profile.focusMode {
+            state.focusModeEnabled = optionalValue(in: response, siid: focus.siid, piid: focus.onPiid)?.looseBoolValue
+            state.focusMinutes = optionalValue(in: response, siid: focus.siid, piid: focus.focusTimePiid)?.intValue.map(focus.normalizedFocusMinutes)
+            state.restMinutes = optionalValue(in: response, siid: focus.siid, piid: focus.restTimePiid)?.intValue.map(focus.normalizedRestMinutes)
+            state.focusRecycleCount = optionalValue(in: response, siid: focus.siid, piid: focus.recycleNumberPiid)?.intValue.map(focus.normalizedRecycleCount)
+        }
+        if let vendor = profile.vendor {
+            if let savePiid = vendor.saveStatePiid {
+                state.saveStateEnabled = optionalValue(in: response, siid: vendor.siid, piid: savePiid)?.looseBoolValue
+            }
+            if let doubleClick = vendor.doubleClick {
+                state.doubleClickEnabled = optionalValue(in: response, siid: doubleClick.enableSiid, piid: doubleClick.enablePiid)?.looseBoolValue
+                if let mode = optionalValue(in: response, siid: doubleClick.modeSiid, piid: doubleClick.modePiid)?.intValue,
+                   doubleClick.isValidMode(mode) {
+                    state.doubleClickMode = mode
+                }
+            }
+            if let pomodoro = vendor.pomodoro {
+                state.pomodoroEnabled = optionalValue(in: response, siid: pomodoro.enableSiid, piid: pomodoro.enablePiid)?.looseBoolValue
+                state.pomodoroWorkMinutes = optionalValue(in: response, siid: pomodoro.workSiid, piid: pomodoro.workPiid)?.intValue.map(pomodoro.normalizedWorkMinutes)
+                state.pomodoroBreakMinutes = optionalValue(in: response, siid: pomodoro.breakSiid, piid: pomodoro.breakPiid)?.intValue.map(pomodoro.normalizedBreakMinutes)
+            }
+            var customModes: [LightCustomModeState] = []
+            for mode in vendor.customModes {
+                let brightness = optionalValue(in: response, siid: mode.brightnessSiid, piid: mode.brightnessPiid)?.intValue
+                let temperature = optionalValue(in: response, siid: mode.temperatureSiid, piid: mode.temperaturePiid)?.intValue
+                if let brightness, let temperature {
+                    customModes.append(LightCustomModeState(
+                        id: mode.id,
+                        brightness: mode.normalizedBrightness(brightness),
+                        temperature: mode.normalizedTemperature(temperature)
+                    ))
+                }
+            }
+            if !customModes.isEmpty {
+                state.customModes = customModes
+            }
         }
         logger.info("💡 [MiIOClient] 成功获取状态: 电源=\(state.isOn ? "开" : "关"), 亮度=\(state.brightness)%, 色温=\(state.colorTemperature)K, 模式=\(state.mode.map(String.init) ?? "未知"), 延时关灯=\(state.delayEnabled ? "\(state.delayRemainMinutes)分钟" : "关")")
         return state
@@ -228,6 +312,124 @@ actor MiIOClient {
         try await setProperty(did: "cancel-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(false))
     }
 
+    // MARK: - 型号专属能力
+
+    /// 设置 lamp38 开/关灯渐变时间（秒，0.5 秒步进）。
+    func setGradientTime(on: Double, off: Double, profile: LightProfile) async throws {
+        guard let gradient = profile.gradientTime else {
+            throw MiIOClientError.unsupportedFeature("开关灯渐变时间")
+        }
+        let normalizedOn = gradient.normalized(on)
+        let normalizedOff = gradient.normalized(off)
+        logger.info("🌗 [MiIOClient] 设置渐变时间: 开灯=\(normalizedOn)s, 关灯=\(normalizedOff)s")
+        try await setProperties([
+            .init(did: "set-on-gradient", siid: gradient.onSiid, piid: gradient.onPiid, value: .double(normalizedOn)),
+            .init(did: "set-off-gradient", siid: gradient.offSiid, piid: gradient.offPiid, value: .double(normalizedOff)),
+        ])
+    }
+
+    /// 设置 lamp38 上电默认状态（0 断电记忆 / 1 上电打开 / 2 上电关闭）。
+    func setPowerOnState(_ value: Int, profile: LightProfile) async throws {
+        guard let powerOn = profile.powerOnState else {
+            throw MiIOClientError.unsupportedFeature("上电默认状态")
+        }
+        guard powerOn.isValid(value) else {
+            throw MiIOClientError.commandFailed(code: -1, message: "无效的上电状态选项")
+        }
+        logger.info("🔌 [MiIOClient] 设置上电默认状态: \(value)")
+        try await setProperty(did: "set-power-on-state", siid: powerOn.siid, piid: powerOn.piid, value: .int(value))
+    }
+
+    /// 设置 lamp38 专注模式：专注时长、休息时长、循环次数与开关。
+    func setFocusMode(
+        enabled: Bool,
+        focusMinutes: Int,
+        restMinutes: Int,
+        recycleCount: Int,
+        profile: LightProfile
+    ) async throws {
+        guard let focus = profile.focusMode else {
+            throw MiIOClientError.unsupportedFeature("专注模式")
+        }
+        let focusValue = focus.normalizedFocusMinutes(focusMinutes)
+        let restValue = focus.normalizedRestMinutes(restMinutes)
+        let recycleValue = focus.normalizedRecycleCount(recycleCount)
+        logger.info("🎯 [MiIOClient] 设置专注模式: 开关=\(enabled), 专注=\(focusValue)分, 休息=\(restValue)分, 循环=\(recycleValue)次")
+        try await setProperties([
+            .init(did: "set-focus-time", siid: focus.siid, piid: focus.focusTimePiid, value: .int(focusValue)),
+            .init(did: "set-rest-time", siid: focus.siid, piid: focus.restTimePiid, value: .int(restValue)),
+            .init(did: "set-recycle-number", siid: focus.siid, piid: focus.recycleNumberPiid, value: .int(recycleValue)),
+            .init(did: "set-focus-mode", siid: focus.siid, piid: focus.onPiid, value: .bool(enabled)),
+        ])
+    }
+
+    /// 设置 lamp22 vendor `save-state`（断电记忆）。
+    func setSaveState(_ enabled: Bool, profile: LightProfile) async throws {
+        guard let vendor = profile.vendor, let piid = vendor.saveStatePiid else {
+            throw MiIOClientError.unsupportedFeature("断电记忆")
+        }
+        logger.info("💾 [MiIOClient] 设置保存状态: \(enabled)")
+        try await setProperty(did: "set-save-state", siid: vendor.siid, piid: piid, value: .bool(enabled))
+    }
+
+    /// 设置 lamp22 双击行为（使能 + 模式值：番茄钟 / 延时关灯）。
+    func setDoubleClick(enabled: Bool, mode: Int, profile: LightProfile) async throws {
+        guard let doubleClick = profile.vendor?.doubleClick else {
+            throw MiIOClientError.unsupportedFeature("双击行为")
+        }
+        guard doubleClick.isValidMode(mode) else {
+            throw MiIOClientError.commandFailed(code: -1, message: "无效的双击模式")
+        }
+        logger.info("🖱️ [MiIOClient] 设置双击行为: 开关=\(enabled), 模式=\(mode)")
+        try await setProperties([
+            .init(did: "set-double-click-enable", siid: doubleClick.enableSiid, piid: doubleClick.enablePiid, value: .bool(enabled)),
+            .init(did: "set-double-click-mode", siid: doubleClick.modeSiid, piid: doubleClick.modePiid, value: .int(mode)),
+        ])
+    }
+
+    /// 设置 lamp22 设备端番茄钟：工作时长、休息时长与开关。
+    func setPomodoro(enabled: Bool, workMinutes: Int, breakMinutes: Int, profile: LightProfile) async throws {
+        guard let pomodoro = profile.vendor?.pomodoro else {
+            throw MiIOClientError.unsupportedFeature("设备端番茄钟")
+        }
+        let work = pomodoro.normalizedWorkMinutes(workMinutes)
+        let rest = pomodoro.normalizedBreakMinutes(breakMinutes)
+        logger.info("🍅 [MiIOClient] 设置番茄钟: 开关=\(enabled), 工作=\(work)分, 休息=\(rest)分")
+        try await setProperties([
+            .init(did: "set-work-minutes", siid: pomodoro.workSiid, piid: pomodoro.workPiid, value: .int(work)),
+            .init(did: "set-break-minutes", siid: pomodoro.breakSiid, piid: pomodoro.breakPiid, value: .int(rest)),
+            .init(did: "set-pomodoro-enable", siid: pomodoro.enableSiid, piid: pomodoro.enablePiid, value: .bool(enabled)),
+        ])
+    }
+
+    /// 写入 lamp22 自定义模式（My Mode）的亮度与色温；仅保存预设值，不负责激活。
+    func setCustomMode(brightness: Int, temperature: Int, capability: LightCustomModeCapability) async throws {
+        let brightnessValue = capability.normalizedBrightness(brightness)
+        let temperatureValue = capability.normalizedTemperature(temperature)
+        logger.info("🎨 [MiIOClient] 设置自定义模式 \(capability.id): 亮度=\(brightnessValue)%, 色温=\(temperatureValue)K")
+        try await setProperties([
+            .init(did: "set-custom-mode-\(capability.id)-brightness", siid: capability.brightnessSiid, piid: capability.brightnessPiid, value: .int(brightnessValue)),
+            .init(did: "set-custom-mode-\(capability.id)-temperature", siid: capability.temperatureSiid, piid: capability.temperaturePiid, value: .int(temperatureValue)),
+        ])
+    }
+
+    /// 执行设备端动作（当前仅暴露无参动作，如 toggle）。
+    func performAction(_ action: LightDeviceAction) async throws {
+        logger.info("🎬 [MiIOClient] 执行设备端动作: \(action.id) (siid=\(action.siid), aiid=\(action.aiid))")
+        let response = try await send(method: "action", params: [
+            MiIOActionParameter(did: action.id, siid: action.siid, aiid: action.aiid, input: []),
+        ])
+        guard let results = response.result, !results.isEmpty else {
+            logger.error("❌ [MiIOClient] 执行动作 \(action.id) 失败: 响应缺少 result")
+            throw MiIOClientError.propertyMissing(action.id)
+        }
+        if let failed = results.first(where: { $0.code != 0 }) {
+            let code = failed.code ?? -1
+            logger.error("❌ [MiIOClient] 动作 \(action.id) 被设备拒绝，错误代码: \(code)")
+            throw MiIOClientError.commandFailed(code: code, message: nil)
+        }
+    }
+
     /// 写入 light 服务中的一个属性并验证设备返回码。
     private func setProperty(did: String, siid: Int = 2, piid: Int, value: JSONValue) async throws {
         try await setProperties([.init(did: did, siid: siid, piid: piid, value: value)])
@@ -249,7 +451,7 @@ actor MiIOClient {
     }
 
     /// 发送命令；首次因网络/握手过期失败时重新握手并仅重试一次，设备明确拒绝或任务取消时不重试。
-    private func send(method: String, params: [MiIOPropertyParameter]) async throws -> MiIOResponse {
+    private func send<Param: Encodable & Sendable>(method: String, params: [Param]) async throws -> MiIOResponse {
         var lastError: Error?
         for attempt in 0..<2 {
             try Task.checkCancellation()

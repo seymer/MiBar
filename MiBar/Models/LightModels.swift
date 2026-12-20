@@ -13,6 +13,63 @@ nonisolated struct LightState: Sendable, Equatable {
     var delayMinutes = 30
     /// 距离延时关灯的剩余分钟数，未开启时为 0。
     var delayRemainMinutes = 0
+
+    // MARK: 型号专属能力（设备不支持或读取失败时为 nil）
+
+    /// lamp38：开灯渐变时间（秒）。
+    var onGradientTime: Double?
+    /// lamp38：关灯渐变时间（秒）。
+    var offGradientTime: Double?
+    /// lamp38：上电默认状态选项值（见 `LightPowerOnStateCapability.options`）。
+    var powerOnState: Int?
+    /// lamp38：专注模式开关。
+    var focusModeEnabled: Bool?
+    /// lamp38：专注时长（分钟）。
+    var focusMinutes: Int?
+    /// lamp38：休息时长（分钟）。
+    var restMinutes: Int?
+    /// lamp38：专注循环次数。
+    var focusRecycleCount: Int?
+    /// lamp22：断电记忆开关（vendor `save-state`）。
+    var saveStateEnabled: Bool?
+    /// lamp22：双击使能。
+    var doubleClickEnabled: Bool?
+    /// lamp22：双击行为值（番茄钟 / 延时关灯）。
+    var doubleClickMode: Int?
+    /// lamp22：设备端番茄钟开关。
+    var pomodoroEnabled: Bool?
+    /// lamp22：设备端番茄钟工作时长（分钟）。
+    var pomodoroWorkMinutes: Int?
+    /// lamp22：设备端番茄钟休息时长（分钟）。
+    var pomodoroBreakMinutes: Int?
+    /// lamp22：自定义模式 My Mode 1–4 的亮度与色温。
+    var customModes: [LightCustomModeState]?
+
+    /// 读取失败时保留上一次成功读取的型号专属字段，避免瞬时读取失败导致设置项闪烁消失。
+    mutating func preserveMissingCapabilities(from previous: LightState) {
+        if mode == nil { mode = previous.mode }
+        if onGradientTime == nil { onGradientTime = previous.onGradientTime }
+        if offGradientTime == nil { offGradientTime = previous.offGradientTime }
+        if powerOnState == nil { powerOnState = previous.powerOnState }
+        if focusModeEnabled == nil { focusModeEnabled = previous.focusModeEnabled }
+        if focusMinutes == nil { focusMinutes = previous.focusMinutes }
+        if restMinutes == nil { restMinutes = previous.restMinutes }
+        if focusRecycleCount == nil { focusRecycleCount = previous.focusRecycleCount }
+        if saveStateEnabled == nil { saveStateEnabled = previous.saveStateEnabled }
+        if doubleClickEnabled == nil { doubleClickEnabled = previous.doubleClickEnabled }
+        if doubleClickMode == nil { doubleClickMode = previous.doubleClickMode }
+        if pomodoroEnabled == nil { pomodoroEnabled = previous.pomodoroEnabled }
+        if pomodoroWorkMinutes == nil { pomodoroWorkMinutes = previous.pomodoroWorkMinutes }
+        if pomodoroBreakMinutes == nil { pomodoroBreakMinutes = previous.pomodoroBreakMinutes }
+        if customModes == nil { customModes = previous.customModes }
+    }
+}
+
+/// 自定义模式（My Mode）当前值。
+nonisolated struct LightCustomModeState: Identifiable, Sendable, Equatable {
+    let id: Int
+    var brightness: Int
+    var temperature: Int
 }
 
 /// 设备支持的灯光模式选项（对应 MIoT 的 mode 属性枚举）。
@@ -38,6 +95,13 @@ nonisolated struct LightGradientTimeCapability: Sendable, Equatable {
     let offSiid: Int
     let offPiid: Int
     let range: ClosedRange<Double>
+
+    /// 归一化渐变时间：限制在能力范围内并按 0.5 秒步进取整。
+    func normalized(_ value: Double) -> Double {
+        let clamped = min(max(value, range.lowerBound), range.upperBound)
+        let stepped = (clamped * 2).rounded() / 2
+        return min(max(stepped, range.lowerBound), range.upperBound)
+    }
 }
 
 /// 上电默认状态选项。
@@ -51,6 +115,11 @@ nonisolated struct LightPowerOnStateCapability: Sendable, Equatable {
     let siid: Int
     let piid: Int
     let options: [LightPowerOnStateOption]
+
+    /// 判断选项值是否在设备支持的枚举内。
+    func isValid(_ value: Int) -> Bool {
+        options.contains { $0.id == value }
+    }
 }
 
 /// 专注模式属性位置与取值范围。
@@ -63,6 +132,18 @@ nonisolated struct LightFocusModeCapability: Sendable, Equatable {
     let focusTimeRange: ClosedRange<Int>
     let restTimeRange: ClosedRange<Int>
     let recycleRange: ClosedRange<Int>
+
+    func normalizedFocusMinutes(_ value: Int) -> Int {
+        min(max(value, focusTimeRange.lowerBound), focusTimeRange.upperBound)
+    }
+
+    func normalizedRestMinutes(_ value: Int) -> Int {
+        min(max(value, restTimeRange.lowerBound), restTimeRange.upperBound)
+    }
+
+    func normalizedRecycleCount(_ value: Int) -> Int {
+        min(max(value, recycleRange.lowerBound), recycleRange.upperBound)
+    }
 }
 
 /// 设备端动作定义（miIO `action` 方法）。
@@ -81,6 +162,14 @@ nonisolated struct LightCustomModeCapability: Identifiable, Sendable, Equatable 
     let temperaturePiid: Int
     let brightnessRange: ClosedRange<Int>
     let temperatureRange: ClosedRange<Int>
+
+    func normalizedBrightness(_ value: Int) -> Int {
+        min(max(value, brightnessRange.lowerBound), brightnessRange.upperBound)
+    }
+
+    func normalizedTemperature(_ value: Int) -> Int {
+        min(max(value, temperatureRange.lowerBound), temperatureRange.upperBound)
+    }
 }
 
 /// 设备端番茄钟属性位置与范围。
@@ -93,6 +182,14 @@ nonisolated struct LightPomodoroCapability: Sendable, Equatable {
     let breakSiid: Int
     let breakPiid: Int
     let breakRange: ClosedRange<Int>
+
+    func normalizedWorkMinutes(_ value: Int) -> Int {
+        min(max(value, workRange.lowerBound), workRange.upperBound)
+    }
+
+    func normalizedBreakMinutes(_ value: Int) -> Int {
+        min(max(value, breakRange.lowerBound), breakRange.upperBound)
+    }
 }
 
 /// 双击行为配置（番茄钟 / 延时关灯）。
@@ -103,6 +200,11 @@ nonisolated struct LightDoubleClickCapability: Sendable, Equatable {
     let modePiid: Int
     let pomodoroValue: Int
     let delayOffValue: Int
+
+    /// 判断双击模式值是否为设备支持的枚举。
+    func isValidMode(_ value: Int) -> Bool {
+        value == pomodoroValue || value == delayOffValue
+    }
 }
 
 /// 型号 vendor 扩展能力（当前用于 lamp22）。
@@ -135,6 +237,15 @@ nonisolated struct LightProfile: Sendable, Equatable {
 
     var supportsDelayOff: Bool {
         delay != nil
+    }
+
+    /// 是否存在可在「型号专属设置」中展示的能力。
+    var supportsModelSpecificSettings: Bool {
+        gradientTime != nil
+            || powerOnState != nil
+            || focusMode != nil
+            || vendor != nil
+            || !actions.isEmpty
     }
 }
 
@@ -201,9 +312,35 @@ nonisolated enum JSONValue: Codable, Sendable, Equatable {
             return nil
         }
     }
+
+    /// 返回浮点数值，并兼容整数。
+    var doubleValue: Double? {
+        switch self {
+        case let .double(value):
+            return value
+        case let .int(value):
+            return Double(value)
+        default:
+            return nil
+        }
+    }
+
+    /// 宽容读取布尔值：兼容部分固件以 0/1 数值返回布尔属性。
+    var looseBoolValue: Bool? {
+        switch self {
+        case let .bool(value):
+            return value
+        case let .int(value):
+            return value != 0
+        case let .double(value):
+            return value != 0
+        default:
+            return nil
+        }
+    }
 }
 
-/// 单个 MIoT 属性参数。
+/// miIO 属性请求参数（`get_properties` / `set_properties`）。
 nonisolated struct MiIOPropertyParameter: Encodable, Sendable {
     let did: String
     let siid: Int
@@ -224,11 +361,24 @@ nonisolated struct MiIOPropertyParameter: Encodable, Sendable {
     }
 }
 
-/// miIO 命令请求体。
-nonisolated struct MiIORequest: Encodable, Sendable {
+/// miIO 设备端动作请求参数（`action` 方法）：使用 `aiid` 与 `in` 参数列表。
+nonisolated struct MiIOActionParameter: Encodable, Sendable {
+    let did: String
+    let siid: Int
+    let aiid: Int
+    let input: [JSONValue]
+
+    private enum CodingKeys: String, CodingKey {
+        case did, siid, aiid
+        case input = "in"
+    }
+}
+
+/// miIO 命令请求体（参数类型可为属性参数或动作参数）。
+nonisolated struct MiIORequest<Param: Encodable & Sendable>: Encodable, Sendable {
     let id: Int
     let method: String
-    let params: [MiIOPropertyParameter]
+    let params: [Param]
 }
 
 /// MIoT 单个属性响应。
