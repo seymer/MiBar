@@ -44,6 +44,13 @@ struct UnifiedDeviceListView: View {
 
             // MARK: - Menu Bar Display Row
             menuBarDisplayRow
+
+            Divider()
+                .opacity(0.2)
+                .padding(.vertical, 2)
+
+            // MARK: - Global Hot Key Row
+            hotKeyRow
         }
     }
 
@@ -400,6 +407,26 @@ struct UnifiedDeviceListView: View {
             .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.mini)
+        }
+        .padding(.horizontal, 2)
+    }
+
+    // MARK: - Global Hot Key Row
+
+    private var hotKeyRow: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("全局快捷键")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Text("在任意应用中切换台灯开关")
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.secondary)
+            }
+
+            Spacer(minLength: 6)
+
+            HotKeyRecorderButton(center: .shared)
         }
         .padding(.horizontal, 2)
     }

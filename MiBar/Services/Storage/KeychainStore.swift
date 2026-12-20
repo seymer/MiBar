@@ -189,6 +189,24 @@ nonisolated enum LocalConfigStore {
         UserDefaults.standard.removeObject(forKey: thermometerConfigKey)
     }
 
+    private static let hotKeyShortcutKey = "globalHotKeyShortcut"
+
+    /// 读取用户自定义的全局快捷键，未配置时返回默认值 ⌥⌘L。
+    static func readHotKeyShortcut() -> HotKeyShortcut {
+        guard let data = UserDefaults.standard.data(forKey: hotKeyShortcutKey),
+              let shortcut = try? JSONDecoder().decode(HotKeyShortcut.self, from: data) else {
+            return .default
+        }
+        return shortcut
+    }
+
+    /// 保存用户自定义的全局快捷键。
+    static func saveHotKeyShortcut(_ shortcut: HotKeyShortcut) {
+        if let data = try? JSONEncoder().encode(shortcut) {
+            UserDefaults.standard.set(data, forKey: hotKeyShortcutKey)
+        }
+    }
+
     private static let cloudThermometersKey = "cloudThermometerRecords"
 
     /// 读取已缓存的米家账号温湿度计凭据列表。

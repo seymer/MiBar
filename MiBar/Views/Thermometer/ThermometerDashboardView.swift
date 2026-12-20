@@ -293,7 +293,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help(isOn ? "点击关闭\(store.displayName) (空格 / ⌃⌥L)" : "点击开启\(store.displayName) (空格 / ⌃⌥L)")
+        .help(isOn ? "点击关闭\(store.displayName) (空格\(hotKeyHint))" : "点击开启\(store.displayName) (空格\(hotKeyHint))")
     }
 
     // MARK: - Full-Width Light Tile (When No Thermometer Configured)
@@ -379,7 +379,7 @@ struct ThermometerDashboardView: View {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
-        .help(isOn ? "点击关闭\(store.displayName) (空格 / ⌃⌥L)" : "点击开启\(store.displayName) (空格 / ⌃⌥L)")
+        .help(isOn ? "点击关闭\(store.displayName) (空格\(hotKeyHint))" : "点击开启\(store.displayName) (空格\(hotKeyHint))")
     }
 
     // MARK: - Secondary Thermometers Row (2+ Devices)
@@ -456,6 +456,12 @@ struct ThermometerDashboardView: View {
             }
         }
         .help("\(device.name) · 点击查看详情与历史")
+    }
+
+    /// 全局快捷键提示；未注册成功时只显示面板内空格快捷键。
+    private var hotKeyHint: String {
+        let center = HotKeyCenter.shared
+        return center.isRegistered ? " / \(center.shortcut.displayString)" : ""
     }
 
     // MARK: - Helpers & HomeView Glass Material

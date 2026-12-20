@@ -22,9 +22,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let thermometerStore = ThermometerStore()
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
-    private var globalHotKey: GlobalHotKey?
-    private var isGlobalHotKeyRegistered = false
+    private let hotKeyCenter = HotKeyCenter.shared
     private var keyEventMonitor: Any?
+
+    /// 开灯时的双色灯泡：玻璃在深色菜单栏用亮黄、浅色用暖橙，底座随菜单栏明暗自适应为白/黑。
+    private static let activeBulbImage: NSImage? = {
+        let glass = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                ? NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 1)
+                : NSColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)
+        }
+        let base = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : .black
+        }
+        let configuration = NSImage.SymbolConfiguration(paletteColors: [glass, base])
+        guard let symbol = NSImage(systemSymbolName: "lightbulb.fill", accessibilityDescription: "MiBar"),
+              let image = symbol.withSymbolConfiguration(configuration) else { return nil }
+        image.isTemplate = false
+        return image
+    }()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
@@ -70,8 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             NSEvent.removeMonitor(keyEventMonitor)
             self.keyEventMonitor = nil
         }
-        globalHotKey?.unregister()
-        globalHotKey = nil
+        hotKeyCenter.unregister()
     }
 
     private func observeStatusItem() {
@@ -81,6 +96,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             _ = self.store.model
             _ = self.thermometerStore.configuration.showInMenuBar
             _ = self.thermometerStore.reading?.menuBarSummary
+            _ = self.hotKeyCenter.shortcut
+            _ = self.hotKeyCenter.isRegistered
             self.updateStatusButton()
         } onChange: { [weak self] in
             Task { @MainActor in
@@ -92,12 +109,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
         let isOn = store.state.isOn
-        let image = NSImage(systemSymbolName: isOn ? "lightbulb.fill" : "lightbulb", accessibilityDescription: "MiBar")
-        image?.isTemplate = !isOn
-        button.image = image
-        button.contentTintColor = isOn ? .systemYellow : nil
+        if isOn, let activeBulb = Self.activeBulbImage {
+            // 开灯：双色灯泡（暖色玻璃 + 自适应底座），颜色已烘焙在图片里，不再用 contentTintColor 着色。
+            button.image = activeBulb
+            button.contentTintColor = nil
+        } else {
+            // 关灯：空心灯泡保持 template，由系统按菜单栏明暗自适应为黑/白。
+            // 注意必须保持 template，非 template 的 SF Symbol 会固定渲染成黑色且 contentTintColor 不生效。
+            let image = NSImage(systemSymbolName: isOn ? "lightbulb.fill" : "lightbulb", accessibilityDescription: "MiBar")
+            image?.isTemplate = true
+            button.image = image
+            button.contentTintColor = isOn ? .systemOrange : nil
+        }
 
-        if thermometerStore.configuration.showInMenuBar, let reading = thermometerStore.reading {
+        let showsSummary = thermometerStore.configuration.showInMenuBar && thermometerStore.reading != nil
+        if showsSummary, let reading = thermometerStore.reading {
             button.title = " \(reading.menuBarSummary)"
             button.imagePosition = .imageLeading
         } else {
@@ -108,24 +134,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stateText = isOn ? "已开启" : "已关闭"
         button.setAccessibilityLabel(store.isConfigured ? "MiBar \(store.displayName) \(stateText)" : "MiBar")
         button.toolTip = store.isConfigured
-            ? "MiBar · \(store.displayName) · \(stateText)\(isGlobalHotKeyRegistered ? "（⌃⌥L 切换）" : "")"
+            ? "MiBar · \(store.displayName) · \(stateText)\(hotKeyCenter.isRegistered ? "（\(hotKeyCenter.shortcut.displayString) 切换）" : "")"
             : "MiBar"
     }
 
     // MARK: - Shortcuts
 
     private func setupGlobalHotKey() {
-        let hotKey = GlobalHotKey { [weak self] in
+        hotKeyCenter.configure { [weak self] in
             self?.handleTogglePowerShortcut()
         }
-        if hotKey.register(keyCode: UInt32(kVK_ANSI_L), modifiers: UInt32(controlKey | optionKey)) {
-            globalHotKey = hotKey
-            isGlobalHotKeyRegistered = true
-            updateStatusButton()
-            appLogger.info("⌨️ [AppDelegate] 已注册全局快捷键 ⌃⌥L")
+        updateStatusButton()
+        if hotKeyCenter.isRegistered {
+            appLogger.info("⌨️ [AppDelegate] 已注册全局快捷键 \(self.hotKeyCenter.shortcut.displayString, privacy: .public)")
         } else {
-            isGlobalHotKeyRegistered = false
-            appLogger.error("❌ [AppDelegate] 全局快捷键 ⌃⌥L 注册失败（可能已被其他应用占用）")
+            appLogger.error("❌ [AppDelegate] 全局快捷键 \(self.hotKeyCenter.shortcut.displayString, privacy: .public) 注册失败（可能已被其他应用占用）")
         }
     }
 
@@ -146,6 +169,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func handleKeyDown(_ event: NSEvent) -> NSEvent? {
+        guard !hotKeyCenter.isRecording else { return event }
         guard let popover, popover.isShown, !store.isEditingConfiguration, store.isConfigured else {
             return event
         }
