@@ -207,6 +207,24 @@ nonisolated enum LocalConfigStore {
         }
     }
 
+    private static let menuBarPreferencesKey = "menuBarPreferences"
+
+    /// 读取菜单栏显示偏好（图标样式、配色、摘要格式、延时倒计时），缺失字段使用默认值。
+    static func readMenuBarPreferences() -> MenuBarPreferences {
+        guard let data = UserDefaults.standard.data(forKey: menuBarPreferencesKey),
+              let preferences = try? JSONDecoder().decode(MenuBarPreferences.self, from: data) else {
+            return MenuBarPreferences()
+        }
+        return preferences
+    }
+
+    /// 保存菜单栏显示偏好。
+    static func saveMenuBarPreferences(_ preferences: MenuBarPreferences) {
+        if let data = try? JSONEncoder().encode(preferences) {
+            UserDefaults.standard.set(data, forKey: menuBarPreferencesKey)
+        }
+    }
+
     private static let cloudThermometersKey = "cloudThermometerRecords"
 
     /// 读取已缓存的米家账号温湿度计凭据列表。

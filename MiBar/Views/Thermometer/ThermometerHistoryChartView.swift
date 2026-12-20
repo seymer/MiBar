@@ -1,6 +1,7 @@
 import AppKit
 import Charts
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 历史图表查看的指标类型
 enum HistoryChartMetric: String, CaseIterable, Identifiable, Sendable {
@@ -39,6 +40,7 @@ struct ThermometerHistoryChartView: View {
     @State private var selectedMetric: HistoryChartMetric = .temperature
     @State private var selectedRange: HistoryTimeRange = .last24Hours
     @State private var hoveredDate: Date? = nil
+    @State private var exportMessage: String? = nil
 
     var body: some View {
         let currentRecords = store.history(for: mac, range: selectedRange)
@@ -55,7 +57,15 @@ struct ThermometerHistoryChartView: View {
 
         VStack(alignment: .leading, spacing: 8) {
             // MARK: - Header & Controls
-            headerControls
+            headerControls(hasRecords: !currentRecords.isEmpty)
+
+            if let exportMessage {
+                Text(exportMessage)
+                    .font(.system(size: 9))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
 
             // MARK: - Stats Summary / Hover Readout Bar
             if !currentRecords.isEmpty {
@@ -82,7 +92,7 @@ struct ThermometerHistoryChartView: View {
 
     // MARK: - Header Controls
 
-    private var headerControls: some View {
+    private func headerControls(hasRecords: Bool) -> some View {
         VStack(spacing: 6) {
             HStack {
                 HStack(spacing: 4) {
@@ -95,6 +105,23 @@ struct ThermometerHistoryChartView: View {
                 }
 
                 Spacer()
+
+                // 导出当前时间范围的历史数据（CSV / JSON）
+                Menu {
+                    Button("导出 CSV…") { exportHistory(format: .csv) }
+                    Button("导出 JSON…") { exportHistory(format: .json) }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
+                        .font(.system(size: 10.5, weight: .medium))
+                        .foregroundStyle(hasRecords ? Color.secondary : Color.secondary.opacity(0.4))
+                        .frame(width: 22, height: 20)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .fixedSize()
+                .disabled(!hasRecords)
+                .help("导出当前时间范围的历史数据（CSV / JSON）")
 
                 // 指标切换 (温度 / 湿度)
                 HStack(spacing: 2) {
@@ -367,6 +394,55 @@ struct ThermometerHistoryChartView: View {
             return .dateTime.hour().minute()
         case .last7Days, .last30Days:
             return .dateTime.month().day()
+        }
+    }
+
+    // MARK: - Export
+
+    /// 导出当前时间范围的历史数据为 CSV / JSON，使用系统保存面板选择位置。
+    private func exportHistory(format: ThermometerHistoryExportFormat) {
+        let records = store.history(for: mac, range: selectedRange)
+        guard !records.isEmpty else { return }
+        let deviceName = store.devices.first(where: { $0.normalizedMAC == mac })?.name ?? "温湿度计"
+        let deviceMAC = mac
+        let panel = NSSavePanel()
+        panel.title = "导出温湿度历史（\(format.displayName)）"
+        panel.canCreateDirectories = true
+        panel.allowedContentTypes = format == .csv ? [.commaSeparatedText] : [.json]
+        panel.nameFieldStringValue = ThermometerHistoryExporter.fileName(
+            deviceName: deviceName,
+            mac: deviceMAC,
+            format: format,
+            date: Date()
+        )
+        panel.begin { response in
+            let url = panel.url
+            Task { @MainActor in
+                guard response == .OK, let url else { return }
+                do {
+                    let data = try ThermometerHistoryExporter.data(
+                        records: records,
+                        deviceName: deviceName,
+                        deviceMAC: deviceMAC,
+                        format: format,
+                        exportedAt: Date()
+                    )
+                    try data.write(to: url, options: .atomic)
+                    self.showExportMessage("已导出 \(records.count) 条到 \(url.lastPathComponent)")
+                } catch {
+                    self.showExportMessage("导出失败：\(error.localizedDescription)")
+                }
+            }
+        }
+    }
+
+    private func showExportMessage(_ message: String) {
+        exportMessage = message
+        Task {
+            try? await Task.sleep(for: .seconds(3))
+            if exportMessage == message {
+                exportMessage = nil
+            }
         }
     }
 

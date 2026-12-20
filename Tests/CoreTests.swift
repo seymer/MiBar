@@ -504,6 +504,368 @@ struct CoreTests {
         overrideFresh.preserveMissingCapabilities(from: richState)
         check(overrideFresh.onGradientTime == 4.0, "preserve does not overwrite fresh values")
 
+        // MARK: 菜单栏偏好与摘要格式
+        let defaultPrefs = MenuBarPreferences()
+        check(
+            defaultPrefs.iconStyle == .bulb
+                && defaultPrefs.activeColor == .warm
+                && defaultPrefs.thermometerFormat == .both
+                && !defaultPrefs.showDelayCountdown,
+            "menu bar preferences defaults"
+        )
+        if let data = try? JSONEncoder().encode(MenuBarPreferences(
+            iconStyle: .bar,
+            activeColor: .blue,
+            thermometerFormat: .temperature,
+            showDelayCountdown: true
+        )), let decoded = try? JSONDecoder().decode(MenuBarPreferences.self, from: data) {
+            check(
+                decoded.iconStyle == .bar
+                    && decoded.activeColor == .blue
+                    && decoded.thermometerFormat == .temperature
+                    && decoded.showDelayCountdown,
+                "menu bar preferences roundtrip"
+            )
+        } else {
+            check(false, "menu bar preferences roundtrip threw")
+        }
+        do {
+            let decoded = try JSONDecoder().decode(MenuBarPreferences.self, from: Data("{}".utf8))
+            check(decoded == MenuBarPreferences(), "menu bar preferences missing fields default")
+        } catch {
+            check(false, "menu bar preferences missing fields decode threw")
+        }
+        do {
+            let decoded = try JSONDecoder().decode(
+                MenuBarPreferences.self,
+                from: Data("{\"iconStyle\":\"dot\",\"showDelayCountdown\":true}".utf8)
+            )
+            check(
+                decoded.iconStyle == .dot && decoded.showDelayCountdown && decoded.activeColor == .warm,
+                "menu bar preferences partial decode"
+            )
+        } catch {
+            check(false, "menu bar preferences partial decode threw")
+        }
+        check(MenuBarIconStyle.allCases.count == 3, "menu bar icon style count")
+        check(
+            MenuBarIconStyle.bulb.onSymbolName != MenuBarIconStyle.bulb.offSymbolName
+                && MenuBarIconStyle.bar.onSymbolName != MenuBarIconStyle.bar.offSymbolName
+                && MenuBarIconStyle.dot.onSymbolName != MenuBarIconStyle.dot.offSymbolName,
+            "menu bar icon on/off symbols differ"
+        )
+        check(MenuBarActiveColor.allCases.count == 4 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
+
+        let bothReading = ThermometerReading(temperature: 24.5, humidity: 55, battery: 80)
+        check(bothReading.menuBarSummary(format: .both) == "24.5°C 55%", "menu bar summary both")
+        check(bothReading.menuBarSummary(format: .temperature) == "24.5°C", "menu bar summary temperature")
+        check(bothReading.menuBarSummary(format: .humidity) == "55%", "menu bar summary humidity")
+        let tempOnlyReading = ThermometerReading(temperature: 20.0)
+        check(tempOnlyReading.menuBarSummary(format: .humidity).isEmpty, "menu bar summary missing humidity empty")
+        let humidityOnlyReading = ThermometerReading(humidity: 40)
+        check(humidityOnlyReading.menuBarSummary(format: .temperature).isEmpty, "menu bar summary missing temperature empty")
+
+        // MARK: 延时关灯提醒策略
+        check(DelayOffReminderPolicy.reminderDelay(forRemainingMinutes: 0) == nil, "reminder delay 0 nil")
+        check(DelayOffReminderPolicy.reminderDelay(forRemainingMinutes: 1) == nil, "reminder delay 1 nil")
+        check(DelayOffReminderPolicy.reminderDelay(forRemainingMinutes: 2) == 60, "reminder delay 2 min")
+        check(DelayOffReminderPolicy.reminderDelay(forRemainingMinutes: 15) == 840, "reminder delay 15 min")
+        check(DelayOffReminderPolicy.reminderDelay(forRemainingMinutes: 60) == 3540, "reminder delay 60 min")
+        check(DelayOffReminderPolicy.reminderContent(forRemainingMinutes: 1) == nil, "reminder content nil for 1 min")
+        check(
+            DelayOffReminderPolicy.reminderContent(forRemainingMinutes: 30)?.title == "台灯即将自动关闭"
+                && DelayOffReminderPolicy.reminderContent(forRemainingMinutes: 30)?.body == "延时关灯将在 1 分钟后结束",
+            "reminder content text"
+        )
+
+        // MARK: 诊断记录
+        let readParams = [
+            MiIOPropertyParameter(did: "power", siid: 2, piid: 1, value: nil),
+            MiIOPropertyParameter(did: "brightness", siid: 2, piid: 2, value: nil),
+            MiIOPropertyParameter(did: "delay", siid: 4, piid: 1, value: nil),
+        ]
+        check(
+            MiIODiagnosticDetail.describe(readParams) == "siid2/piid1,2 siid4/piid1",
+            "diagnostic detail read params"
+        )
+        let writeParams = [
+            MiIOPropertyParameter(did: "set-mode", siid: 2, piid: 15, value: .int(0)),
+            MiIOPropertyParameter(did: "set-brightness", siid: 2, piid: 2, value: .int(50)),
+            MiIOPropertyParameter(did: "set-power", siid: 2, piid: 1, value: .bool(true)),
+            MiIOPropertyParameter(did: "set-gradient", siid: 2, piid: 13, value: .double(2.5)),
+        ]
+        check(
+            MiIODiagnosticDetail.describe(writeParams) == "siid2/piid15=0,piid2=50,piid1=true,piid13=2.5",
+            "diagnostic detail write params"
+        )
+        let actionParams = [MiIOActionParameter(did: "toggle", siid: 2, aiid: 1, input: [])]
+        check(MiIODiagnosticDetail.describe(actionParams) == "siid2/aiid1", "diagnostic detail action")
+        check(MiIODiagnosticDetail.describe([MiIOPropertyParameter]()) == "-", "diagnostic detail empty")
+
+        let diagnosticsBuffer = MiIODiagnostics(capacity: 3)
+        for index in 1...5 {
+            diagnosticsBuffer.record(MiIODiagnosticEntry(
+                method: "get_properties",
+                detail: "siid2/piid1",
+                durationMilliseconds: index,
+                outcome: .success
+            ))
+        }
+        let recordedEntries = diagnosticsBuffer.recentEntries()
+        check(recordedEntries.count == 3, "diagnostics ring capacity")
+        check(recordedEntries.map(\.durationMilliseconds) == [3, 4, 5], "diagnostics keeps newest entries")
+        diagnosticsBuffer.clear()
+        check(diagnosticsBuffer.recentEntries().isEmpty, "diagnostics clear")
+
+        let successEntry = MiIODiagnosticEntry(method: "get_properties", detail: "siid2/piid1", durationMilliseconds: 12, outcome: .success)
+        check(!successEntry.isFailure && successEntry.outcomeText == "成功", "diagnostic success entry")
+        let deviceErrorEntry = MiIODiagnosticEntry(
+            method: "set_properties",
+            detail: "siid2/piid2=50",
+            durationMilliseconds: 20,
+            outcome: .deviceError(code: -704, message: "rejected")
+        )
+        check(
+            deviceErrorEntry.isFailure
+                && deviceErrorEntry.outcomeText.contains("-704")
+                && deviceErrorEntry.outcomeText.contains("rejected"),
+            "diagnostic device error entry"
+        )
+        check(
+            MiIODiagnosticEntry(method: "get_properties", detail: "-", durationMilliseconds: 0, outcome: .cancelled).outcomeText == "已取消",
+            "diagnostic cancelled entry"
+        )
+        check(
+            MiIODiagnosticEntry(method: "get_properties", detail: "-", durationMilliseconds: 0, outcome: .transportError("超时")).outcomeText.contains("超时"),
+            "diagnostic transport error entry"
+        )
+        check(
+            MiIODiagnosticEntry(method: "action", detail: "siid2/aiid1", durationMilliseconds: 0, outcome: .clientError("bad")).isFailure,
+            "diagnostic client error entry"
+        )
+
+        let secretToken = "0123456789abcdef0123456789abcdef"
+        let sanitized = MiIODiagnosticReport.sanitize(
+            "token=\(secretToken) upper=\(secretToken.uppercased())",
+            secrets: [secretToken]
+        )
+        check(!sanitized.lowercased().contains(secretToken), "diagnostic sanitize removes token")
+        check(sanitized.contains("<redacted>"), "diagnostic sanitize marks redacted")
+        let genericHex = MiIODiagnosticReport.sanitize("value aabbccddeeff00112233445566778899 end")
+        check(!genericHex.contains("aabbccddeeff00112233445566778899"), "diagnostic sanitize generic 32 hex")
+        check(MiIODiagnosticReport.sanitize("id 1234abcd") == "id 1234abcd", "diagnostic sanitize keeps short hex")
+
+        let diagnosticReport = MiIODiagnosticReport.makeReport(
+            generatedAt: Date(timeIntervalSince1970: 0),
+            appVersion: "1.5.0 (2)",
+            systemVersion: "macOS 26.0",
+            deviceLines: ["型号: xiaomi.light.lamp38", "Token: \(secretToken)"],
+            profileLines: ["色温范围: 2700–5100K"],
+            entries: [successEntry, deviceErrorEntry],
+            secrets: [secretToken]
+        )
+        check(
+            diagnosticReport.contains("MiBar 诊断信息")
+                && diagnosticReport.contains("xiaomi.light.lamp38")
+                && diagnosticReport.contains("get_properties")
+                && diagnosticReport.contains("set_properties")
+                && diagnosticReport.contains("2700–5100K"),
+            "diagnostic report sections"
+        )
+        check(!diagnosticReport.contains(secretToken), "diagnostic report redacts token")
+        check(diagnosticReport.contains("设备错误 -704"), "diagnostic report includes error code")
+        check(diagnosticReport.contains("set_properties siid2/piid2=50"), "diagnostic report includes detail")
+
+        // MARK: 使用统计
+        var usageCalendar = Calendar(identifier: .gregorian)
+        usageCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        func usageDate(_ day: Int, _ hour: Int, _ minute: Int, _ second: Int) -> Date {
+            usageCalendar.date(from: DateComponents(
+                year: 2026, month: 12, day: day, hour: hour, minute: minute, second: second
+            ))!
+        }
+
+        var usageTracker = LightUsageTracker()
+        usageTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(20, 10, 0, 0), calendar: usageCalendar)
+        usageTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(20, 10, 0, 5), calendar: usageCalendar)
+        usageTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(20, 10, 0, 10), calendar: usageCalendar)
+        check(
+            usageTracker.day(for: usageDate(20, 10, 0, 10), calendar: usageCalendar)?.onSeconds == 10,
+            "usage accumulates on samples"
+        )
+        check(
+            usageTracker.day(for: usageDate(20, 10, 0, 10), calendar: usageCalendar)?.modeSeconds["阅读"] == 10,
+            "usage accumulates mode seconds"
+        )
+        // 间隔正好等于 maxSampleGap 仍计入，超过则忽略
+        usageTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(20, 10, 0, 25), calendar: usageCalendar)
+        check(
+            usageTracker.day(for: usageDate(20, 10, 0, 25), calendar: usageCalendar)?.onSeconds == 25,
+            "usage counts max gap"
+        )
+        usageTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(20, 10, 0, 50), calendar: usageCalendar)
+        check(
+            usageTracker.day(for: usageDate(20, 10, 0, 50), calendar: usageCalendar)?.onSeconds == 25,
+            "usage ignores long gap"
+        )
+
+        var offTracker = LightUsageTracker()
+        offTracker.record(isOn: true, modeTitle: "办公", at: usageDate(20, 9, 0, 0), calendar: usageCalendar)
+        offTracker.record(isOn: false, modeTitle: nil, at: usageDate(20, 9, 0, 5), calendar: usageCalendar)
+        offTracker.record(isOn: false, modeTitle: nil, at: usageDate(20, 9, 0, 10), calendar: usageCalendar)
+        check(
+            offTracker.day(for: usageDate(20, 9, 0, 10), calendar: usageCalendar)?.onSeconds == 5,
+            "usage stops accumulating when off"
+        )
+
+        var midnightTracker = LightUsageTracker()
+        midnightTracker.record(isOn: true, modeTitle: "温馨", at: usageDate(19, 23, 59, 55), calendar: usageCalendar)
+        midnightTracker.record(isOn: true, modeTitle: "温馨", at: usageDate(20, 0, 0, 5), calendar: usageCalendar)
+        check(
+            midnightTracker.day(for: usageDate(19, 23, 59, 55), calendar: usageCalendar)?.onSeconds == 10,
+            "usage attributes interval to previous day"
+        )
+        check(
+            midnightTracker.day(for: usageDate(20, 0, 0, 5), calendar: usageCalendar) == nil,
+            "usage new day has no seconds yet"
+        )
+        let recentUsageDays = midnightTracker.recentDays(2, endingAt: usageDate(20, 12, 0, 0), calendar: usageCalendar)
+        check(
+            recentUsageDays.count == 2
+                && recentUsageDays[0].date == "2026-12-20"
+                && recentUsageDays[1].date == "2026-12-19",
+            "usage recent days order and fill"
+        )
+        check(recentUsageDays[1].onSeconds == 10, "usage recent days carries recorded day")
+
+        let combinedUsageDays = [
+            LightUsageDay(date: "2026-12-19", onSeconds: 100, modeSeconds: ["阅读": 60, "办公": 40]),
+            LightUsageDay(date: "2026-12-20", onSeconds: 200, modeSeconds: ["办公": 120, "阅读": 80]),
+        ]
+        check(LightUsageTracker.totalOnSeconds(in: combinedUsageDays) == 300, "usage total seconds")
+        check(LightUsageTracker.favoriteMode(in: combinedUsageDays)?.title == "办公", "usage favorite mode")
+        check(LightUsageTracker.favoriteMode(in: combinedUsageDays)?.seconds == 160, "usage favorite mode seconds")
+        check(LightUsageTracker.favoriteMode(in: [LightUsageDay(date: "2026-12-20")]) == nil, "usage favorite mode empty")
+
+        var pruneTracker = LightUsageTracker()
+        pruneTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(1, 10, 0, 0), calendar: usageCalendar)
+        pruneTracker.record(isOn: true, modeTitle: "阅读", at: usageDate(1, 10, 0, 5), calendar: usageCalendar)
+        check(
+            pruneTracker.day(for: usageDate(1, 10, 0, 5), calendar: usageCalendar)?.onSeconds == 5,
+            "usage records old day before prune"
+        )
+        pruneTracker.record(
+            isOn: false,
+            modeTitle: nil,
+            at: usageDate(1, 10, 0, 5).addingTimeInterval(100 * 86400),
+            calendar: usageCalendar
+        )
+        check(
+            pruneTracker.day(for: usageDate(1, 10, 0, 5), calendar: usageCalendar) == nil,
+            "usage prunes expired days"
+        )
+
+        check(LightUsageFormat.durationText(seconds: 0) == "0 分钟", "duration text zero")
+        check(LightUsageFormat.durationText(seconds: 30) == "<1 分钟", "duration text sub-minute")
+        check(LightUsageFormat.durationText(seconds: 60) == "1 分钟", "duration text minute")
+        check(LightUsageFormat.durationText(seconds: 3600) == "1 小时", "duration text hour")
+        check(LightUsageFormat.durationText(seconds: 5400) == "1 小时 30 分钟", "duration text hour minute")
+
+        // MARK: 温湿度历史导出
+        let exportBase = Date(timeIntervalSince1970: 1_766_000_000)
+        let historyRecords = [
+            ThermometerHistoryRecord(
+                timestamp: exportBase.addingTimeInterval(120),
+                deviceMAC: "AABBCCDDEEFF",
+                temperature: 24.5,
+                humidity: 55,
+                battery: 80
+            ),
+            ThermometerHistoryRecord(
+                timestamp: exportBase,
+                deviceMAC: "AABBCCDDEEFF",
+                temperature: 23.0,
+                humidity: nil,
+                battery: nil
+            ),
+        ]
+        let csvText = ThermometerHistoryExporter.csv(
+            records: historyRecords,
+            deviceName: "书桌, 温湿度",
+            deviceMAC: "AABBCCDDEEFF"
+        )
+        let csvLines = csvText.split(separator: "\n").map(String.init)
+        check(csvLines.count == 3, "history csv line count")
+        check(
+            csvLines[0] == "timestamp,device_name,device_mac,temperature_c,humidity_percent,battery_percent",
+            "history csv header"
+        )
+        check(
+            csvLines[1].contains("\"书桌, 温湿度\"") && csvLines[1].hasSuffix(",23.0,,"),
+            "history csv escapes name and leaves empty fields"
+        )
+        check(csvLines[2].contains(",24.5,55,80"), "history csv second row sorted ascending")
+        check(ThermometerHistoryExporter.escapeCSVField("a\"b") == "\"a\"\"b\"", "csv escape quotes")
+        check(ThermometerHistoryExporter.escapeCSVField("plain") == "plain", "csv plain field")
+
+        if let csvData = try? ThermometerHistoryExporter.data(
+            records: historyRecords,
+            deviceName: "书桌",
+            deviceMAC: "AABBCCDDEEFF",
+            format: .csv,
+            exportedAt: exportBase
+        ) {
+            check(csvData.prefix(3) == Data([0xEF, 0xBB, 0xBF]), "history csv data has UTF-8 BOM")
+            check(
+                String(data: csvData.dropFirst(3), encoding: .utf8)?.hasPrefix("timestamp,") == true,
+                "history csv data content"
+            )
+        } else {
+            check(false, "history csv data threw")
+        }
+        do {
+            let jsonData = try ThermometerHistoryExporter.data(
+                records: historyRecords,
+                deviceName: "书桌",
+                deviceMAC: "AABBCCDDEEFF",
+                format: .json,
+                exportedAt: exportBase
+            )
+            let jsonObject = try JSONSerialization.jsonObject(with: jsonData) as? [String: Any]
+            let deviceObject = jsonObject?["device"] as? [String: Any]
+            let jsonRecords = jsonObject?["records"] as? [[String: Any]]
+            check(
+                deviceObject?["name"] as? String == "书桌" && deviceObject?["mac"] as? String == "AABBCCDDEEFF",
+                "history json device"
+            )
+            check(jsonRecords?.count == 2, "history json record count")
+            check(jsonRecords?.first?["temperature"] as? Double == 23.0, "history json sorted and values")
+            check(
+                jsonRecords?.first?["humidity"] == nil || jsonRecords?.first?["humidity"] is NSNull,
+                "history json missing humidity"
+            )
+            check(jsonObject?["exportedAt"] is String, "history json exportedAt")
+        } catch {
+            check(false, "history json threw \(error)")
+        }
+
+        let localNoon = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 12))!
+        let exportFileName = ThermometerHistoryExporter.fileName(
+            deviceName: "书桌/温湿度",
+            mac: "AA:BB:CC:DD:EE:FF",
+            format: .csv,
+            date: localNoon
+        )
+        check(
+            exportFileName == "MiBar-温湿度-书桌-温湿度-AABBCCDDEEFF-2026-12-20.csv",
+            "history file name sanitized"
+        )
+        check(
+            ThermometerHistoryExporter.fileName(deviceName: "  ", mac: "", format: .json, date: localNoon)
+                == "MiBar-温湿度-2026-12-20.json",
+            "history file name empty device"
+        )
+
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")
         if failures > 0 {

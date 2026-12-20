@@ -37,15 +37,21 @@
   - **无级亮度调节**：1% ~ 100% 胶囊滑块平滑调节，支持滚轮/拖拽与快捷调节。
   - **色温微调**：按型号自动匹配色温范围（台灯2 清视版 2700K–5100K，挂灯 1S 2700K–6500K），三档快捷标签随范围自适应。
   - **官方灯光模式**：与米家 App 一致的模式切换（台灯2 清视版：自由调节、阅读、电脑、温馨、休闲、办公、娱乐；挂灯 1S：阅读、办公、休闲、温馨、电脑），切换后自动回读设备实际亮度与色温；手动拖动滑块时自动切回自由调节，保证写入值生效。
-  - **延时关灯**：支持 15 / 30 / 60 分钟延时关闭，面板内实时显示剩余时间并可随时取消，倒计时结束后自动同步关灯状态。
+  - **延时关灯**：支持 15 / 30 / 60 分钟延时关闭，面板内实时显示剩余时间并可随时取消，倒计时结束后自动同步关灯状态；剩余超过 1 分钟时会在结束前 1 分钟发送本地通知提醒，取消或提前关灯自动撤销。
+  - **右键菜单快捷操作**：右键点击菜单栏图标可快速开关灯、切换灯光模式、设置 25/50/75/100% 亮度快捷档、开启 15/30/60 分钟延时或取消延时、刷新状态，当前状态自动打勾。
   - **型号专属设置**：在「设备」页进入「型号专属设置」，按型号动态展示扩展能力——台灯2 清视版支持开关灯渐变时间（0–5 秒，0.5 秒步进）、上电默认状态、专注模式（专注/休息时长与循环次数）及设备端 toggle 动作；挂灯 1S 支持断电记忆、双击行为（番茄钟/延时关灯）、设备端番茄钟与 4 组自定义模式（My Mode）亮度/色温预设。读取失败的项会单独提示，不影响主面板控制。
 - ⌨️ **键盘快捷键**：
   - **全局快捷键**：默认 `⌥⌘L` 一键开关台灯，可在「设备」页点击录制自定义组合键（支持 F1–F20，Esc 取消，冲突时保留原快捷键并提示）。
   - **面板内快捷键**：`空格` 开关、`↑/↓` 调亮度（每次 5%）、`←/→` 调色温（每次 250K）、`1–7` 切换官方灯光模式、`⌘,` 打开设备页、`⌘R` 刷新、`⌘Q` 退出。
 - 🎨 **菜单栏状态**：
-  - 开灯时显示双色灯泡图标，玻璃与底座颜色随系统深浅色菜单栏自动适配；关灯时为系统模板空心灯泡。
-  - 可选在菜单栏图标右侧显示主温湿度计的实时温度/湿度摘要，状态变化实时刷新。
+  - 开灯时按所选样式与配色显示图标（灯泡 / 灯条 / 圆点；暖黄 / 琥珀 / 天蓝 / 薄荷），灯泡底座随系统深浅色菜单栏自动适配；关灯时为系统模板空心图标。
+  - 可选在菜单栏图标右侧显示主温湿度计的实时摘要，支持「温湿度 / 温度 / 湿度」三种格式，状态变化实时刷新；也可选择在延时关灯开启时显示剩余分钟。
+  - 图标样式、开灯配色、摘要格式与延时倒计时均在「设备」页 →「菜单栏显示与外观」中设置。
   - 后台静默同步：每 5 秒轻量读取一次设备状态，通过物理按键或米家 App 开关灯后菜单栏图标与面板会自动更新；设备不可达时自动退避重试，不打断本地操作。
+- 🩺 **诊断、统计与导出**：
+  - **诊断面板**：内存环形缓冲记录最近 80 条 miIO 请求（方法、siid/piid、耗时、错误码），一键复制脱敏后的诊断信息（自动移除 Token 与 32 位十六进制串），便于反馈问题。
+  - **使用统计**：基于后台约 5 秒一次的状态采样估算近 7 天每日开灯时长与常用模式（注明为近似统计，仅记录 MiBar 运行期间）。
+  - **温湿度历史导出**：在温湿度计详情页的历史趋势图右上角，可将当前时间范围的数据导出为 CSV（带 UTF-8 BOM）或 JSON。
 - 🌡️ **米家温湿度计支持**：
   - 通过 BLE 米家广播（0xFE95）读取温湿度计数据，支持温度/湿度/电量、历史曲线与多设备房间切换。
   - 支持米家扫码登录时一并获取温湿度计 BeaconKey，无需手动抓包。
@@ -135,6 +141,9 @@ MiBar/
 │   ├── HotKeyShortcut.swift            # 全局快捷键键码与修饰键模型
 │   ├── ThermometerModels.swift         # 温湿度计配置与读数模型
 │   ├── ThermometerHistoryModels.swift  # 温湿度历史记录模型
+│   ├── MenuBarPreferences.swift        # 菜单栏图标样式、配色、摘要格式偏好
+│   ├── DelayOffReminderPolicy.swift    # 延时关灯提醒时间与文案策略
+│   ├── LightUsageModels.swift          # 每日使用统计累计器与格式化
 │   └── XiaomiCloudModels.swift         # 小米云扫码与设备列表模型
 ├── Services/
 │   ├── Bluetooth/
@@ -151,15 +160,21 @@ MiBar/
 │   │   ├── MiIOClient.swift            # miIO 客户端：状态读取、亮度/色温/模式/延时/型号专属能力与 action 控制
 │   │   ├── MiIODeviceDiscovery.swift   # 局域网广播发现与 Token 探测
 │   │   ├── MiIOSpecService.swift       # miot-spec.org 规格解析、通用 profile 生成与本地缓存
+│   │   ├── MiIODiagnostics.swift       # miIO 请求环形缓冲、参数摘要与脱敏诊断报告
 │   │   ├── MiIOCrypto.swift            # AES-128-CBC 与 MD5 报文加解密
 │   │   ├── MiIOPacket.swift            # miIO 报文帧编解码
 │   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层（含广播发现）
+│   ├── Notifications/
+│   │   └── LightNotificationCenter.swift # 延时关灯本地通知调度（结束前 1 分钟提醒）
 │   └── Storage/
 │       ├── KeychainStore.swift         # 本地安全配置与 Token 存储 (LocalConfigStore)
-│       └── ThermometerHistoryStore.swift # 温湿度历史数据持久化
+│       ├── ThermometerHistoryStore.swift # 温湿度历史数据持久化
+│       └── ThermometerHistoryExporter.swift # 温湿度历史 CSV / JSON 导出
 ├── Store/
 │   ├── LightStore.swift                # 台灯全局状态，串联 UI、本地 miIO 与云端登录
-│   └── ThermometerStore.swift          # 温湿度计状态与历史数据管理
+│   ├── ThermometerStore.swift          # 温湿度计状态与历史数据管理
+│   ├── MenuBarPreferencesStore.swift   # 菜单栏显示偏好存储
+│   └── LightUsageStore.swift           # 台灯使用统计采样与持久化
 ├── Views/
 │   ├── LightMenuView.swift             # 菜单栏主弹窗协调视图
 │   ├── Common/
@@ -173,6 +188,9 @@ MiBar/
 │   │   ├── UnifiedScanImportView.swift # 扫码导入设备页
 │   │   ├── LightDetailView.swift       # 台灯详情配置
 │   │   ├── LightCapabilitiesView.swift # 型号专属设置页（按 profile 动态展示）
+│   │   ├── MenuBarPreferencesView.swift # 菜单栏图标样式、配色、摘要格式与倒计时设置页
+│   │   ├── UsageStatisticsView.swift   # 台灯使用统计页（近 7 天开灯时长与常用模式）
+│   │   ├── DiagnosticsView.swift       # 诊断面板（请求记录与一键复制诊断信息）
 │   │   └── ThermometerDetailView.swift # 温湿度计详情配置
 │   ├── LightControl/
 │   │   ├── LightMenuHeaderView.swift   # 顶部状态与连接指示
@@ -263,6 +281,9 @@ open MiBar.xcodeproj
 - **重新编译后反复要求输入钥匙串密码？** 请确认已按上方「构建步骤」创建并信任 `MiBar Local Dev` 自签名证书；若仍提示，可在终端执行一次 `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "MiBar Local Dev" ~/Library/Keychains/login.keychain-db`。
 - **型号专属设置显示「未读取到…」或写入失败？** 该属性可能不被当前固件支持或读取超时，可点击提示右侧「重试」或页头刷新按钮；`lamp22` vendor 属性与 `lamp38` 设备端动作的语义因固件版本而异，写入被拒绝时会自动回滚并显示错误码。
 - **添加了非内置灯具型号，提示「部分功能不可用」？** 说明未能从 miot-spec.org 获取该型号规格（无网络、型号未收录或非标准灯具），此时回退为基础 light 服务（siid 2 / piid 1-3），仍可开关、调亮度与色温；联网后可在设备页点击「重试」重新解析。
+- **延时关灯快结束时没有收到通知？** 首次预约延时提醒时系统会请求通知权限，请在「系统设置 → 通知 → MiBar」中允许通知；剩余不足 1 分钟或已取消/提前关灯时不会发送提醒。
+- **使用统计和实际用电时长有偏差？** 统计基于后台约 5 秒一次的状态采样估算，仅记录 MiBar 运行期间且连续采样间隔不超过 15 秒的开灯时段，属于近似值，仅供参考。
+- **温湿度历史导出失败？** 导出使用系统保存面板，需要选择有写入权限的目录（如「下载」或「桌面」）；CSV 带 UTF-8 BOM，可直接用 Excel 打开。
 - **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
 
 ---

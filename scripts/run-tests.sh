@@ -14,12 +14,19 @@ xcrun swiftc -swift-version 6 \
   MiBar/Models/LightModels.swift \
   MiBar/Models/HotKeyShortcut.swift \
   MiBar/Models/XiaomiCloudModels.swift \
+  MiBar/Models/ThermometerModels.swift \
+  MiBar/Models/ThermometerHistoryModels.swift \
+  MiBar/Models/MenuBarPreferences.swift \
+  MiBar/Models/DelayOffReminderPolicy.swift \
+  MiBar/Models/LightUsageModels.swift \
   MiBar/Services/MiIO/MiIOCrypto.swift \
   MiBar/Services/MiIO/MiIOPacket.swift \
   MiBar/Services/MiIO/DatagramTransport.swift \
   MiBar/Services/MiIO/MiIOClient.swift \
   MiBar/Services/MiIO/MiIODeviceDiscovery.swift \
   MiBar/Services/MiIO/MiIOSpecService.swift \
+  MiBar/Services/MiIO/MiIODiagnostics.swift \
+  MiBar/Services/Storage/ThermometerHistoryExporter.swift \
   Tests/CoreTests.swift \
   -o "$BINARY"
 

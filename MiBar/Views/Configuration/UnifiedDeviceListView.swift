@@ -15,6 +15,8 @@ struct UnifiedDeviceListView: View {
     @State private var isManualAddHovered = false
     @State private var hoveredRowID: String? = nil
 
+    private var menuBarPreferences: MenuBarPreferencesStore { .shared }
+
     private var totalDeviceCount: Int {
         (store.isLightConfigured ? 1 : 0) + thermometerStore.devices.count
     }
@@ -48,7 +50,7 @@ struct UnifiedDeviceListView: View {
                 .padding(.vertical, 2)
 
             // MARK: - Menu Bar Display Row
-            menuBarDisplayRow
+            menuBarRow
 
             Divider()
                 .opacity(0.2)
@@ -56,6 +58,13 @@ struct UnifiedDeviceListView: View {
 
             // MARK: - Global Hot Key Row
             hotKeyRow
+
+            Divider()
+                .opacity(0.2)
+                .padding(.vertical, 2)
+
+            // MARK: - Tools Row (Usage Statistics / Diagnostics)
+            toolsRow
         }
     }
 
@@ -522,35 +531,107 @@ struct UnifiedDeviceListView: View {
         }
     }
 
-    // MARK: - Menu Bar Display Toggle
+    // MARK: - Menu Bar Display & Appearance Row
 
-    private var menuBarDisplayRow: some View {
-        HStack {
-            VStack(alignment: .leading, spacing: 1) {
-                Text("在菜单栏显示主设备温湿度")
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(.primary)
-                Text("在顶部状态栏图标旁常驻呈现温度与湿度数值")
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.secondary)
+    private var menuBarRow: some View {
+        let isHovered = hoveredRowID == "menuBar"
+        return Button {
+            withAnimation {
+                onNavigate(.menuBarPreferences)
             }
+        } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "menubar.rectangle")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
+                    .frame(width: 16)
 
-            Spacer()
-
-            Toggle("", isOn: Binding(
-                get: { thermometerStore.configuration.showInMenuBar },
-                set: {
-                    var updated = thermometerStore.configuration
-                    updated.showInMenuBar = $0
-                    thermometerStore.configuration = updated
-                    LocalConfigStore.saveThermometerConfig(updated)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("菜单栏显示与外观")
+                        .font(.system(size: 11.5, weight: .medium))
+                        .foregroundStyle(.primary)
+                    Text(menuBarSummaryText)
+                        .font(.system(size: 9.5))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
                 }
-            ))
-            .labelsHidden()
-            .toggleStyle(.switch)
-            .controlSize(.mini)
+
+                Spacer(minLength: 6)
+
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 9.5, weight: .semibold))
+                    .foregroundStyle(isHovered ? .secondary : .tertiary)
+            }
+            .padding(.horizontal, 8)
+            .padding(.vertical, 7)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(isHovered ? 0.075 : 0.04))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(isHovered ? 0.16 : 0.08), lineWidth: 0.8)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
-        .padding(.horizontal, 2)
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.14)) {
+                hoveredRowID = hovering ? "menuBar" : (hoveredRowID == "menuBar" ? nil : hoveredRowID)
+            }
+        }
+    }
+
+    private var menuBarSummaryText: String {
+        let preferences = menuBarPreferences.preferences
+        var parts = ["\(preferences.iconStyle.title)图标", preferences.activeColor.title]
+        if thermometerStore.configuration.showInMenuBar {
+            parts.append("\(preferences.thermometerFormat.title)摘要")
+        } else {
+            parts.append("不显示温湿度")
+        }
+        if preferences.showDelayCountdown {
+            parts.append("延时倒计时")
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    // MARK: - Tools Row (Usage Statistics / Diagnostics)
+
+    private var toolsRow: some View {
+        HStack(spacing: 8) {
+            toolButton(title: "使用统计", icon: "chart.bar.xaxis") {
+                onNavigate(.usageStatistics)
+            }
+            toolButton(title: "诊断信息", icon: "stethoscope") {
+                onNavigate(.diagnostics)
+            }
+        }
+    }
+
+    private func toolButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 10.5, weight: .medium))
+                Text(title)
+                    .font(.system(size: 11, weight: .medium))
+                    .lineLimit(1)
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 30)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(Color.primary.opacity(0.04))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Global Hot Key Row

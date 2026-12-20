@@ -20,30 +20,19 @@ struct MiBarApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let store = LightStore()
     private let thermometerStore = ThermometerStore()
+    private let menuBarPreferences = MenuBarPreferencesStore.shared
     private var statusItem: NSStatusItem?
     private var popover: NSPopover?
     private let hotKeyCenter = HotKeyCenter.shared
     private var keyEventMonitor: Any?
 
-    /// 开灯时的双色灯泡：玻璃在深色菜单栏用亮黄、浅色用暖橙，底座随菜单栏明暗自适应为白/黑。
-    private static let activeBulbImage: NSImage? = {
-        let glass = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-                ? NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 1)
-                : NSColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)
-        }
-        let base = NSColor(name: nil) { appearance in
-            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : .black
-        }
-        let configuration = NSImage.SymbolConfiguration(paletteColors: [glass, base])
-        guard let symbol = NSImage(systemSymbolName: "lightbulb.fill", accessibilityDescription: "MiBar"),
-              let image = symbol.withSymbolConfiguration(configuration) else { return nil }
-        image.isTemplate = false
-        return image
-    }()
+    /// 开灯图标缓存（按样式 + 配色），避免每次状态刷新重复构建带调色板的符号图片。
+    private var activeIconCache: [String: NSImage] = [:]
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        // 初始化通知代理：延时关灯提醒在结束前 1 分钟触发。
+        _ = LightNotificationCenter.shared
 
         let popover = NSPopover()
         popover.behavior = .transient
@@ -88,15 +77,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         hotKeyCenter.unregister()
         store.stopBackgroundSync()
+        LightUsageStore.shared.flush()
     }
 
     private func observeStatusItem() {
         withObservationTracking { [weak self] in
             guard let self else { return }
             _ = self.store.state.isOn
+            _ = self.store.state.delayEnabled
+            _ = self.store.state.delayRemainMinutes
+            _ = self.store.state.delayMinutes
             _ = self.store.model
+            _ = self.store.isConfigured
             _ = self.thermometerStore.configuration.showInMenuBar
-            _ = self.thermometerStore.reading?.menuBarSummary
+            _ = self.thermometerStore.reading
+            _ = self.menuBarPreferences.preferences
             _ = self.hotKeyCenter.shortcut
             _ = self.hotKeyCenter.isRegistered
             self.updateStatusButton()
@@ -109,27 +104,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func updateStatusButton() {
         guard let button = statusItem?.button else { return }
+        let preferences = menuBarPreferences.preferences
         let isOn = store.state.isOn
-        if isOn, let activeBulb = Self.activeBulbImage {
-            // 开灯：双色灯泡（暖色玻璃 + 自适应底座），颜色已烘焙在图片里，不再用 contentTintColor 着色。
-            button.image = activeBulb
+        if isOn, let activeImage = activeIconImage(style: preferences.iconStyle, color: preferences.activeColor) {
+            // 开灯：按样式与配色烘焙颜色（灯泡保留自适应底座），不再用 contentTintColor 着色。
+            button.image = activeImage
             button.contentTintColor = nil
         } else {
-            // 关灯：空心灯泡保持 template，由系统按菜单栏明暗自适应为黑/白。
+            // 关灯：空心图标保持 template，由系统按菜单栏明暗自适应为黑/白。
             // 注意必须保持 template，非 template 的 SF Symbol 会固定渲染成黑色且 contentTintColor 不生效。
-            let image = NSImage(systemSymbolName: isOn ? "lightbulb.fill" : "lightbulb", accessibilityDescription: "MiBar")
+            let symbolName = isOn ? preferences.iconStyle.onSymbolName : preferences.iconStyle.offSymbolName
+            let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "MiBar")
             image?.isTemplate = true
             button.image = image
             button.contentTintColor = isOn ? .systemOrange : nil
         }
 
-        let showsSummary = thermometerStore.configuration.showInMenuBar && thermometerStore.reading != nil
-        if showsSummary, let reading = thermometerStore.reading {
-            button.title = " \(reading.menuBarSummary)"
-            button.imagePosition = .imageLeading
-        } else {
+        var titleParts: [String] = []
+        if preferences.showDelayCountdown, store.isConfigured, store.state.delayEnabled {
+            let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
+            titleParts.append("\(remain)分")
+        }
+        if thermometerStore.configuration.showInMenuBar, let reading = thermometerStore.reading {
+            let summary = reading.menuBarSummary(format: preferences.thermometerFormat)
+            if !summary.isEmpty {
+                titleParts.append(summary)
+            }
+        }
+        if titleParts.isEmpty {
             button.title = ""
             button.imagePosition = .imageOnly
+        } else {
+            button.title = " " + titleParts.joined(separator: " ")
+            button.imagePosition = .imageLeading
         }
 
         let stateText = isOn ? "已开启" : "已关闭"
@@ -137,6 +144,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         button.toolTip = store.isConfigured
             ? "MiBar · \(store.displayName) · \(stateText)\(hotKeyCenter.isRegistered ? "（\(hotKeyCenter.shortcut.displayString) 切换）" : "")"
             : "MiBar"
+    }
+
+    /// 构建开灯状态的菜单栏图标：按样式选择符号，按配色烘焙前景色；灯泡底座随菜单栏明暗自适应。
+    private func activeIconImage(style: MenuBarIconStyle, color: MenuBarActiveColor) -> NSImage? {
+        let cacheKey = "\(style.rawValue)-\(color.rawValue)"
+        if let cached = activeIconCache[cacheKey] {
+            return cached
+        }
+        let base = NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : .black
+        }
+        let palette = style == .bulb
+            ? [Self.activeColorNSColor(color), base]
+            : [Self.activeColorNSColor(color)]
+        let configuration = NSImage.SymbolConfiguration(paletteColors: palette)
+        guard let symbol = NSImage(systemSymbolName: style.onSymbolName, accessibilityDescription: "MiBar"),
+              let image = symbol.withSymbolConfiguration(configuration) else {
+            return nil
+        }
+        image.isTemplate = false
+        activeIconCache[cacheKey] = image
+        return image
+    }
+
+    /// 开灯配色映射：暖黄随菜单栏明暗自适应（深色亮黄 / 浅色暖橙），其余为固定色。
+    private static func activeColorNSColor(_ color: MenuBarActiveColor) -> NSColor {
+        switch color {
+        case .warm:
+            return NSColor(name: nil) { appearance in
+                appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                    ? NSColor(red: 1.0, green: 0.84, blue: 0.0, alpha: 1)
+                    : NSColor(red: 1.0, green: 0.58, blue: 0.0, alpha: 1)
+            }
+        case .amber:
+            return NSColor(red: 1.0, green: 0.62, blue: 0.10, alpha: 1)
+        case .blue:
+            return NSColor(red: 0.30, green: 0.68, blue: 1.0, alpha: 1)
+        case .green:
+            return NSColor(red: 0.30, green: 0.82, blue: 0.62, alpha: 1)
+        }
     }
 
     // MARK: - Shortcuts
@@ -256,18 +303,39 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func showContextMenu() {
         guard let statusItem else { return }
         let menu = NSMenu()
+        menu.autoenablesItems = false
+
         let openItem = NSMenuItem(title: "打开 MiBar", action: #selector(openPanel), keyEquivalent: "")
         openItem.target = self
+        openItem.isEnabled = true
         menu.addItem(openItem)
+
+        menu.addItem(.separator())
 
         let toggleItem = NSMenuItem(title: powerActionTitle, action: #selector(togglePowerFromMenu), keyEquivalent: "l")
         toggleItem.target = self
         toggleItem.keyEquivalentModifierMask = [.control, .option]
+        toggleItem.isEnabled = true
         menu.addItem(toggleItem)
+
+        if store.isConfigured {
+            let canControl = store.isConnected && !store.isWorking
+            appendModeItems(to: menu, canControl: canControl)
+            appendBrightnessItems(to: menu, canControl: canControl)
+            appendDelayItems(to: menu, canControl: canControl)
+
+            menu.addItem(.separator())
+            let refreshItem = NSMenuItem(title: "刷新状态", action: #selector(refreshFromMenu), keyEquivalent: "r")
+            refreshItem.target = self
+            refreshItem.keyEquivalentModifierMask = [.command]
+            refreshItem.isEnabled = !store.isWorking
+            menu.addItem(refreshItem)
+        }
 
         menu.addItem(.separator())
         let quitItem = NSMenuItem(title: "退出 MiBar", action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
+        quitItem.isEnabled = true
         menu.addItem(quitItem)
 
         statusItem.menu = menu
@@ -275,8 +343,97 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.menu = nil
     }
 
+    /// 模式子菜单：当前模式打勾；未连接或忙碌时禁用。
+    private func appendModeItems(to menu: NSMenu, canControl: Bool) {
+        let profile = store.profile
+        guard profile.supportsModes else { return }
+        let modeItem = NSMenuItem(title: "灯光模式", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for option in profile.modes {
+            let item = NSMenuItem(title: option.title, action: #selector(selectModeFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = option.id
+            item.state = store.state.mode == option.id ? .on : .off
+            item.isEnabled = canControl
+            submenu.addItem(item)
+        }
+        modeItem.submenu = submenu
+        modeItem.isEnabled = canControl
+        menu.addItem(modeItem)
+    }
+
+    /// 亮度快捷档子菜单：25/50/75/100%，与当前亮度一致时打勾。
+    private func appendBrightnessItems(to menu: NSMenu, canControl: Bool) {
+        let brightnessItem = NSMenuItem(title: "亮度", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for preset in [25, 50, 75, 100] {
+            let item = NSMenuItem(title: "\(preset)%", action: #selector(setBrightnessFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = preset
+            item.state = store.state.brightness == preset ? .on : .off
+            item.isEnabled = canControl && store.state.isOn
+            submenu.addItem(item)
+        }
+        brightnessItem.submenu = submenu
+        brightnessItem.isEnabled = canControl && store.state.isOn
+        menu.addItem(brightnessItem)
+    }
+
+    /// 延时关灯子菜单：15/30/60 分钟与取消，当前设定时长打勾。
+    private func appendDelayItems(to menu: NSMenu, canControl: Bool) {
+        guard store.supportsDelayOff else { return }
+        let delayItem = NSMenuItem(title: "延时关灯", action: nil, keyEquivalent: "")
+        let submenu = NSMenu()
+        submenu.autoenablesItems = false
+        for minutes in [15, 30, 60] {
+            let item = NSMenuItem(title: "\(minutes) 分钟后关灯", action: #selector(setDelayFromMenu(_:)), keyEquivalent: "")
+            item.target = self
+            item.tag = minutes
+            item.state = (store.state.delayEnabled && store.state.delayMinutes == minutes) ? .on : .off
+            item.isEnabled = canControl && store.state.isOn
+            submenu.addItem(item)
+        }
+        if store.state.delayEnabled {
+            submenu.addItem(.separator())
+            let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
+            let remainItem = NSMenuItem(title: "剩余 \(remain) 分钟", action: nil, keyEquivalent: "")
+            remainItem.isEnabled = false
+            submenu.addItem(remainItem)
+
+            let cancelItem = NSMenuItem(title: "取消延时关灯", action: #selector(cancelDelayFromMenu), keyEquivalent: "")
+            cancelItem.target = self
+            cancelItem.isEnabled = canControl
+            submenu.addItem(cancelItem)
+        }
+        delayItem.submenu = submenu
+        delayItem.isEnabled = canControl && (store.state.isOn || store.state.delayEnabled)
+        menu.addItem(delayItem)
+    }
+
     @objc private func togglePowerFromMenu() {
         handleTogglePowerShortcut()
+    }
+
+    @objc private func selectModeFromMenu(_ sender: NSMenuItem) {
+        store.selectMode(sender.tag)
+    }
+
+    @objc private func setBrightnessFromMenu(_ sender: NSMenuItem) {
+        store.scheduleBrightness(sender.tag)
+    }
+
+    @objc private func setDelayFromMenu(_ sender: NSMenuItem) {
+        Task { await store.setDelayOff(minutes: sender.tag) }
+    }
+
+    @objc private func cancelDelayFromMenu() {
+        Task { await store.cancelDelayOff() }
+    }
+
+    @objc private func refreshFromMenu() {
+        Task { await store.refresh() }
     }
 
     @objc private func openPanel() {

@@ -68,6 +68,8 @@ final class LightStore {
     private var temperatureRevision = 0
     private var delayRevision = 0
     private var settingsRevision = 0
+    /// 最近一次已预约的延时提醒剩余分钟数，避免重复预约同一条提醒。
+    private var scheduledDelayReminderRemain: Int?
     private var cloudLoginTask: Task<Void, Never>?
     private var activeCloudClient: XiaomiCloudClient?
     private var cloudLoginGeneration = 0
@@ -193,6 +195,7 @@ final class LightStore {
         if normalizedHost.isEmpty {
             cancelPendingControlTasks()
             stopDelayRefreshTask()
+            resetDelayReminder()
             consecutiveSyncFailures = 0
             lastAutoDiscoveryAt = .distantPast
             client = nil
@@ -259,6 +262,7 @@ final class LightStore {
         cancelCloudQRLogin()
         cancelPendingControlTasks()
         stopDelayRefreshTask()
+        resetDelayReminder()
         consecutiveSyncFailures = 0
         lastAutoDiscoveryAt = .distantPast
         host = ""
@@ -294,6 +298,7 @@ final class LightStore {
         if normalizedIP.isEmpty || !normalizedIP.isValidIPv4Address {
             cancelPendingControlTasks()
             stopDelayRefreshTask()
+            resetDelayReminder()
             consecutiveSyncFailures = 0
             lastAutoDiscoveryAt = .distantPast
             client = nil
@@ -422,6 +427,8 @@ final class LightStore {
             statusText = "已通过局域网连接"
             logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
             syncDelayRefreshTask()
+            syncDelayReminder()
+            recordUsageSample()
         } catch {
             logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
             consecutiveSyncFailures = max(consecutiveSyncFailures, 3)
@@ -507,6 +514,11 @@ final class LightStore {
             isConnected = true
             lastRefreshAt = Date()
             statusText = isOn ? "台灯已开启" : "台灯已关闭"
+            if !isOn {
+                // 提前关灯时撤销尚未触发的延时提醒（设备通常也会同步取消延时）。
+                resetDelayReminder()
+            }
+            recordUsageSample()
         } catch {
             show(error)
         }
@@ -674,6 +686,7 @@ final class LightStore {
             lastRefreshAt = Date()
             statusText = "\(clamped) 分钟后关灯"
             syncDelayRefreshTask()
+            syncDelayReminder()
         } catch {
             guard revision == delayRevision else { return }
             show(error)
@@ -696,6 +709,7 @@ final class LightStore {
             lastRefreshAt = Date()
             statusText = "已取消延时关灯"
             stopDelayRefreshTask()
+            resetDelayReminder()
         } catch {
             guard revision == delayRevision else { return }
             show(error)
@@ -737,6 +751,7 @@ final class LightStore {
             state.delayEnabled = status.enabled
             state.delayMinutes = status.minutes
             state.delayRemainMinutes = status.remain
+            syncDelayReminder()
             if wasEnabled && !status.enabled {
                 // 倒计时结束设备已自动关灯，异步刷新完整状态（避免取消当前轮询任务影响刷新）。
                 Task { [weak self] in
@@ -748,6 +763,40 @@ final class LightStore {
         } catch {
             logger.warning("⚠️ [LightStore] 轮询延时关灯状态失败: \(error.localizedDescription)")
         }
+    }
+
+    // MARK: - 延时提醒与使用统计
+
+    /// 根据当前延时状态预约或撤销本地提醒：开启时在结束前 1 分钟提醒，关闭时撤销。
+    private func syncDelayReminder() {
+        if state.delayEnabled {
+            guard scheduledDelayReminderRemain != state.delayRemainMinutes else { return }
+            scheduledDelayReminderRemain = state.delayRemainMinutes
+            LightNotificationCenter.shared.scheduleDelayOffReminder(remainingMinutes: state.delayRemainMinutes)
+        } else {
+            resetDelayReminder()
+        }
+    }
+
+    /// 撤销延时提醒并清空本地预约记录。
+    private func resetDelayReminder() {
+        scheduledDelayReminderRemain = nil
+        LightNotificationCenter.shared.cancelDelayOffReminder()
+    }
+
+    /// 当前模式名称（用于使用统计）；未读取到模式时返回 nil。
+    private var currentModeTitle: String? {
+        guard let mode = state.mode else { return nil }
+        return profile.modes.first(where: { $0.id == mode })?.title ?? "模式 \(mode)"
+    }
+
+    /// 记录一次开灯/模式采样（约每 5 秒一次，用于近似使用统计）。
+    private func recordUsageSample() {
+        LightUsageStore.shared.recordSample(
+            isOn: state.isOn,
+            modeTitle: state.isOn ? (currentModeTitle ?? "未识别模式") : nil,
+            at: Date()
+        )
     }
 
     // MARK: - 型号专属设置
@@ -1045,6 +1094,8 @@ final class LightStore {
                 state = merged
                 syncDelayRefreshTask()
             }
+            syncDelayReminder()
+            recordUsageSample()
             if !isConnected {
                 isConnected = true
             }
@@ -1142,6 +1193,7 @@ final class LightStore {
         cancelCloudQRLogin(silent: true)
         cancelPendingControlTasks()
         stopDelayRefreshTask()
+        resetDelayReminder()
         consecutiveSyncFailures = 0
         lastAutoDiscoveryAt = .distantPast
         host = ""

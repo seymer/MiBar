@@ -76,6 +76,28 @@ struct LightConfigurationView: View {
                     }
                 )
 
+            case .menuBarPreferences:
+                MenuBarPreferencesView(
+                    thermometerStore: thermometerStore,
+                    preferencesStore: MenuBarPreferencesStore.shared,
+                    onBack: {
+                        currentPage = .list
+                    }
+                )
+
+            case .usageStatistics:
+                UsageStatisticsView(onBack: {
+                    currentPage = .list
+                })
+
+            case .diagnostics:
+                DiagnosticsView(
+                    store: store,
+                    onBack: {
+                        currentPage = .list
+                    }
+                )
+
             case .thermometerDetail(let mac):
                 ThermometerDetailView(
                     mac: mac,

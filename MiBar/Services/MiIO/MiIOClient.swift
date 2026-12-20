@@ -46,7 +46,7 @@ actor MiIOClient {
 
     /// 读取设备上报的型号、固件与硬件版本信息。
     func getDeviceInfo() async throws -> MiIODeviceInfo {
-        let response = try await send(method: "miIO.info", params: [MiIOPropertyParameter]())
+        let response = try await send(method: "miIO.info", params: [MiIOPropertyParameter](), detail: "device-info")
         guard let info = response.deviceInfo else {
             logger.error("❌ [MiIOClient] miIO.info 响应缺少设备信息")
             throw MiIOClientError.propertyMissing("deviceInfo")
@@ -140,7 +140,11 @@ actor MiIOClient {
                 params.append(.init(did: "custom-mode-\(mode.id)-temperature", siid: mode.temperatureSiid, piid: mode.temperaturePiid, value: nil))
             }
         }
-        let response = try await send(method: "get_properties", params: params)
+        let response = try await send(
+            method: "get_properties",
+            params: params,
+            detail: MiIODiagnosticDetail.describe(params)
+        )
         let isOn = try propertyValue(in: response, siid: profile.powerSiid, piid: profile.powerPiid, name: "开关").boolValue
         let brightness = try propertyValue(in: response, siid: profile.brightnessSiid, piid: profile.brightnessPiid, name: "亮度").intValue
         let colorTemperature = try propertyValue(in: response, siid: profile.temperatureSiid, piid: profile.temperaturePiid, name: "色温").intValue
@@ -240,7 +244,11 @@ actor MiIOClient {
         if let remainSiid = delay.remainSiid, let remainPiid = delay.remainPiid {
             params.append(.init(did: "delay-remain-time", siid: remainSiid, piid: remainPiid, value: nil))
         }
-        let response = try await send(method: "get_properties", params: params)
+        let response = try await send(
+            method: "get_properties",
+            params: params,
+            detail: MiIODiagnosticDetail.describe(params)
+        )
         let enabled = optionalValue(in: response, siid: delay.enableSiid, piid: delay.enablePiid)?.boolValue ?? false
         let minutes = min(max(optionalValue(in: response, siid: delay.timeSiid, piid: delay.timePiid)?.intValue ?? 30, 1), 60)
         let remain: Int? = {
@@ -416,9 +424,14 @@ actor MiIOClient {
     /// 执行设备端动作（当前仅暴露无参动作，如 toggle）。
     func performAction(_ action: LightDeviceAction) async throws {
         logger.info("🎬 [MiIOClient] 执行设备端动作: \(action.id) (siid=\(action.siid), aiid=\(action.aiid))")
-        let response = try await send(method: "action", params: [
+        let actionParams = [
             MiIOActionParameter(did: action.id, siid: action.siid, aiid: action.aiid, input: []),
-        ])
+        ]
+        let response = try await send(
+            method: "action",
+            params: actionParams,
+            detail: MiIODiagnosticDetail.describe(actionParams)
+        )
         guard let results = response.result, !results.isEmpty else {
             logger.error("❌ [MiIOClient] 执行动作 \(action.id) 失败: 响应缺少 result")
             throw MiIOClientError.propertyMissing(action.id)
@@ -437,7 +450,11 @@ actor MiIOClient {
 
     /// 写入一个或多个属性，并逐项验证设备返回码。
     private func setProperties(_ params: [MiIOPropertyParameter]) async throws {
-        let response = try await send(method: "set_properties", params: params)
+        let response = try await send(
+            method: "set_properties",
+            params: params,
+            detail: MiIODiagnosticDetail.describe(params)
+        )
         guard let results = response.result, !results.isEmpty else {
             let name = params.first?.did ?? "属性"
             logger.error("❌ [MiIOClient] 写入属性 \(name) 失败: 响应缺少 result")
@@ -451,11 +468,29 @@ actor MiIOClient {
     }
 
     /// 发送命令；首次因网络/握手过期失败时重新握手并仅重试一次，设备明确拒绝或任务取消时不重试。
-    private func send<Param: Encodable & Sendable>(method: String, params: [Param]) async throws -> MiIOResponse {
+    /// 每次命令（含重试后的最终结果）都会写入内存诊断缓冲，仅记录方法、siid/piid、耗时与错误码。
+    private func send<Param: Encodable & Sendable>(
+        method: String,
+        params: [Param],
+        detail: String
+    ) async throws -> MiIOResponse {
+        let startedAt = Date()
+        func record(_ outcome: MiIODiagnosticEntry.Outcome) {
+            let duration = Int((Date().timeIntervalSince(startedAt) * 1000).rounded())
+            MiIODiagnostics.shared.record(
+                MiIODiagnosticEntry(
+                    timestamp: startedAt,
+                    method: method,
+                    detail: detail,
+                    durationMilliseconds: duration,
+                    outcome: outcome
+                )
+            )
+        }
         var lastError: Error?
         for attempt in 0..<2 {
-            try Task.checkCancellation()
             do {
+                try Task.checkCancellation()
                 let activeHandshake = try await ensureHandshake(force: attempt > 0)
                 let reqID = nextRequestID()
                 let request = MiIORequest(id: reqID, method: method, params: params)
@@ -476,10 +511,17 @@ actor MiIOClient {
                     throw MiIOClientError.commandFailed(code: error.code, message: error.message)
                 }
                 logger.debug("📥 [MiIOClient] 成功收到命令响应: method=\(method)")
+                record(.success)
                 return response
             } catch is CancellationError {
+                record(.cancelled)
                 throw CancellationError()
             } catch let clientError as MiIOClientError {
+                if case let .commandFailed(code, message) = clientError {
+                    record(.deviceError(code: code, message: message))
+                } else {
+                    record(.clientError(clientError.errorDescription ?? "未知错误"))
+                }
                 throw clientError
             } catch {
                 lastError = error
@@ -487,7 +529,10 @@ actor MiIOClient {
                 handshake = nil
             }
         }
-        throw lastError ?? DatagramTransportError.timeout
+        let finalError = lastError ?? DatagramTransportError.timeout
+        let message = (finalError as? LocalizedError)?.errorDescription ?? finalError.localizedDescription
+        record(.transportError(message))
+        throw finalError
     }
 
     /// 获取近期握手信息，超过 30 秒或强制刷新时重新握手。
