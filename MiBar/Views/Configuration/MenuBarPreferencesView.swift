@@ -18,39 +18,46 @@ struct MenuBarPreferencesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        Group {
             if showsBackButton {
-                headerBar
-            }
-
-            ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 10) {
-                    thermometerSection
-                    iconSection
-                    delaySection
-                    syncSection
+                VStack(alignment: .leading, spacing: 12) {
+                    headerBar
+                    ScrollView(.vertical, showsIndicators: false) {
+                        sections
+                    }
+                    .frame(maxHeight: 420)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                sections
             }
-            .frame(maxHeight: showsBackButton ? 420 : .infinity)
         }
         .task {
             syncStore.refreshAvailability()
         }
     }
 
+    private var sections: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            thermometerSection
+            iconSection
+            delaySection
+            syncSection
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     // MARK: - Header
 
     private var headerBar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 12) {
             Button {
                 withAnimation { onBack() }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Text(String(localized: "列表"))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -66,7 +73,7 @@ struct MenuBarPreferencesView: View {
             Spacer(minLength: 4)
 
             Text(String(localized: "菜单栏显示与外观"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14.5, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -81,13 +88,13 @@ struct MenuBarPreferencesView: View {
 
     private var thermometerSection: some View {
         sectionCard(title: String(localized: "温湿度摘要"), icon: "thermometer.medium") {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "在菜单栏显示主设备温湿度"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.primary)
                     Text(String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
@@ -102,12 +109,12 @@ struct MenuBarPreferencesView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 Text(String(localized: "摘要格式"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(thermometerStore.configuration.showInMenuBar ? .primary : .secondary)
                 Spacer(minLength: 6)
                 Picker(String(localized: "摘要格式"), selection: Binding(
@@ -128,7 +135,7 @@ struct MenuBarPreferencesView: View {
             }
 
             Text(String(localized: "示例：\(sampleSummary)"))
-                .font(.system(size: 9.5, design: .rounded))
+                .font(.system(size: 10.5, design: .rounded))
                 .foregroundStyle(.tertiary)
         }
     }
@@ -143,9 +150,9 @@ struct MenuBarPreferencesView: View {
 
     private var iconSection: some View {
         sectionCard(title: String(localized: "菜单栏图标"), icon: "lightbulb") {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 Text(String(localized: "图标样式"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 6)
                 Picker(String(localized: "图标样式"), selection: Binding(
@@ -164,9 +171,9 @@ struct MenuBarPreferencesView: View {
                 .frame(width: 170)
             }
 
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 Text(String(localized: "开灯配色"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.primary)
                 Spacer(minLength: 6)
                 HStack(spacing: 4) {
@@ -199,7 +206,7 @@ struct MenuBarPreferencesView: View {
             }
 
             Text(String(localized: "仅影响菜单栏开灯时的图标颜色；关灯时始终跟随系统深浅色。"))
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -209,13 +216,13 @@ struct MenuBarPreferencesView: View {
 
     private var delaySection: some View {
         sectionCard(title: String(localized: "延时关灯"), icon: "timer") {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "在菜单栏显示剩余分钟"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(.primary)
                     Text(String(localized: "延时关灯开启时在图标旁显示剩余时间"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
@@ -227,11 +234,11 @@ struct MenuBarPreferencesView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
             }
 
             Text(String(localized: "延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。"))
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -241,13 +248,13 @@ struct MenuBarPreferencesView: View {
 
     private var syncSection: some View {
         sectionCard(title: String(localized: "跨设备同步"), icon: "icloud") {
-            HStack(spacing: 8) {
+            HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "iCloud 偏好同步"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .font(.system(size: 12.5, weight: .medium))
                         .foregroundStyle(syncStore.isCloudAvailable ? .primary : .secondary)
                     Text(syncStatusText)
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -258,12 +265,12 @@ struct MenuBarPreferencesView: View {
                 ))
                 .labelsHidden()
                 .toggleStyle(.switch)
-                .controlSize(.mini)
+                .controlSize(.small)
                 .disabled(!syncStore.isCloudAvailable)
             }
 
             Text(String(localized: "仅同步菜单栏显示偏好与全局快捷键；不包含台灯 Token、设备 IP、温湿度计密钥与历史数据。"))
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -290,26 +297,26 @@ struct MenuBarPreferencesView: View {
         icon: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             content()
         }
-        .padding(10)
+        .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
     }
 }

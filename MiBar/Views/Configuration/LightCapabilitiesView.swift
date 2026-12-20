@@ -20,11 +20,11 @@ struct LightCapabilitiesView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             headerBar
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     if !store.isConnected {
                         offlineHint
                     }
@@ -46,7 +46,7 @@ struct LightCapabilitiesView: View {
                     }
                 }
             }
-            .frame(maxHeight: 420)
+            .frame(maxHeight: .infinity)
         }
     }
 
@@ -59,9 +59,9 @@ struct LightCapabilitiesView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Text(String(localized: "列表"))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -77,7 +77,7 @@ struct LightCapabilitiesView: View {
             Spacer(minLength: 4)
 
             Text(String(localized: "\(store.displayName) · 专属设置"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14.5, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.85)
@@ -88,7 +88,7 @@ struct LightCapabilitiesView: View {
                 Task { await store.refresh() }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                     .frame(width: 28, height: 28)
                     .background {
@@ -105,9 +105,9 @@ struct LightCapabilitiesView: View {
     private var offlineHint: some View {
         HStack(spacing: 6) {
             Image(systemName: "wifi.slash")
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 11, weight: .semibold))
             Text(String(localized: "台灯未连接，暂时无法读取或修改专属设置"))
-                .font(.system(size: 10.5))
+                .font(.system(size: 11.5))
             Spacer(minLength: 0)
         }
         .foregroundStyle(.orange)
@@ -131,7 +131,7 @@ struct LightCapabilitiesView: View {
                     Task { await store.setGradientTime(off: newValue) }
                 }
                 Text(String(localized: "0–5 秒，步进 0.5 秒；时间越短开关灯变化越迅速。"))
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             } else {
                 missingHint(String(localized: "未读取到渐变时间设置"))
@@ -151,11 +151,11 @@ struct LightCapabilitiesView: View {
         let canIncrease = value < range.upperBound - 0.001
         return HStack(spacing: 6) {
             Text(title)
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(.primary)
             Spacer(minLength: 6)
             Text(String(format: String(localized: "%.1f 秒"), value))
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .frame(minWidth: 48, alignment: .trailing)
@@ -164,7 +164,7 @@ struct LightCapabilitiesView: View {
                     onChange(value - step)
                 } label: {
                     Image(systemName: "minus")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
                 }
@@ -175,7 +175,7 @@ struct LightCapabilitiesView: View {
                     onChange(value + step)
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
                 }
@@ -220,7 +220,7 @@ struct LightCapabilitiesView: View {
                let recycle = store.state.focusRecycleCount {
                 HStack {
                     Text(String(localized: "开启专注模式"))
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.primary)
                     Spacer()
                     Toggle("", isOn: Binding(
@@ -262,7 +262,7 @@ struct LightCapabilitiesView: View {
                     Task { await store.setFocusMode(recycleCount: newValue) }
                 }
                 Text(String(localized: "专注模式由台灯固件执行，本应用仅同步配置。"))
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.tertiary)
             } else {
                 missingHint(String(localized: "未读取到专注模式设置"))
@@ -277,10 +277,10 @@ struct LightCapabilitiesView: View {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(String(localized: "设备端开关（toggle）"))
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.primary)
                     Text(String(localized: "直接发送 miIO action 报文，用于验证固件支持"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 6)
@@ -288,7 +288,7 @@ struct LightCapabilitiesView: View {
                     Task { await store.performDeviceAction(action.id) }
                 } label: {
                     Text(String(localized: "执行"))
-                        .font(.system(size: 10.5, weight: .medium))
+                        .font(.system(size: 11.5, weight: .medium))
                         .foregroundStyle(Color.accentColor)
                         .padding(.horizontal, 10)
                         .padding(.vertical, 5)
@@ -309,7 +309,7 @@ struct LightCapabilitiesView: View {
                 if let enabled = store.state.saveStateEnabled {
                     HStack {
                         Text(String(localized: "保存当前灯光状态"))
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.primary)
                         Spacer()
                         Toggle("", isOn: Binding(
@@ -334,7 +334,7 @@ struct LightCapabilitiesView: View {
                 if let enabled = store.state.doubleClickEnabled, let mode = store.state.doubleClickMode {
                     HStack {
                         Text(String(localized: "启用双击功能"))
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.primary)
                         Spacer()
                         Toggle("", isOn: Binding(
@@ -373,7 +373,7 @@ struct LightCapabilitiesView: View {
                    let rest = store.state.pomodoroBreakMinutes {
                     HStack {
                         Text(String(localized: "启用番茄钟"))
-                            .font(.system(size: 11))
+                            .font(.system(size: 12))
                             .foregroundStyle(.primary)
                         Spacer()
                         Toggle("", isOn: Binding(
@@ -426,11 +426,11 @@ struct LightCapabilitiesView: View {
                 } label: {
                     HStack(spacing: 5) {
                         Text(isCustomModesExpanded ? String(localized: "收起 My Mode 1–\(modes.count)") : String(localized: "编辑 My Mode 1–\(modes.count)"))
-                            .font(.system(size: 11, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(.primary)
                         Spacer()
                         Image(systemName: isCustomModesExpanded ? "chevron.up" : "chevron.down")
-                            .font(.system(size: 9, weight: .semibold))
+                            .font(.system(size: 10, weight: .semibold))
                             .foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
@@ -444,7 +444,7 @@ struct LightCapabilitiesView: View {
                         }
                     }
                     Text(String(localized: "仅保存自定义模式预设值；激活方式待真机验证。"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                 }
             } else {
@@ -456,7 +456,7 @@ struct LightCapabilitiesView: View {
     private func customModeEditor(capability: LightCustomModeCapability, current: LightCustomModeState) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(String(localized: "模式 \(capability.id)"))
-                .font(.system(size: 10.5, weight: .semibold))
+                .font(.system(size: 11.5, weight: .semibold))
                 .foregroundStyle(.secondary)
             stepperRow(
                 title: String(localized: "亮度"),
@@ -498,41 +498,41 @@ struct LightCapabilitiesView: View {
         icon: String,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(title)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             content()
         }
-        .padding(10)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
     }
 
     private func missingHint(_ text: String) -> some View {
         HStack(spacing: 6) {
             Image(systemName: "questionmark.circle")
-                .font(.system(size: 10))
+                .font(.system(size: 11))
             Text(text)
-                .font(.system(size: 10))
+                .font(.system(size: 11))
             Spacer(minLength: 4)
             Button(String(localized: "重试")) {
                 Task { await store.refresh() }
             }
             .buttonStyle(.plain)
-            .font(.system(size: 10, weight: .medium))
+            .font(.system(size: 11, weight: .medium))
             .foregroundStyle(Color.accentColor)
             .disabled(store.isWorking)
         }
@@ -550,11 +550,11 @@ struct LightCapabilitiesView: View {
     ) -> some View {
         HStack(spacing: 6) {
             Text(title)
-                .font(.system(size: 11))
+                .font(.system(size: 12))
                 .foregroundStyle(.primary)
             Spacer(minLength: 6)
             Text(valueText)
-                .font(.system(size: 11, weight: .medium, design: .rounded))
+                .font(.system(size: 12, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .frame(minWidth: 48, alignment: .trailing)
@@ -563,7 +563,7 @@ struct LightCapabilitiesView: View {
                     onChange(max(range.lowerBound, value - step))
                 } label: {
                     Image(systemName: "minus")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
                 }
@@ -574,7 +574,7 @@ struct LightCapabilitiesView: View {
                     onChange(min(range.upperBound, value + step))
                 } label: {
                     Image(systemName: "plus")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(.system(size: 10, weight: .semibold))
                         .frame(width: 22, height: 22)
                         .background(RoundedRectangle(cornerRadius: 5, style: .continuous).fill(Color.primary.opacity(0.06)))
                 }

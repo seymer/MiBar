@@ -33,17 +33,17 @@ struct UsageStatisticsView: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             if showsBackButton {
                 headerBar
             }
 
             ScrollView(.vertical, showsIndicators: false) {
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: 12) {
                     summaryCard
                     daysCard
                     Text(String(localized: "统计基于后台约 5 秒一次的状态同步采样估算，仅记录 MiBar 运行期间且采样间隔不超过 15 秒的连续开灯时段；数据仅供参考。"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -61,9 +61,9 @@ struct UsageStatisticsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 11, weight: .semibold))
+                        .font(.system(size: 12, weight: .semibold))
                     Text(String(localized: "列表"))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 13, weight: .medium))
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -79,7 +79,7 @@ struct UsageStatisticsView: View {
             Spacer(minLength: 4)
 
             Text(String(localized: "台灯使用统计"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 14.5, weight: .semibold))
                 .foregroundStyle(.primary)
                 .lineLimit(1)
 
@@ -99,14 +99,14 @@ struct UsageStatisticsView: View {
             Divider().frame(height: 30)
             summaryItem(title: String(localized: "常用模式"), value: favoriteMode?.title ?? String(localized: "暂无"), icon: "lightbulb.fill")
         }
-        .padding(.vertical, 10)
+        .padding(.vertical, 14)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
     }
 
@@ -114,38 +114,38 @@ struct UsageStatisticsView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .font(.system(size: 9.5, weight: .semibold))
                     .foregroundStyle(.orange)
                 Text(title)
-                    .font(.system(size: 9.5))
+                    .font(.system(size: 10.5))
                     .foregroundStyle(.secondary)
             }
             Text(value)
-                .font(.system(size: 12, weight: .semibold, design: .rounded))
+                .font(.system(size: 13, weight: .semibold, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
         }
-        .padding(.horizontal, 10)
+        .padding(.horizontal, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // MARK: - Recent Days
 
     private var daysCard: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 5) {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 7) {
                 Image(systemName: "chart.bar.xaxis")
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 11.5, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(String(localized: "最近 7 天"))
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Spacer()
                 if weekTotalSeconds == 0 {
                     Text(String(localized: "暂无开灯记录"))
-                        .font(.system(size: 9.5))
+                        .font(.system(size: 10.5))
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -154,25 +154,25 @@ struct UsageStatisticsView: View {
                 dayRow(day, isToday: day.date == todayKey)
             }
         }
-        .padding(10)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
     }
 
     private func dayRow(_ day: LightUsageDay, isToday: Bool) -> some View {
         HStack(spacing: 8) {
             Text(isToday ? String(localized: "今天") : String(day.date.suffix(5)))
-                .font(.system(size: 10, weight: isToday ? .semibold : .regular, design: .rounded))
+                .font(.system(size: 11, weight: isToday ? .semibold : .regular, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(isToday ? .primary : .secondary)
-                .frame(width: 34, alignment: .leading)
+                .frame(width: 40, alignment: .leading)
 
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
@@ -189,17 +189,17 @@ struct UsageStatisticsView: View {
                         .frame(width: barWidth(day: day, totalWidth: proxy.size.width))
                 }
             }
-            .frame(height: 6)
+            .frame(height: 7)
 
             Text(LightUsageFormat.durationText(seconds: day.onSeconds))
-                .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                .font(.system(size: 10.5, weight: .medium, design: .rounded))
                 .monospacedDigit()
                 .foregroundStyle(day.onSeconds > 0 ? .primary : .tertiary)
-                .frame(width: 86, alignment: .trailing)
+                .frame(width: 96, alignment: .trailing)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
         }
-        .frame(height: 18)
+        .frame(height: 22)
     }
 
     private func barWidth(day: LightUsageDay, totalWidth: CGFloat) -> CGFloat {

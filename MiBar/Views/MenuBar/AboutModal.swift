@@ -138,11 +138,13 @@ struct AboutModal: View {
                 }
 
                 // Close button
-                Button(String(localized: "完成"), action: onDismiss)
-                    .keyboardShortcut(.cancelAction)
-                    .buttonStyle(MiBarPrimaryButtonStyle())
-                    .frame(height: 32)
-                    .padding(.top, 2)
+                Button(action: onDismiss) {
+                    Text(String(localized: "完成"))
+                        .frame(maxWidth: .infinity)
+                }
+                .keyboardShortcut(.cancelAction)
+                .buttonStyle(MiBarPrimaryButtonStyle())
+                .padding(.top, 2)
             }
             .padding(20)
             .frame(maxWidth: .infinity)

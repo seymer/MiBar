@@ -29,25 +29,21 @@ struct CloudImportView: View {
     }
 
     var body: some View {
-        ScrollView(.vertical) {
-            VStack(alignment: .leading, spacing: 14) {
-                SettingsPageHeader(title: headerTitle, subtitle: String(localized: "米家扫码为临时会话，不保留账号密码"), onBack: onBack)
+        SettingsPageContainer {
+            SettingsPageHeader(title: headerTitle, subtitle: String(localized: "米家扫码为临时会话，不保留账号密码"), onBack: onBack)
 
-                if isChoosingMethod {
-                    methodSelectionSection
-                } else {
-                    if !hasDiscoveredItems {
-                        qrCodeSection
-                    }
-                    loginStatusSection
-                    if hasDiscoveredItems {
-                        candidatesSelectionList
-                    }
-                    bottomActionSection
+            if isChoosingMethod {
+                methodSelectionSection
+            } else {
+                if !hasDiscoveredItems {
+                    qrCodeSection
                 }
+                loginStatusSection
+                if hasDiscoveredItems {
+                    candidatesSelectionList
+                }
+                bottomActionSection
             }
-            .frame(maxWidth: 640, alignment: .leading)
-            .padding(20)
         }
         .onDisappear {
             if cloud.isCloudLoginActive && !cloud.isWaitingExternalBrowserLogin {
@@ -59,7 +55,7 @@ struct CloudImportView: View {
     // MARK: - Method Selection
 
     private var methodSelectionSection: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             methodOptionButton(
                 icon: "keyboard",
                 title: String(localized: "手动输入 IP / Token"),
@@ -86,44 +82,44 @@ struct CloudImportView: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 ZStack {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    RoundedRectangle(cornerRadius: 9, style: .continuous)
                         .fill(Color.accentColor.opacity(0.10))
-                        .frame(width: 34, height: 34)
+                        .frame(width: 38, height: 38)
                     Image(systemName: icon)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(Color.accentColor)
                 }
 
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 12.5, weight: .semibold))
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(.primary)
                     Text(subtitle)
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
-                Spacer(minLength: 4)
+                Spacer(minLength: 6)
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: 10.5, weight: .semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 12)
             .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(Color.primary.opacity(0.04))
             }
             .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
             }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
         .buttonStyle(.plain)
     }
@@ -134,28 +130,28 @@ struct CloudImportView: View {
     private var qrCodeSection: some View {
         if let imageData = cloud.qrImageData,
            let image = NSImage(data: imageData) {
-            VStack(spacing: 6) {
+            VStack(spacing: 8) {
                 Image(nsImage: image)
                     .resizable()
                     .interpolation(.none)
-                    .frame(width: 150, height: 150)
-                    .padding(8)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .frame(width: 160, height: 160)
+                    .padding(10)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
                     .shadow(color: .black.opacity(0.12), radius: 8, y: 2)
 
                 Text(String(localized: "请使用米家 App 扫码并确认登录"))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 12.5, weight: .medium))
                 Text(String(localized: "系统将自动读取你名下的台灯与温湿度计密钥"))
-                    .font(.system(size: 10))
+                    .font(.system(size: 11))
                     .foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 6)
+            .padding(.vertical, 8)
         } else if cloud.isCloudLoginActive {
             HStack(spacing: 8) {
                 ProgressView().controlSize(.small)
                 Text(cloud.qrLoginURL == nil ? String(localized: "正在向小米申请二维码…") : String(localized: "授权成功，正在读取账号下的设备…"))
-                    .font(.system(size: 11))
+                    .font(.system(size: 12))
                     .foregroundStyle(.secondary)
             }
         }
@@ -166,22 +162,22 @@ struct CloudImportView: View {
     @ViewBuilder
     private var loginStatusSection: some View {
         if !cloud.cloudLoginStatus.isEmpty {
-            HStack(alignment: .top, spacing: 6) {
+            HStack(alignment: .top, spacing: 8) {
                 if cloud.isCloudLoginActive && cloud.qrImageData == nil {
                     ProgressView().controlSize(.small).padding(.top, 1)
                 } else if cloud.isCloudLoginActive {
                     Image(systemName: "qrcode.viewfinder")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .padding(.top, 1)
                 } else {
                     Image(systemName: "info.circle")
-                        .font(.system(size: 11))
+                        .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                         .padding(.top, 1)
                 }
                 Text(cloud.cloudLoginStatus)
-                    .font(.system(size: 11))
+                    .font(.system(size: 11.5))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -191,32 +187,33 @@ struct CloudImportView: View {
     // MARK: - Candidates
 
     private var candidatesSelectionList: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: 12) {
             Text(String(localized: "请选择需要添加的设备："))
-                .font(.system(size: 11.5, weight: .semibold))
+                .font(.system(size: 13, weight: .semibold))
 
             if !cloud.cloudDevices.isEmpty {
                 Text(String(localized: "台灯"))
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 ForEach(cloud.cloudDevices) { light in
                     let existing = manager.lamps.first(where: { $0.host == light.localIP && $0.isConfigured })
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: "lightbulb.2.fill")
+                            .font(.system(size: 13))
                             .foregroundStyle(.yellow)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: 2) {
                             Text(light.name)
-                                .font(.system(size: 11.5, weight: .medium))
+                                .font(.system(size: 12.5, weight: .medium))
                                 .lineLimit(1)
                             Text(light.localIP.isEmpty ? String(localized: "由米家云端提供") : light.localIP)
-                                .font(.system(size: 9.5))
+                                .font(.system(size: 10.5))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
                         if existing != nil {
                             Text(String(localized: "已添加"))
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         } else {
                             Button(String(localized: "添加")) {
@@ -230,38 +227,40 @@ struct CloudImportView: View {
                             .controlSize(.small)
                         }
                     }
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.04)))
                 }
             }
 
             if !cloud.scannedCloudThermometers.isEmpty {
                 Text(String(localized: "温湿度计"))
-                    .font(.system(size: 10.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium))
                     .foregroundStyle(.secondary)
                 ForEach(cloud.scannedCloudThermometers) { record in
                     let isAdded = thermometerStore.devices.contains(where: { $0.normalizedMAC == record.normalizedMAC })
-                    HStack(spacing: 8) {
+                    HStack(spacing: 10) {
                         Image(systemName: "thermometer.medium")
+                            .font(.system(size: 13))
                             .foregroundStyle(.cyan)
-                        VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 4) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack(spacing: 5) {
                                 Text(record.name)
-                                    .font(.system(size: 11.5, weight: .medium))
+                                    .font(.system(size: 12.5, weight: .medium))
                                     .lineLimit(1)
                                 Text(record.modelType.shortName)
-                                    .font(.system(size: 9))
+                                    .font(.system(size: 10))
                                     .foregroundStyle(.secondary)
                             }
                             Text("MAC: \(record.formattedMAC)")
-                                .font(.system(size: 9.5, design: .monospaced))
+                                .font(.system(size: 10.5, design: .monospaced))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(1)
                         }
-                        Spacer()
+                        Spacer(minLength: 8)
                         if isAdded {
                             Text(String(localized: "已添加"))
-                                .font(.system(size: 10))
+                                .font(.system(size: 11))
                                 .foregroundStyle(.secondary)
                         } else {
                             Button(String(localized: "添加")) {
@@ -271,8 +270,9 @@ struct CloudImportView: View {
                             .controlSize(.small)
                         }
                     }
-                    .padding(8)
-                    .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.04)))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 10)
+                    .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.primary.opacity(0.04)))
                 }
             }
         }
@@ -281,9 +281,9 @@ struct CloudImportView: View {
     // MARK: - Bottom Actions
 
     private var bottomActionSection: some View {
-        VStack(spacing: 8) {
+        VStack(alignment: .leading, spacing: 10) {
             if cloud.isCloudLoginActive {
-                HStack(spacing: 8) {
+                HStack(spacing: 10) {
                     if let loginURL = cloud.qrLoginURL, cloud.qrImageData != nil {
                         Button {
                             cloud.markExternalBrowserLoginOpened()
@@ -292,12 +292,14 @@ struct CloudImportView: View {
                             Label(String(localized: "浏览器打开"), systemImage: "safari")
                         }
                         .buttonStyle(MiBarSecondaryButtonStyle())
+                        .controlSize(.small)
                     }
 
                     Button(String(localized: "取消")) {
                         cloud.cancelCloudQRLogin(silent: true)
                     }
                     .buttonStyle(MiBarSecondaryButtonStyle())
+                    .controlSize(.small)
                 }
             } else if !hasDiscoveredItems {
                 Button {
@@ -306,6 +308,7 @@ struct CloudImportView: View {
                     Label(String(localized: "重新扫码"), systemImage: "qrcode.viewfinder")
                 }
                 .buttonStyle(MiBarPrimaryButtonStyle())
+                .controlSize(.small)
 
                 Button {
                     cloud.cancelCloudQRLogin(silent: true)
@@ -314,6 +317,7 @@ struct CloudImportView: View {
                     Label(String(localized: "手动输入 IP / Token（本地直连）"), systemImage: "keyboard")
                 }
                 .buttonStyle(MiBarSecondaryButtonStyle())
+                .controlSize(.small)
             }
         }
     }

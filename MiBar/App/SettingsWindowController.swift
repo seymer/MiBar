@@ -102,7 +102,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             newWindow.title = String(localized: "MiBar 设置")
             newWindow.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             newWindow.setContentSize(NSSize(width: 880, height: 600))
-            newWindow.minSize = NSSize(width: 760, height: 520)
+            newWindow.minSize = NSSize(width: 780, height: 540)
             newWindow.isReleasedWhenClosed = false
             newWindow.delegate = self
             newWindow.center()

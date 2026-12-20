@@ -33,8 +33,8 @@ struct LightMenuView: View {
             }
         }
         .padding(.horizontal, 16)
-        .padding(.top, 15)
-        .padding(.bottom, 10)
+        .padding(.top, 16)
+        .padding(.bottom, 12)
         .frame(width: MenuBarWindowSizing.menuWidth)
         .fixedSize(horizontal: false, vertical: true)
         .overlay {
@@ -61,7 +61,7 @@ struct LightMenuView: View {
     // MARK: - Onboarding
 
     private var onboardingView: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             Image(systemName: "lightbulb")
                 .font(.system(size: 30, weight: .regular))
                 .foregroundStyle(.orange)
@@ -97,7 +97,7 @@ struct LightMenuView: View {
     // MARK: - Main Control View
 
     private func mainControlView(store: LightStore) -> some View {
-        VStack(spacing: 10) {
+        VStack(spacing: 12) {
             if manager.lamps.count > 1 || !manager.groups.isEmpty {
                 switcherBar
             }
@@ -154,8 +154,8 @@ struct LightMenuView: View {
                                     .foregroundStyle(isSelected ? .primary : .secondary)
                                     .lineLimit(1)
                             }
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 3)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 4)
                             .background {
                                 Capsule(style: .continuous)
                                     .fill(isSelected ? Color.primary.opacity(0.10) : Color.clear)
@@ -213,8 +213,8 @@ struct LightMenuView: View {
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
+                        .padding(.horizontal, 9)
+                        .padding(.vertical, 5)
                         .background {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
                                 .fill(.ultraThinMaterial)

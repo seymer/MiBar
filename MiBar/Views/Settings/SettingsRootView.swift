@@ -1,6 +1,16 @@
 import AppKit
 import SwiftUI
 
+/// 设置窗口统一的间距与尺寸规范。
+enum SettingsMetrics {
+    static let pagePadding: CGFloat = 24
+    static let sectionSpacing: CGFloat = 18
+    static let cardPadding: CGFloat = 16
+    static let cardSpacing: CGFloat = 12
+    static let rowSpacing: CGFloat = 10
+    static let maxContentWidth: CGFloat = 680
+}
+
 /// 设置窗口根视图：左侧分页侧边栏 + 右侧内容区。
 struct SettingsRootView: View {
     @Bindable var manager: LampManager
@@ -10,63 +20,46 @@ struct SettingsRootView: View {
     var body: some View {
         HStack(spacing: 0) {
             sidebar
-                .frame(width: 190)
+                .frame(width: 200)
             Divider()
             detail
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: 780, minHeight: 540)
         .background(Color(nsColor: .windowBackgroundColor))
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(.orange)
                 Text("MiBar")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: 14, weight: .semibold))
                 Spacer()
             }
-            .padding(.horizontal, 10)
-            .padding(.top, 14)
-            .padding(.bottom, 10)
+            .padding(.horizontal, 14)
+            .padding(.top, 16)
+            .padding(.bottom, 12)
 
             ForEach(SettingsTab.allCases) { tab in
-                let isSelected = router.selectedTab == tab
-                Button {
+                SettingsSidebarItem(
+                    tab: tab,
+                    isSelected: router.selectedTab == tab
+                ) {
                     router.selectedTab = tab
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: tab.icon)
-                            .font(.system(size: 12, weight: .medium))
-                            .frame(width: 18)
-                            .foregroundStyle(isSelected ? Color.accentColor : .secondary)
-                        Text(tab.title)
-                            .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-                            .foregroundStyle(.primary)
-                        Spacer()
-                    }
-                    .padding(.horizontal, 8)
-                    .frame(height: 30)
-                    .background {
-                        RoundedRectangle(cornerRadius: 7, style: .continuous)
-                            .fill(isSelected ? Color.accentColor.opacity(0.14) : Color.clear)
-                    }
-                    .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 }
-                .buttonStyle(.plain)
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 10)
             }
 
             Spacer()
 
             Text(String(localized: "版本 \(appVersion)"))
-                .font(.system(size: 9.5))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.tertiary)
-                .padding(.horizontal, 14)
-                .padding(.bottom, 12)
+                .padding(.horizontal, 16)
+                .padding(.bottom, 14)
         }
         .background(Color.primary.opacity(0.025))
     }
@@ -81,15 +74,13 @@ struct SettingsRootView: View {
         case .general:
             GeneralSettingsView()
         case .appearance:
-            ScrollView(.vertical) {
+            SettingsPageContainer {
                 MenuBarPreferencesView(
                     thermometerStore: thermometerStore,
                     preferencesStore: .shared,
                     onBack: {},
                     showsBackButton: false
                 )
-                .frame(maxWidth: 640, alignment: .leading)
-                .padding(20)
             }
         case .lamps:
             LampsSettingsView(manager: manager, thermometerStore: thermometerStore)
@@ -105,6 +96,63 @@ struct SettingsRootView: View {
     }
 }
 
+/// 侧边栏分页按钮（带悬停反馈）。
+private struct SettingsSidebarItem: View {
+    let tab: SettingsTab
+    let isSelected: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 9) {
+                Image(systemName: tab.icon)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .frame(width: 18)
+                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                Text(tab.title)
+                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 32)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(
+                        isSelected
+                            ? Color.accentColor.opacity(0.14)
+                            : (isHovered ? Color.primary.opacity(0.055) : Color.clear)
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.1)) {
+                isHovered = hovering
+            }
+        }
+    }
+}
+
+/// 设置页统一滚动容器：统一页边距与最大内容宽度。
+struct SettingsPageContainer<Content: View>: View {
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        ScrollView(.vertical) {
+            VStack(alignment: .leading, spacing: SettingsMetrics.sectionSpacing) {
+                content
+            }
+            .frame(maxWidth: SettingsMetrics.maxContentWidth, alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(SettingsMetrics.pagePadding)
+        }
+    }
+}
+
 /// 设置页通用卡片容器。
 struct SettingsCard<Content: View>: View {
     let title: String
@@ -112,25 +160,25 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 6) {
+        VStack(alignment: .leading, spacing: SettingsMetrics.cardSpacing) {
+            HStack(spacing: 7) {
                 Image(systemName: icon)
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(.secondary)
                 Text(title)
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 12.5, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
             content
         }
-        .padding(14)
+        .padding(SettingsMetrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.primary.opacity(0.04))
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 11, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
     }
@@ -144,7 +192,7 @@ struct SettingsPageHeader<Actions: View>: View {
     @ViewBuilder var actions: Actions
 
     var body: some View {
-        HStack(alignment: .center, spacing: 8) {
+        HStack(alignment: .center, spacing: 10) {
             if let onBack {
                 Button {
                     onBack()
@@ -156,8 +204,8 @@ struct SettingsPageHeader<Actions: View>: View {
                             .font(.system(size: 12, weight: .medium))
                     }
                     .foregroundStyle(.primary)
-                    .padding(.horizontal, 7)
-                    .frame(height: 28)
+                    .padding(.horizontal, 9)
+                    .frame(height: 30)
                     .background {
                         RoundedRectangle(cornerRadius: 7, style: .continuous)
                             .fill(Color.primary.opacity(0.05))
@@ -166,20 +214,22 @@ struct SettingsPageHeader<Actions: View>: View {
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 15, weight: .semibold))
+                    .font(.system(size: 17, weight: .semibold))
                     .foregroundStyle(.primary)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 10.5))
+                        .font(.system(size: 11.5))
                         .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
-            Spacer(minLength: 8)
+            Spacer(minLength: 12)
             actions
         }
+        .padding(.bottom, 2)
     }
 }
 
