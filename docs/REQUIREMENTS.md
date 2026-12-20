@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.2（2026-12-20）
+> 版本：v1.3（2026-12-20）
 > 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 
@@ -18,7 +18,7 @@
 
 ---
 
-## 2. 已实现功能清单（截至 commit `45750c2`）
+## 2. 已实现功能清单（截至 M3）
 
 ### 2.1 设备接入与配置
 
@@ -30,9 +30,9 @@
 | 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `UnifiedScanImportView`、`UnifiedDeviceListView` |
 | 手动添加 IP + Token | ✅ | `LightDetailView`、`LightStore.saveConfiguration` |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
-| 仅支持 `xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers` |
+| 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配 |
 | IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设备页「IP 自动发现」；后台失败 3 次自动限频查找 |
-| 更多型号自动适配 | ❌ | 型号能力仍为手写 profile |
+| 更多型号自动适配 | ✅ | `MiIOSpecService` / `MiIOSpecParser`：在线解析 miot-spec.org 规格生成通用 `LightProfile`（基础属性位置、色温范围、模式、延时、toggle 动作），本地缓存 + 离线回退；失败回退基础 light 服务并提示 |
 
 ### 2.2 台灯控制
 
@@ -90,6 +90,7 @@
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
 | 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
+| MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
 | 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（95 项）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ❌ | 未实现 |
 | 桌面小组件 / 控制中心 | ❌ | 未实现 |
@@ -108,6 +109,8 @@
 - lamp22 vendor 属性（`save-state`、双击、番茄钟、自定义模式）规格注释与实际固件语义可能不一致，读取容错、写入失败自动回滚；需真机逐项确认。
 - lamp22 自定义模式仅支持读写预设值，激活方式（写 `scene-mode` 还是 `apply-scene` action）待真机确认；长按配置语义不明确，暂缓。
 - lamp22 自由模式仍为 `nil`，手动调光不会自动切回自由模式（vendor `scene-mode` 待真机确认）。
+- 动态规格适配依赖公开的 miot-spec.org 服务：服务不可用、型号未收录或非标准灯具时回退基础 light 服务（siid 2 / piid 1-3），仅保证开关/亮度/色温；通用解析暂不识别 vendor 专属能力与渐变时间等扩展属性。
+- 云扫码列表按米家灯具命名约定（型号包含 `.light.`）筛选候选，极端命名的新品类可能需要手动添加；动态型号尚未真机验证全部模式/延时写入行为。
 
 ---
 
@@ -191,7 +194,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 
 **风险**：lamp22 vendor 属性规格注释与实际固件语义可能不一致，所有写入需先读取确认、失败回滚并记录日志；未真机验证的能力不放进主流程。
 
-### P3 更多型号自动适配
+### P3 更多型号自动适配（✅ 已完成，M3）
+
+> 状态：已完成。新增 `MiIOSpecService.swift`（`MiIOSpecParser` + `MiIOSpecCache` + `MiIOSpecService`）：解析 `{"instances":[...]}` 索引与实例规格，按 URN 名称匹配 `service:light` / `service:delay` 属性，生成通用 `LightProfile`（含基础属性 siid/piid、色温范围、模式与自由模式、延时与 toggle 动作）；`MiIOClient` 基础属性改为读取 profile 位置；`LightStore` 在型号识别后解析规格并重读状态，失败回退基础 profile 并在设备页提示「部分功能不可用」+ 重试；云扫码按灯具命名约定放宽候选；`LightProfile` 全量 Codable 并缓存到 Application Support（索引 7 天、profile 30 天，过期缓存离线回退）。已用真实 miot-spec 数据核对解析结果。待真机验证未知型号控制。
 
 **目标**：新增台灯型号不再改代码，至少能自动获得基础控制（开关/亮度/色温/模式/延时）。
 
@@ -246,11 +251,11 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | :-- | :-- | :-- |
 | ✅ M1 | P0 工程底座 + P1 IP 自动发现/引导 | 单飞与测试通过；IP 变化后 2 秒内自动找回；离线有引导（commit `8b878c6`） |
 | ✅ M2 | P2 lamp38 + lamp22 专属能力 | 设备页按型号显示并可读写，读取失败提示与写入回滚；真机语义验证待逐项确认 |
-| **M3（下一步）** | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制 |
-| M4 | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出 |
+| ✅ M3 | P3 更多型号自动适配 | 未知型号可解析规格并完成基础控制；解析失败回退基础服务并提示（139 项测试通过） |
+| **M4（下一步）** | P4 体验与状态反馈 | 延时通知、右键菜单、诊断、菜单栏定制、统计导出 |
 | M5 | P5 长期项 | 小组件、i18n、偏好同步、发布自动化 |
 
-**决定**：M1、M2 已完成。下一步执行 **M3（P3 更多型号自动适配）**：新增 `MiIOSpecService` 在线解析 miot-spec 并缓存，让未内置型号至少获得基础控制。
+**决定**：M1、M2、M3 已完成。下一步执行 **M4（P4 体验与状态反馈）**。
 
 ---
 
@@ -272,3 +277,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-20 | v1.0 | 初版：盘点已实现/未实现功能，确定 P0–P5 路线与 M1 起步 |
 | 2026-12-20 | v1.1 | M1 完成：P0 工程底座（单飞、能力扩展、测试、CI、签名脚本）与 P1 IP 自动发现/离线引导已实现 |
 | 2026-12-20 | v1.2 | M2 完成：P2 型号专属能力（lamp38 渐变/上电/专注/toggle 动作，lamp22 断电记忆/双击/番茄钟/自定义模式）读写与设置页落地，测试扩至 95 项 |
+| 2026-12-20 | v1.3 | M3 完成：P3 更多型号自动适配（MiIOSpecService 解析 miot-spec、动态 profile、基础属性泛化、缓存与离线回退、云扫码放宽），测试扩至 139 项 |

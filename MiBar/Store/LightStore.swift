@@ -37,6 +37,10 @@ final class LightStore {
     var isCloudLoginActive = false
     var isWaitingExternalBrowserLogin = false
     private(set) var isDiscovering = false
+    /// 动态解析得到的型号能力描述（内置型号为 nil）。
+    private var resolvedProfile: LightProfile?
+    /// 型号规格解析失败时的提示文案；成功或内置型号时为 nil。
+    private(set) var profileResolutionNotice: String?
     var onThermometerDiscovered: (@MainActor (XiaomiCloudDevice, String) -> Void)?
     var onCloudThermometersDiscovered: (@MainActor ([CloudThermometerRecord]) -> Void)?
 
@@ -96,9 +100,9 @@ final class LightStore {
         LightHardwareModel.displayName(for: model)
     }
 
-    /// 当前型号的能力描述（色温范围、官方模式、延时关灯）。
+    /// 当前型号的能力描述（色温范围、官方模式、延时关灯、型号专属能力）。
     var profile: LightProfile {
-        LightHardwareModel.profile(for: model)
+        resolvedProfile ?? LightHardwareModel.profile(for: model)
     }
 
     /// 当前型号支持的色温范围。
@@ -197,6 +201,7 @@ final class LightStore {
             isWorking = false
             activeOperations = 0
             state = LightState()
+            resetResolvedProfile()
             lastRefreshAt = .distantPast
             statusText = "尚未连接"
             host = normalizedHost
@@ -221,6 +226,7 @@ final class LightStore {
         }
 
         let previousHost = host
+        let previousModel = model
         host = normalizedHost
         tokenHex = normalizedToken
         if let rawModel {
@@ -230,6 +236,9 @@ final class LightStore {
         } else if previousHost != normalizedHost {
             model = ""
             LocalConfigStore.deleteDeviceModel()
+        }
+        if model != previousModel {
+            resetResolvedProfile()
         }
 
         let newClient = try MiIOClient(host: normalizedHost, tokenHex: normalizedToken)
@@ -260,6 +269,7 @@ final class LightStore {
         isWorking = false
         activeOperations = 0
         state = LightState()
+        resetResolvedProfile()
         isEditingConfiguration = true
         targetDetailDeviceMAC = nil
         cloudLoginStatus = ""
@@ -273,7 +283,7 @@ final class LightStore {
 
     /// 导入用户选中的灯具 IP/token 并交给现有配置流程保存。
     func importCloudDevice(_ device: XiaomiCloudDevice) async {
-        guard LightHardwareModel.supportedIdentifiers.contains(device.model) else { return }
+        guard device.isLight || LightHardwareModel.supportedIdentifiers.contains(device.model) else { return }
         logger.info("📥 [LightStore] 导入云端灯具: name=\(device.name), model=\(device.model), IP=\(device.localIP)")
         qrImageData = nil
         qrLoginURL = nil
@@ -291,6 +301,7 @@ final class LightStore {
             isWorking = false
             activeOperations = 0
             state = LightState()
+            resetResolvedProfile()
             lastRefreshAt = .distantPast
             statusText = "请先填写设备配置"
             host = normalizedIP
@@ -387,6 +398,16 @@ final class LightStore {
         logger.info("🔄 [LightStore] 开始刷新台灯状态...")
         beginOperation(message: "正在连接…")
         defer { endOperation() }
+        // 首次连接先识别型号，动态型号再解析规格，确保后续读取使用正确的 siid/piid 与能力。
+        if model.isEmpty {
+            await detectModelIfNeeded(using: client)
+        }
+        if !model.isEmpty,
+           !LightHardwareModel.isBuiltInModel(model),
+           resolvedProfile == nil,
+           MiIOSpecCache.shared.cachedProfile(for: model) == nil {
+            await ensureProfileResolved(forceRefresh: false)
+        }
         do {
             let requestedProfile = profile
             let hasKnownModel = !model.isEmpty
@@ -400,14 +421,6 @@ final class LightStore {
             isConnected = true
             statusText = "已通过局域网连接"
             logger.info("✅ [LightStore] 台灯连接成功并已同步状态")
-            if model.isEmpty {
-                await detectModelIfNeeded(using: client)
-                // 首次识别出型号后补读模式、延时关灯等型号相关属性。
-                if !model.isEmpty, profile.supportsModes || profile.supportsDelayOff,
-                   let enriched = try? await client.getState(profile: profile) {
-                    state = enriched
-                }
-            }
             syncDelayRefreshTask()
         } catch {
             logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
@@ -424,11 +437,62 @@ final class LightStore {
             guard self.client === client else { return }
             let detected = info.model?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
             guard !detected.isEmpty else { return }
+            if model != detected {
+                resetResolvedProfile()
+            }
             model = detected
             LocalConfigStore.saveDeviceModel(detected)
             logger.info("🏷️ [LightStore] 已识别台灯型号: \(detected), 显示名称: \(self.displayName)")
         } catch {
             logger.warning("⚠️ [LightStore] 读取台灯型号失败，保留默认名称: \(error.localizedDescription)")
+        }
+    }
+
+    // MARK: - 型号规格解析
+
+    /// 清空动态解析的 profile 与提示（型号/配置变化时调用）。
+    private func resetResolvedProfile() {
+        resolvedProfile = nil
+        profileResolutionNotice = nil
+    }
+
+    /// 确保当前型号的 profile 已解析：内置型号直接使用内置能力，其他型号优先读缓存，否则在线解析。
+    private func ensureProfileResolved(forceRefresh: Bool) async {
+        let normalizedModel = LightHardwareModel.normalize(model)
+        guard !normalizedModel.isEmpty else { return }
+        if LightHardwareModel.isBuiltInModel(normalizedModel) {
+            resolvedProfile = nil
+            profileResolutionNotice = nil
+            return
+        }
+        if !forceRefresh, let cached = MiIOSpecCache.shared.cachedProfile(for: normalizedModel) {
+            resolvedProfile = cached
+            profileResolutionNotice = nil
+            return
+        }
+        do {
+            let resolved = try await MiIOSpecService.shared.resolveProfile(
+                for: normalizedModel,
+                forceRefresh: forceRefresh
+            )
+            guard LightHardwareModel.normalize(model) == normalizedModel else { return }
+            resolvedProfile = resolved.profile
+            profileResolutionNotice = nil
+            logger.info("🧩 [LightStore] 已解析型号规格: model=\(normalizedModel), 来源=\(resolved.fromCache ? "缓存" : "在线"), 模式数=\(resolved.profile.modes.count), 延时=\(resolved.profile.supportsDelayOff)")
+        } catch {
+            guard LightHardwareModel.normalize(model) == normalizedModel else { return }
+            resolvedProfile = nil
+            profileResolutionNotice = "未获取到该型号的 MIoT 规格，部分功能不可用（仅支持开关/亮度/色温）"
+            logger.warning("⚠️ [LightStore] 解析型号规格失败: model=\(normalizedModel), \(error.localizedDescription)")
+        }
+    }
+
+    /// 手动重试解析当前型号规格；成功后刷新状态以补齐模式/延时等属性。
+    func retryProfileResolution() async {
+        guard isConfigured, client != nil else { return }
+        await ensureProfileResolved(forceRefresh: true)
+        if resolvedProfile != nil {
+            await refresh()
         }
     }
 
@@ -438,7 +502,7 @@ final class LightStore {
         beginOperation(message: isOn ? "正在开灯…" : "正在关灯…")
         defer { endOperation() }
         do {
-            try await client.setPower(isOn)
+            try await client.setPower(isOn, profile: profile)
             state.isOn = isOn
             isConnected = true
             lastRefreshAt = Date()
@@ -519,7 +583,7 @@ final class LightStore {
             var didTurnOn = false
             do {
                 if needsPowerOn {
-                    try await client.setPower(true)
+                    try await client.setPower(true, profile: self.profile)
                     didTurnOn = true
                 }
                 try await client.setMode(value, profile: self.profile)
@@ -1092,6 +1156,7 @@ final class LightStore {
         activeOperations = 0
         lastRefreshAt = .distantPast
         state = LightState()
+        resetResolvedProfile()
         statusText = "未配置"
         logger.info("🗑️ [LightStore] 已移除台灯设备配置")
     }
@@ -1134,8 +1199,9 @@ final class LightStore {
             let devices = try await cloudClient.fetchDevices(using: cloudSession)
             guard generation == cloudLoginGeneration else { return }
 
+            // 不再限定两个内置型号：按米家灯具命名约定筛选候选，添加时再解析 MIoT 规格适配。
             let lightBars = devices.filter {
-                LightHardwareModel.supportedIdentifiers.contains($0.model)
+                $0.isLight
                     && Data(hexString: $0.token)?.count == 16
             }
             let reachableLights = lightBars.filter { !$0.localIP.isEmpty }

@@ -13,11 +13,13 @@ xcrun swiftc -swift-version 6 \
   MiBar/Utilities/DataExtensions.swift \
   MiBar/Models/LightModels.swift \
   MiBar/Models/HotKeyShortcut.swift \
+  MiBar/Models/XiaomiCloudModels.swift \
   MiBar/Services/MiIO/MiIOCrypto.swift \
   MiBar/Services/MiIO/MiIOPacket.swift \
   MiBar/Services/MiIO/DatagramTransport.swift \
   MiBar/Services/MiIO/MiIOClient.swift \
   MiBar/Services/MiIO/MiIODeviceDiscovery.swift \
+  MiBar/Services/MiIO/MiIOSpecService.swift \
   Tests/CoreTests.swift \
   -o "$BINARY"
 

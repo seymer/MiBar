@@ -94,9 +94,9 @@ actor MiIOClient {
     private func fetchState(profile: LightProfile) async throws -> LightState {
         logger.debug("🔄 [MiIOClient] 正在获取台灯状态 (get_properties)...")
         var params: [MiIOPropertyParameter] = [
-            .init(did: "power", siid: 2, piid: 1, value: nil),
-            .init(did: "brightness", siid: 2, piid: 2, value: nil),
-            .init(did: "color-temperature", siid: 2, piid: 3, value: nil),
+            .init(did: "power", siid: profile.powerSiid, piid: profile.powerPiid, value: nil),
+            .init(did: "brightness", siid: profile.brightnessSiid, piid: profile.brightnessPiid, value: nil),
+            .init(did: "color-temperature", siid: profile.temperatureSiid, piid: profile.temperaturePiid, value: nil),
         ]
         if let modePiid = profile.modePiid {
             params.append(.init(did: "mode", siid: profile.modeSiid, piid: modePiid, value: nil))
@@ -141,9 +141,9 @@ actor MiIOClient {
             }
         }
         let response = try await send(method: "get_properties", params: params)
-        let isOn = try propertyValue(in: response, siid: 2, piid: 1, name: "开关").boolValue
-        let brightness = try propertyValue(in: response, siid: 2, piid: 2, name: "亮度").intValue
-        let colorTemperature = try propertyValue(in: response, siid: 2, piid: 3, name: "色温").intValue
+        let isOn = try propertyValue(in: response, siid: profile.powerSiid, piid: profile.powerPiid, name: "开关").boolValue
+        let brightness = try propertyValue(in: response, siid: profile.brightnessSiid, piid: profile.brightnessPiid, name: "亮度").intValue
+        let colorTemperature = try propertyValue(in: response, siid: profile.temperatureSiid, piid: profile.temperaturePiid, name: "色温").intValue
         guard let isOn, let brightness, let colorTemperature else {
             logger.error("❌ [MiIOClient] 属性类型不匹配: isOn=\(String(describing: isOn)), brightness=\(String(describing: brightness)), colorTemp=\(String(describing: colorTemperature))")
             throw MiIOClientError.propertyMissing("状态类型不匹配")
@@ -251,9 +251,9 @@ actor MiIOClient {
     }
 
     /// 设置台灯电源状态。
-    func setPower(_ isOn: Bool) async throws {
+    func setPower(_ isOn: Bool, profile: LightProfile) async throws {
         logger.info("⚡️ [MiIOClient] 设置电源: \(isOn ? "开启" : "关闭")")
-        try await setProperty(did: "set-power", piid: 1, value: .bool(isOn))
+        try await setProperty(did: "set-power", siid: profile.powerSiid, piid: profile.powerPiid, value: .bool(isOn))
     }
 
     /// 设置 1 到 100 的台灯亮度；`resetMode` 为真时在同一次请求中切回自由调节模式，避免设备停留在固定模式。
@@ -265,7 +265,7 @@ actor MiIOClient {
         if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
             params.append(.init(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(freeMode)))
         }
-        params.append(.init(did: "set-brightness", siid: 2, piid: 2, value: .int(clamped)))
+        params.append(.init(did: "set-brightness", siid: profile.brightnessSiid, piid: profile.brightnessPiid, value: .int(clamped)))
         try await setProperties(params)
     }
 
@@ -279,7 +279,7 @@ actor MiIOClient {
         if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
             params.append(.init(did: "set-mode", siid: profile.modeSiid, piid: modePiid, value: .int(freeMode)))
         }
-        params.append(.init(did: "set-color-temperature", siid: 2, piid: 3, value: .int(clamped)))
+        params.append(.init(did: "set-color-temperature", siid: profile.temperatureSiid, piid: profile.temperaturePiid, value: .int(clamped)))
         try await setProperties(params)
     }
 

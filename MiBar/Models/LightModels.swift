@@ -73,13 +73,13 @@ nonisolated struct LightCustomModeState: Identifiable, Sendable, Equatable {
 }
 
 /// 设备支持的灯光模式选项（对应 MIoT 的 mode 属性枚举）。
-nonisolated struct LightModeOption: Identifiable, Sendable, Equatable {
+nonisolated struct LightModeOption: Identifiable, Codable, Sendable, Equatable {
     let id: Int
     let title: String
 }
 
 /// 延时关灯相关 MIoT 属性位置（不同型号属性编号不同）。
-nonisolated struct LightDelayCapability: Sendable, Equatable {
+nonisolated struct LightDelayCapability: Codable, Sendable, Equatable {
     let enableSiid: Int
     let enablePiid: Int
     let timeSiid: Int
@@ -89,7 +89,7 @@ nonisolated struct LightDelayCapability: Sendable, Equatable {
 }
 
 /// 开关灯渐变时间属性位置与取值范围（秒）。
-nonisolated struct LightGradientTimeCapability: Sendable, Equatable {
+nonisolated struct LightGradientTimeCapability: Codable, Sendable, Equatable {
     let onSiid: Int
     let onPiid: Int
     let offSiid: Int
@@ -105,13 +105,13 @@ nonisolated struct LightGradientTimeCapability: Sendable, Equatable {
 }
 
 /// 上电默认状态选项。
-nonisolated struct LightPowerOnStateOption: Identifiable, Sendable, Equatable {
+nonisolated struct LightPowerOnStateOption: Identifiable, Codable, Sendable, Equatable {
     let id: Int
     let title: String
 }
 
 /// 上电默认状态属性位置与选项列表。
-nonisolated struct LightPowerOnStateCapability: Sendable, Equatable {
+nonisolated struct LightPowerOnStateCapability: Codable, Sendable, Equatable {
     let siid: Int
     let piid: Int
     let options: [LightPowerOnStateOption]
@@ -123,7 +123,7 @@ nonisolated struct LightPowerOnStateCapability: Sendable, Equatable {
 }
 
 /// 专注模式属性位置与取值范围。
-nonisolated struct LightFocusModeCapability: Sendable, Equatable {
+nonisolated struct LightFocusModeCapability: Codable, Sendable, Equatable {
     let siid: Int
     let onPiid: Int
     let focusTimePiid: Int
@@ -147,14 +147,14 @@ nonisolated struct LightFocusModeCapability: Sendable, Equatable {
 }
 
 /// 设备端动作定义（miIO `action` 方法）。
-nonisolated struct LightDeviceAction: Sendable, Equatable {
+nonisolated struct LightDeviceAction: Codable, Sendable, Equatable {
     let id: String
     let siid: Int
     let aiid: Int
 }
 
 /// 自定义模式（如 lamp22 的 My Mode 1–4）亮度/色温属性位置。
-nonisolated struct LightCustomModeCapability: Identifiable, Sendable, Equatable {
+nonisolated struct LightCustomModeCapability: Identifiable, Codable, Sendable, Equatable {
     let id: Int
     let brightnessSiid: Int
     let brightnessPiid: Int
@@ -173,7 +173,7 @@ nonisolated struct LightCustomModeCapability: Identifiable, Sendable, Equatable 
 }
 
 /// 设备端番茄钟属性位置与范围。
-nonisolated struct LightPomodoroCapability: Sendable, Equatable {
+nonisolated struct LightPomodoroCapability: Codable, Sendable, Equatable {
     let enableSiid: Int
     let enablePiid: Int
     let workSiid: Int
@@ -193,7 +193,7 @@ nonisolated struct LightPomodoroCapability: Sendable, Equatable {
 }
 
 /// 双击行为配置（番茄钟 / 延时关灯）。
-nonisolated struct LightDoubleClickCapability: Sendable, Equatable {
+nonisolated struct LightDoubleClickCapability: Codable, Sendable, Equatable {
     let enableSiid: Int
     let enablePiid: Int
     let modeSiid: Int
@@ -207,8 +207,17 @@ nonisolated struct LightDoubleClickCapability: Sendable, Equatable {
     }
 }
 
+/// 基础灯光服务（开关/亮度/色温）的属性位置。
+/// 内置型号默认使用 siid 2、piid 1/2/3；动态解析的型号按 MIoT 规格中的 light 服务与属性 iid 填写。
+nonisolated struct LightBasicCapability: Codable, Sendable, Equatable {
+    let siid: Int
+    let powerPiid: Int
+    let brightnessPiid: Int
+    let temperaturePiid: Int
+}
+
 /// 型号 vendor 扩展能力（当前用于 lamp22）。
-nonisolated struct LightVendorCapability: Sendable, Equatable {
+nonisolated struct LightVendorCapability: Codable, Sendable, Equatable {
     let siid: Int
     let saveStatePiid: Int?
     let doubleClick: LightDoubleClickCapability?
@@ -217,7 +226,7 @@ nonisolated struct LightVendorCapability: Sendable, Equatable {
 }
 
 /// 单个台灯型号的能力描述：色温范围、模式枚举、延时关灯与型号专属能力。
-nonisolated struct LightProfile: Sendable, Equatable {
+nonisolated struct LightProfile: Codable, Sendable, Equatable {
     let colorTemperatureRange: ClosedRange<Int>
     let modeSiid: Int
     let modePiid: Int?
@@ -230,6 +239,8 @@ nonisolated struct LightProfile: Sendable, Equatable {
     var focusMode: LightFocusModeCapability? = nil
     var actions: [LightDeviceAction] = []
     var vendor: LightVendorCapability? = nil
+    /// 基础灯光属性位置；为 nil 时沿用内置默认值 siid 2 / piid 1、2、3。
+    var light: LightBasicCapability? = nil
 
     var supportsModes: Bool {
         modePiid != nil && !modes.isEmpty
@@ -247,6 +258,15 @@ nonisolated struct LightProfile: Sendable, Equatable {
             || vendor != nil
             || !actions.isEmpty
     }
+
+    // MARK: 基础属性位置（带内置默认值）
+
+    var powerSiid: Int { light?.siid ?? 2 }
+    var powerPiid: Int { light?.powerPiid ?? 1 }
+    var brightnessSiid: Int { light?.siid ?? 2 }
+    var brightnessPiid: Int { light?.brightnessPiid ?? 2 }
+    var temperatureSiid: Int { light?.siid ?? 2 }
+    var temperaturePiid: Int { light?.temperaturePiid ?? 3 }
 }
 
 /// MIoT 请求和响应使用的 JSON 值。
@@ -452,22 +472,43 @@ nonisolated enum LightHardwareModel {
         "xiaomi.light.lamp38",    // 米家台灯2 清视版
     ]
 
-    /// 根据设备上报型号返回界面展示名称。
+    /// 判断是否为内置完整能力描述的型号。
+    static func isBuiltInModel(_ identifier: String) -> Bool {
+        switch normalize(identifier) {
+        case "xiaomi.light.lamp38", "yeelink.light.lamp22":
+            return true
+        default:
+            return false
+        }
+    }
+
+    /// 统一型号标识格式（去空白、转小写）。
+    static func normalize(_ identifier: String) -> String {
+        identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+    }
+
+    /// 根据设备上报型号返回界面展示名称；未内置型号展示由标识推导的简短名称。
     static func displayName(for identifier: String) -> String {
-        switch identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let normalized = normalize(identifier)
+        switch normalized {
         case "xiaomi.light.lamp38":
             return "米家台灯2 清视版"
         case "yeelink.light.lamp22":
             return "挂灯 1S"
-        default:
+        case "":
             return "米家台灯"
+        default:
+            let short = normalized.split(separator: ".").last.map(String.init) ?? normalized
+            return "米家台灯 \(short)"
         }
     }
 
     /// 根据型号返回色温范围、官方模式枚举与延时关灯属性定义。
     /// 规格来源：https://miot-spec.org/miot-spec-v2/instance?type=...
+    /// 内置型号优先；其他型号先查本地 MIoT 规格缓存，再回退基础 light 服务默认值。
     static func profile(for identifier: String) -> LightProfile {
-        switch identifier.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+        let normalized = normalize(identifier)
+        switch normalized {
         case "xiaomi.light.lamp38":
             return LightProfile(
                 colorTemperatureRange: 2_700...5_100,
@@ -576,6 +617,9 @@ nonisolated enum LightHardwareModel {
                 )
             )
         default:
+            if let dynamicProfile = MiIOSpecCache.shared.cachedProfile(for: normalized) {
+                return dynamicProfile
+            }
             return LightProfile(
                 colorTemperatureRange: 2_700...6_500,
                 modeSiid: 2,

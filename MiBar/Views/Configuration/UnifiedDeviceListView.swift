@@ -28,6 +28,9 @@ struct UnifiedDeviceListView: View {
             VStack(spacing: 8) {
                 if store.isLightConfigured {
                     lightDeviceRow
+                    if let notice = store.profileResolutionNotice {
+                        lightProfileNoticeRow(notice)
+                    }
                     lightDiscoveryRow
                     lightCapabilitiesRow
                 }
@@ -217,6 +220,35 @@ struct UnifiedDeviceListView: View {
         }
     }
 
+    // MARK: - Light Profile Resolution Notice
+
+    private func lightProfileNoticeRow(_ notice: String) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 10))
+                .foregroundStyle(.orange)
+            Text(notice)
+                .font(.system(size: 9.5))
+                .foregroundStyle(.orange)
+                .lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            Button("重试") {
+                Task { await store.retryProfileResolution() }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 10, weight: .medium))
+            .foregroundStyle(Color.accentColor)
+            .disabled(store.isWorking)
+        }
+        .padding(.horizontal, 8)
+        .padding(.vertical, 6)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(Color.orange.opacity(0.08))
+        }
+    }
+
     // MARK: - Light IP Discovery Row
 
     private var lightDiscoveryRow: some View {
@@ -318,6 +350,9 @@ struct UnifiedDeviceListView: View {
         }
         if profile.vendor != nil {
             return "自定义模式、双击行为、设备端番茄钟、断电记忆"
+        }
+        if !profile.actions.isEmpty {
+            return "设备端动作"
         }
         return "当前型号暂无专属能力"
     }

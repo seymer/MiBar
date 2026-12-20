@@ -209,6 +209,235 @@ struct CoreTests {
         check(LightHardwareModel.displayName(for: "XIAOMI.LIGHT.LAMP38") == "米家台灯2 清视版", "model display name normalizes case")
         check(LightHardwareModel.supportedIdentifiers.contains("xiaomi.light.lamp38"), "supported identifiers contains lamp38")
 
+        // MARK: MIoT 规格解析与动态 profile
+        check(
+            MiIOSpecParser.urnName(from: "urn:miot-spec-v2:service:light:00007802:xiaomi-lamp38:1:0000C802") == "light",
+            "spec URN service name"
+        )
+        check(MiIOSpecParser.urnName(from: "invalid-urn") == nil, "spec URN invalid returns nil")
+
+        let instancesJSON = """
+        {
+          "instances": [
+            {"model": "Example.Light.Lamp99", "version": 1, "type": "urn:miot-spec-v2:device:light:0000A001:example-lamp99:1:0000C802", "ts": 1788921748},
+            {"model": "xiaomi.light.lamp38", "version": 1, "type": "urn:miot-spec-v2:device:light:0000A001:xiaomi-lamp38:1:0000C802"},
+            {"model": "broken.entry"}
+          ]
+        }
+        """
+        if let instanceMap = try? MiIOSpecParser.parseInstances(from: Data(instancesJSON.utf8)) {
+            check(instanceMap["example.light.lamp99"] == "urn:miot-spec-v2:device:light:0000A001:example-lamp99:1:0000C802", "spec instances envelope map normalizes model")
+            check(instanceMap["xiaomi.light.lamp38"] != nil, "spec instances envelope contains built-in model")
+            check(instanceMap.count == 2, "spec instances skips malformed entries")
+        } else {
+            check(false, "spec instances envelope parsing threw")
+        }
+        let legacyInstancesJSON = """
+        [{"type": "urn:test:type", "model": "Example.Light.Legacy"}]
+        """
+        if let legacyMap = try? MiIOSpecParser.parseInstances(from: Data(legacyInstancesJSON.utf8)) {
+            check(legacyMap["example.light.legacy"] == "urn:test:type", "spec instances supports bare array")
+        } else {
+            check(false, "spec instances bare array parsing threw")
+        }
+        do {
+            _ = try MiIOSpecParser.parseInstances(from: Data("{\"unexpected\":1}".utf8))
+            check(false, "spec instances rejects unrelated object")
+        } catch {
+            check(true, "spec instances rejects unrelated object")
+        }
+
+        let lampSpecJSON = """
+        {
+          "type": "urn:miot-spec-v2:device:light:0000A001:example-lamp99:1:0000C802",
+          "description": "Light",
+          "services": [
+            {
+              "iid": 1,
+              "type": "urn:miot-spec-v2:service:device-information:00007801:example-lamp99:1:0000C802",
+              "properties": [
+                {"iid": 1, "type": "urn:miot-spec-v2:property:manufacturer:00000001:example-lamp99:1:0000C802", "format": "string"}
+              ]
+            },
+            {
+              "iid": 2,
+              "type": "urn:miot-spec-v2:service:light:00007802:example-lamp99:1:0000C802",
+              "description": "Light",
+              "properties": [
+                {"iid": 1, "type": "urn:miot-spec-v2:property:on:00000006:example-lamp99:1:0000C802", "format": "bool"},
+                {"iid": 2, "type": "urn:miot-spec-v2:property:brightness:0000000D:example-lamp99:1:0000C802", "format": "uint8", "value-range": [1, 100, 1]},
+                {"iid": 3, "type": "urn:miot-spec-v2:property:color-temperature:0000000F:example-lamp99:1:0000C802", "format": "uint32", "value-range": [3000, 6000, 1]},
+                {"iid": 4, "type": "urn:miot-spec-v2:property:mode:00000008:example-lamp99:1:0000C802", "format": "uint8", "value-list": [
+                  {"value": 0, "description": "Auto"},
+                  {"value": 1, "description": "Reading", "comment": "阅读"},
+                  {"value": 2, "description": "Night"}
+                ]},
+                {"iid": 5, "type": "urn:miot-spec-v2:property:gradient-time:00000120:example-lamp99:1:0000C802", "format": "float", "value-range": [0, 5, 0.5]},
+                {"type": "urn:miot-spec-v2:property:broken:00000000:example-lamp99:1:0000C802"}
+              ],
+              "actions": [
+                {"iid": 1, "type": "urn:miot-spec-v2:action:toggle:00002803:example-lamp99:1:0000C802"},
+                {"iid": 2, "type": "urn:miot-spec-v2:action:brightness-up:00002804:example-lamp99:1:0000C802"}
+              ]
+            },
+            {
+              "iid": 3,
+              "type": "urn:miot-spec-v2:service:delay:00007805:example-lamp99:1:0000C802",
+              "properties": [
+                {"iid": 1, "type": "urn:miot-spec-v2:property:delay:00000010:example-lamp99:1:0000C802", "format": "bool"},
+                {"iid": 2, "type": "urn:miot-spec-v2:property:delay-time:00000011:example-lamp99:1:0000C802", "format": "uint8", "value-range": [1, 60, 1]},
+                {"iid": 3, "type": "urn:miot-spec-v2:property:delay-remain-time:00000012:example-lamp99:1:0000C802", "format": "uint8"}
+              ]
+            }
+          ]
+        }
+        """
+        var parsedDynamicProfile: LightProfile?
+        if let profile = try? MiIOSpecParser.parseProfile(from: Data(lampSpecJSON.utf8), model: "example.light.lamp99") {
+            parsedDynamicProfile = profile
+            check(profile.light?.siid == 2 && profile.light?.powerPiid == 1, "spec profile base power property")
+            check(profile.brightnessSiid == 2 && profile.brightnessPiid == 2, "spec profile base brightness property")
+            check(profile.temperatureSiid == 2 && profile.temperaturePiid == 3, "spec profile base temperature property")
+            check(profile.colorTemperatureRange == 3_000...6_000, "spec profile color temperature range")
+            check(profile.modes.map(\.id) == [0, 1, 2], "spec profile modes sorted")
+            check(profile.modes.first?.title == "Auto", "spec profile mode description fallback")
+            check(profile.modes.dropFirst().first?.title == "阅读", "spec profile mode comment preferred")
+            check(profile.freeModeValue == 0, "spec profile auto free mode")
+            check(profile.supportsModes && profile.modeSiid == 2 && profile.modePiid == 4, "spec profile mode property")
+            check(profile.delay?.enableSiid == 3 && profile.delay?.enablePiid == 1, "spec profile delay enable")
+            check(profile.delay?.timeSiid == 3 && profile.delay?.timePiid == 2, "spec profile delay time")
+            check(profile.delay?.remainSiid == 3 && profile.delay?.remainPiid == 3, "spec profile delay remain")
+            check(profile.actions.count == 1 && profile.actions.first?.id == "toggle" && profile.actions.first?.aiid == 1, "spec profile toggle action only")
+            check(profile.supportsModelSpecificSettings, "spec profile supports model specific settings with toggle action")
+        } else {
+            check(false, "spec profile parsing failed")
+        }
+
+        let minimalSpecJSON = """
+        {
+          "services": [
+            {
+              "iid": 5,
+              "type": "urn:miot-spec-v2:service:light:00007802:example-bulb1:1:0000C802",
+              "properties": [
+                {"iid": 10, "type": "urn:miot-spec-v2:property:on:00000006:example-bulb1:1:0000C802", "format": "bool"},
+                {"iid": 11, "type": "urn:miot-spec-v2:property:brightness:0000000D:example-bulb1:1:0000C802", "format": "uint8"},
+                {"iid": 12, "type": "urn:miot-spec-v2:property:color-temperature:0000000F:example-bulb1:1:0000C802", "format": "uint32", "value-range": [2700, 6500, 1]}
+              ]
+            }
+          ]
+        }
+        """
+        if let profile = try? MiIOSpecParser.parseProfile(from: Data(minimalSpecJSON.utf8), model: "example.light.bulb1") {
+            check(profile.powerSiid == 5 && profile.powerPiid == 10, "minimal spec profile custom power property")
+            check(profile.brightnessPiid == 11 && profile.temperaturePiid == 12, "minimal spec profile custom brightness/temperature")
+            check(profile.modePiid == nil && profile.modes.isEmpty && !profile.supportsModes, "minimal spec profile has no modes")
+            check(profile.delay == nil && !profile.supportsDelayOff, "minimal spec profile has no delay")
+            check(profile.freeModeValue == nil, "minimal spec profile has no free mode")
+            check(!profile.supportsModelSpecificSettings, "minimal spec profile has no model specific settings")
+        } else {
+            check(false, "minimal spec profile parsing failed")
+        }
+
+        let freeTitleSpecJSON = """
+        {
+          "services": [
+            {
+              "iid": 2,
+              "type": "urn:miot-spec-v2:service:light:00007802:example-lamp1:1:0000C802",
+              "properties": [
+                {"iid": 1, "type": "urn:miot-spec-v2:property:on:00000006:example-lamp1:1:0000C802"},
+                {"iid": 2, "type": "urn:miot-spec-v2:property:brightness:0000000D:example-lamp1:1:0000C802"},
+                {"iid": 3, "type": "urn:miot-spec-v2:property:color-temperature:0000000F:example-lamp1:1:0000C802"},
+                {"iid": 4, "type": "urn:miot-spec-v2:property:mode:00000008:example-lamp1:1:0000C802", "value-list": [
+                  {"value": 1, "description": "自由调节"},
+                  {"value": 2, "description": "阅读"}
+                ]}
+              ]
+            }
+          ]
+        }
+        """
+        if let profile = try? MiIOSpecParser.parseProfile(from: Data(freeTitleSpecJSON.utf8), model: "example.light.lamp1") {
+            check(profile.freeModeValue == 1, "spec profile recognizes Chinese free mode title")
+        } else {
+            check(false, "free-title spec profile parsing failed")
+        }
+
+        let nonLightSpecJSON = """
+        {
+          "services": [
+            {
+              "iid": 2,
+              "type": "urn:miot-spec-v2:service:switch:0000780A:example-switch1:1:0000C802",
+              "properties": [
+                {"iid": 1, "type": "urn:miot-spec-v2:property:on:00000006:example-switch1:1:0000C802", "format": "bool"}
+              ]
+            }
+          ]
+        }
+        """
+        let nonLightProfile = try? MiIOSpecParser.parseProfile(from: Data(nonLightSpecJSON.utf8), model: "example.switch.switch1")
+        check(nonLightProfile == nil, "spec profile rejects non-light device")
+
+        // MARK: 规格缓存
+        let tempCacheDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("mibar-spec-cache-test-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tempCacheDir) }
+        let cache = MiIOSpecCache(directory: tempCacheDir)
+        check(cache.cachedProfile(for: "example.light.lamp99") == nil, "spec cache starts empty")
+        if let dynamicProfile = parsedDynamicProfile {
+            cache.saveProfile(dynamicProfile, type: "urn:test:type", for: "Example.Light.Lamp99")
+            cache.saveInstances(["Example.Light.Lamp99": "urn:test:type"])
+            let reloadedCache = MiIOSpecCache(directory: tempCacheDir)
+            check(reloadedCache.cachedProfile(for: "example.light.lamp99") == dynamicProfile, "spec profile cache persists across instances")
+            check(reloadedCache.cachedType(for: "example.light.lamp99") == "urn:test:type", "spec instances cache persists across instances")
+            check(reloadedCache.cachedProfile(for: "example.light.lamp99", maxAge: -1) == nil, "spec cache maxAge filters expired entries")
+            check(reloadedCache.cachedProfileEntry(for: "example.light.lamp99") != nil, "spec cache entry remains for offline fallback")
+            let encoded = try? JSONEncoder().encode(dynamicProfile)
+            let decoded = encoded.flatMap { try? JSONDecoder().decode(LightProfile.self, from: $0) }
+            check(decoded == dynamicProfile, "dynamic profile Codable roundtrip")
+        } else {
+            check(false, "dynamic profile fixture missing for cache tests")
+        }
+        if let data = try? JSONEncoder().encode(lamp38),
+           let decoded = try? JSONDecoder().decode(LightProfile.self, from: data) {
+            check(decoded == lamp38, "lamp38 profile Codable roundtrip")
+        } else {
+            check(false, "lamp38 profile Codable roundtrip threw")
+        }
+        if let data = try? JSONEncoder().encode(lamp22),
+           let decoded = try? JSONDecoder().decode(LightProfile.self, from: data) {
+            check(decoded == lamp22, "lamp22 profile Codable roundtrip")
+        } else {
+            check(false, "lamp22 profile Codable roundtrip threw")
+        }
+        check(
+            lamp38.powerSiid == 2 && lamp38.powerPiid == 1 && lamp38.brightnessPiid == 2 && lamp38.temperaturePiid == 3,
+            "built-in profile base property fallback"
+        )
+        check(LightHardwareModel.isBuiltInModel("XIAOMI.LIGHT.LAMP38"), "built-in model detection normalizes case")
+        check(!LightHardwareModel.isBuiltInModel("example.light.lamp99"), "unknown model not built-in")
+        check(LightHardwareModel.displayName(for: "example.light.lamp99") == "米家台灯 lamp99", "unknown model display name")
+        check(LightHardwareModel.displayName(for: "") == "米家台灯", "empty model display name")
+
+        let cloudLight = XiaomiCloudDevice(
+            did: "1",
+            name: "书房灯",
+            model: "Example.Light.Lamp99",
+            token: String(repeating: "a", count: 32),
+            localIP: "192.168.1.5"
+        )
+        let cloudSensor = XiaomiCloudDevice(
+            did: "2",
+            name: "温湿度计",
+            model: "miaomiaoce.sensor_ht.t2",
+            token: String(repeating: "b", count: 32),
+            localIP: ""
+        )
+        check(cloudLight.isLight && !cloudLight.isThermometer, "cloud device light detection")
+        check(!cloudSensor.isLight && cloudSensor.isThermometer, "cloud device sensor detection")
+
         // MARK: 快捷键模型
         check(HotKeyShortcut.default.displayString == "⌥⌘L", "default shortcut display")
         check(

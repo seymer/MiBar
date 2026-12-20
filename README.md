@@ -55,6 +55,9 @@
 - 📡 **IP 自动发现与离线引导**：
   - 通过局域网 miIO Hello 广播发现候选设备，再用已保存 Token 探测确认台灯；IP 变化后自动更新配置并恢复连接。
   - 后台连续同步失败时在面板提示台灯离线，提供「查找设备」入口；找不到时引导检查同一 Wi-Fi / AP 隔离，或重新扫码、手动修改 IP。
+- 🧩 **更多型号自动适配**：
+  - 手动填写 IP + Token 或米家扫码添加非内置灯具型号时，自动从公开的 miot-spec.org 拉取 MIoT 规格（仅公开元数据，控制仍纯局域网），解析基础开关/亮度/色温属性位置、色温范围、官方模式与延时关灯能力。
+  - 规格按型号缓存到本地（设备索引 7 天、型号配置 30 天），离线时使用缓存或内置能力；解析失败回退基础 light 服务（siid 2 / piid 1-3）并提示「部分功能不可用」，可在设备页手动重试。
 - 🔒 **安全隐私与本地优先**：
   - 设备 Token 采用系统级 macOS 钥匙串（Keychain）安全隔离存储。
   - 台灯控制仅通过局域网 miIO 直连，不提供云端控制回退，避免账号风控与数据上报；云端仅用于扫码登录时获取设备列表与温湿度计密钥。
@@ -73,7 +76,7 @@
 | （兼容）米家智能显示器挂灯 1S | `yeelink.light.lamp22` | 2700K–6500K | 5 个（阅读 / 办公 / 休闲 / 温馨 / 电脑） | 支持（1–60 分钟，不读剩余时间） | 局域网 miIO (UDP 54321) |
 | 米家 BLE 温湿度计 | 米家 `0xFE95` 广播设备 | — | — | — | BLE 广播 |
 
-> 其他型号暂未内置能力描述（色温范围、模式枚举与延时属性）；如需扩展，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中按对应 MIoT 规格补充。
+> 其他米家灯具型号无需改代码：添加时会自动解析 miot-spec.org 的公开 MIoT 规格，获得开关、亮度、色温范围、模式列表与延时关灯等基础能力（型号专属能力仍以内置 profile 为准）。如需为某型号补充专属能力，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中添加内置 profile。
 >
 > **型号专属设置**（设备页 →「型号专属设置」）：`lamp38` 支持开关灯渐变、上电默认状态、专注模式、设备端 `toggle` 动作；`lamp22` 支持断电记忆、双击行为、设备端番茄钟、自定义模式 My Mode 1–4。部分 vendor 属性与设备端动作尚未真机验证，写入失败会自动回滚并提示；`lamp22` 长按配置语义不明确，暂未开放。
 
@@ -147,6 +150,7 @@ MiBar/
 │   ├── MiIO/
 │   │   ├── MiIOClient.swift            # miIO 客户端：状态读取、亮度/色温/模式/延时/型号专属能力与 action 控制
 │   │   ├── MiIODeviceDiscovery.swift   # 局域网广播发现与 Token 探测
+│   │   ├── MiIOSpecService.swift       # miot-spec.org 规格解析、通用 profile 生成与本地缓存
 │   │   ├── MiIOCrypto.swift            # AES-128-CBC 与 MD5 报文加解密
 │   │   ├── MiIOPacket.swift            # miIO 报文帧编解码
 │   │   └── DatagramTransport.swift     # 基于 Network.framework 的 UDP 通信层（含广播发现）
@@ -258,6 +262,7 @@ open MiBar.xcodeproj
 - **温湿度计一直显示等待？** 米家温湿度计通过 BLE 广播上报，通常每 2–5 分钟一次，温度/湿度/电量可能拆分在相邻广播包中；请确认蓝牙已授权并保持开启。
 - **重新编译后反复要求输入钥匙串密码？** 请确认已按上方「构建步骤」创建并信任 `MiBar Local Dev` 自签名证书；若仍提示，可在终端执行一次 `security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l "MiBar Local Dev" ~/Library/Keychains/login.keychain-db`。
 - **型号专属设置显示「未读取到…」或写入失败？** 该属性可能不被当前固件支持或读取超时，可点击提示右侧「重试」或页头刷新按钮；`lamp22` vendor 属性与 `lamp38` 设备端动作的语义因固件版本而异，写入被拒绝时会自动回滚并显示错误码。
+- **添加了非内置灯具型号，提示「部分功能不可用」？** 说明未能从 miot-spec.org 获取该型号规格（无网络、型号未收录或非标准灯具），此时回退为基础 light 服务（siid 2 / piid 1-3），仍可开关、调亮度与色温；联网后可在设备页点击「重试」重新解析。
 - **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
 
 ---

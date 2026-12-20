@@ -157,6 +157,15 @@ nonisolated struct XiaomiBeaconKeyResponse: Decodable, Sendable {
 }
 
 extension XiaomiCloudDevice {
+    /// 是否为米家灯具：内置型号或符合米家 `<vendor>.light.<name>` 命名约定的设备。
+    var isLight: Bool {
+        let lowerModel = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !lowerModel.isEmpty else { return false }
+        return LightHardwareModel.supportedIdentifiers.contains(lowerModel)
+            || lowerModel.contains(".light.")
+            || lowerModel.hasPrefix("light.")
+    }
+
     /// 是否为米家温湿度计系列（如 MJWSD05MMC、miaomiaoce.sensor_ht 系列等）。
     var isThermometer: Bool {
         let lowerModel = model.lowercased()
