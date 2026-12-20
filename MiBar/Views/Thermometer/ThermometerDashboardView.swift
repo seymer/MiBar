@@ -234,14 +234,20 @@ struct ThermometerDashboardView: View {
                     // 电源状态指示灯
                     Text(isOn ? String(localized: "开") : String(localized: "关"))
                         .font(.system(size: 9.5, weight: .semibold, design: .rounded))
-                        .foregroundStyle(isOn ? lightTintColor : .secondary)
+                        // 状态文字保持高对比；光色只留在图标、圆环与卡片 tint，避免同色前景/背景互相抵消。
+                        .foregroundStyle(isOn ? Color.primary : .secondary)
                         .padding(.horizontal, 6)
                         .padding(.vertical, 2)
                         .background(
                             Capsule().fill(
-                                isOn ? lightTintColor.opacity(0.18) : Color.primary.opacity(0.06)
+                                isOn ? Color.primary.opacity(0.08) : Color.primary.opacity(0.06)
                             )
                         )
+                        .overlay {
+                            // 文字保持中性高对比，但用光色描边保留“灯亮着”的识别信号。
+                            Capsule()
+                                .strokeBorder(isOn ? lightTintColor.opacity(0.55) : Color.clear, lineWidth: 0.8)
+                        }
                 }
 
                 Spacer()
@@ -343,14 +349,18 @@ struct ThermometerDashboardView: View {
 
                 Text(isOn ? String(localized: "已开启") : String(localized: "已关闭"))
                     .font(.system(size: 10.5, weight: .semibold))
-                    .foregroundStyle(isOn ? lightTintColor : .secondary)
+                    .foregroundStyle(isOn ? Color.primary : .secondary)
                     .padding(.horizontal, 9)
                     .padding(.vertical, 4)
                     .background(
                         Capsule().fill(
-                            isOn ? lightTintColor.opacity(0.18) : Color.primary.opacity(0.07)
+                            isOn ? Color.primary.opacity(0.08) : Color.primary.opacity(0.07)
                         )
                     )
+                    .overlay {
+                        Capsule()
+                            .strokeBorder(isOn ? lightTintColor.opacity(0.55) : Color.clear, lineWidth: 0.8)
+                    }
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 11)

@@ -1,9 +1,10 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.7（2026-12-20）
+> 版本：v1.10（2026-12-20）
 > 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
+> 审计基线：[docs/AUDIT-2026-12-20.md](AUDIT-2026-12-20.md) 记录设计 / 交互 / 逻辑 / 性能静态线索及本轮修复。
 
 ---
 
@@ -47,8 +48,8 @@
 | 官方灯光模式切换 | ✅ | lamp38 7 个（自由调节/阅读/电脑/温馨/休闲/办公/娱乐），lamp22 5 个（阅读/办公/休闲/温馨/电脑）；磁贴 + 数字键 1–7 |
 | 模式切换后回读真实亮度/色温 | ✅ | `LightStore.selectMode`：最多 3 次轮询，失败回滚 |
 | 手动调光自动切回自由调节（lamp38） | ✅ | 同一次 `set_properties` 先写 `mode=0` 再写亮度/色温 |
-| 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；lamp38 可读剩余时间，lamp22 仅显示设定分钟；剩余 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯/配置清除自动撤销（`DelayOffReminderPolicy`、`LightNotificationCenter`） |
-| 后台静默同步（外部开关灯自动反映） | ✅ | `LightStore.startBackgroundSync`：5 秒间隔，连续失败退避 15/30 秒，避让本地操作，版本号校验 |
+| 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；主面板保留快捷预设，自定义输入已移除以避免挤压布局；lamp38 可读剩余时间，lamp22 仅显示设定分钟；剩余 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯/配置清除自动撤销（`DelayOffReminderPolicy`、`LightNotificationCenter`） |
+| 后台静默同步（外部开关灯自动反映） | ✅ | `LightStore.startBackgroundSync`：默认 5 秒（可选 2/5/15 秒，见 `BackgroundSyncInterval`），连续失败退避 15/30 秒，避让本地操作，版本号校验；只有手动刷新进入 `isWorking` 显示忙碌态，其余自动刷新与设备操作全部静默（内部去重避免重复请求），分组命令保留独立进度胶囊 |
 | 设备端动作（toggle / 亮度± / 色温±） | ✅ | 仅开放无参 `toggle`（`LightStore.performDeviceAction`，待真机验证 `action` 报文）；亮度/色温步进动作需实测 `in` 参数后再开放 |
 | lamp38 专注模式（siid 5） | ✅ | 开关 + 专注/休息时长 + 循环次数（`LightStore.setFocusMode`、`LightCapabilitiesView`），仅同步配置，不做倒计时；待真机验证语义 |
 | lamp38 开关灯渐变时间（siid 2 piid 13/14） | ✅ | 0–5 秒、0.5 秒步进（`LightStore.setGradientTime`） |
@@ -93,13 +94,17 @@
 | 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
 | 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView`（当前台灯控制、台灯切换条、分组快捷条、离线横幅、空状态引导） |
 | 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；状态栏图标宽度变化时弹窗自动重新定位 |
-| 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页支持语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）与外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效） |
+| 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页负责语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）；「菜单栏与外观」页按「应用外观 / 菜单栏显示 / 同步与偏好」三卡组织，应用外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效）与自动同步间隔分别归入对应卡片 |
 | 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`LightMenuFooterView` |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
 | 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
 | MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
+| 审计修复：分组动作可见性 | ✅ | `LampsSettingsView.GroupMenuButton` 统一图标底 + 文本 + chevron，补 hover 反馈与帮助文案 |
+| 审计修复：7 模式网格尾行 | ✅ | `LightMenuModesSection` 四列分组，不足 4 个的尾行居中，不新增无意义模式 |
+| 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，绘制点降采样至约 320 点，去掉切换 spring 重算；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
+| 审计修复：设置窗口动态字体 | ✅ | `scaledFont(size:weight:design:)` 基于 `@ScaledMetric`，设置页适配系统文字大小；主面板与 widget 维持固定紧凑排版 |
 | 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（314 项，含多灯集合/迁移、分组命令裁剪与结果汇总）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
@@ -332,3 +337,6 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-20 | v1.5 | M5 完成：P5 工程与长期（桌面小组件、英文本地化、iCloud 偏好同步、手动检查更新、发布自动化与 Homebrew Cask 模板），测试扩至 266 项 |
 | 2026-12-20 | v1.6 | 需求方向调整：开放多台灯/分组控制，解除 360pt 单面板、禁止独立设置窗口与弹窗定位修正等约束；新增 P6 与 M6 规划（多灯数据迁移、独立设置窗口、分组控制、多灯菜单栏/小组件） |
 | 2026-12-20 | v1.7 | M6 完成：P6 多台灯/分组与信息架构重构（多灯数据层与自动迁移、独立设置窗口、分组命令裁剪与并发汇总、菜单栏/小组件多灯体验、弹窗自适应定位、语言与外观切换），测试扩至 314 项，版本 v2.0.0 |
+| 2026-12-20 | v1.8 | 综合审计修复：静默刷新、开关卡片对比、色温标签语义、同步间隔设置、外观 IA 合并、分组动作样式、模式尾行居中、图表缓存与降采样、设置窗口动态字体；完整构建 0 警告，314 项测试通过 |
+| 2026-12-20 | v1.9 | 撤销主面板自定义延时输入，保留 15/30/60 快捷按钮，避免挤压主面板布局；同步清理本地化文案与文档 |
+| 2026-12-20 | v1.10 | 菜单栏与外观 IA 重组：6 卡合并为应用外观 / 菜单栏显示 / 同步与偏好 3 卡，统一 210pt 标签列 + 170pt 控件列；面板闪烁与忙碌反馈策略收敛 |

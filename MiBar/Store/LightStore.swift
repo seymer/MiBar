@@ -58,6 +58,8 @@ final class LightStore {
     private var modeTask: Task<Void, Never>?
     private var delayRefreshTask: Task<Void, Never>?
     private var backgroundSyncTask: Task<Void, Never>?
+    /// 静默刷新去重：不进入 UI 忙碌态，只防止多个静默刷新并发重复请求。
+    private var isSilentlyRefreshing = false
     private var consecutiveSyncFailures = 0
     private var lastLocalControlAt = Date.distantPast
     private var lastAutoDiscoveryAt = Date.distantPast
@@ -179,14 +181,15 @@ final class LightStore {
         }
         hasStarted = true
         logger.info("🔄 [LightStore] 启动并初次刷新设备状态...")
-        await refresh()
+        await refresh(silent: true)
     }
 
     /// 打开面板或从睡眠唤醒时按节流间隔自动刷新一次状态。
-    func refreshIfNeeded(minInterval: TimeInterval = 3) async {
+    /// 默认静默：不切换 isWorking、不显示 spinner / “同步中”，避免网络正常时的一闪。
+    func refreshIfNeeded(minInterval: TimeInterval = 3, silent: Bool = true) async {
         guard isConfigured, client != nil, !isWorking else { return }
         guard Date().timeIntervalSince(lastRefreshAt) >= minInterval else { return }
-        await refresh()
+        await refresh(silent: silent)
     }
 
     /// 校验并保存 IP/token，随后立即验证连接。返回是否保存成功。
@@ -195,7 +198,7 @@ final class LightStore {
         logger.info("💾 [LightStore] 正在保存配置: host='\(self.host)', token长度=\(self.tokenHex.count)")
         do {
             try applyConfiguration(host: host, token: tokenHex, dismissConfiguration: false)
-            await refresh()
+            await refresh(silent: true)
             return isConnected
         } catch {
             logger.error("❌ [LightStore] 保存配置失败: \(error.localizedDescription)")
@@ -294,17 +297,29 @@ final class LightStore {
     }
 
     /// 从台灯刷新电源、亮度和色温状态，首次连接时自动识别型号。
-    func refresh() async {
+    /// - Parameter silent: 为 true 时完全不进入忙碌态，只更新状态数据并去重；用于打开面板、切换台灯与自动刷新。手动刷新仍显示忙碌态。
+    func refresh(silent: Bool = false) async {
         guard let client else {
             isEditingConfiguration = true
             statusText = String(localized: "请先填写设备配置")
             logger.warning("⚠️ [LightStore] 尝试刷新但客户端未初始化 (client == nil)")
             return
         }
+        if silent {
+            guard !isSilentlyRefreshing else { return }
+            isSilentlyRefreshing = true
+        }
+        defer {
+            if silent { isSilentlyRefreshing = false }
+        }
         lastRefreshAt = Date()
         logger.info("🔄 [LightStore] 开始刷新台灯状态...")
-        beginOperation(message: String(localized: "正在连接…"))
-        defer { endOperation() }
+        if !silent {
+            beginOperation(message: String(localized: "正在连接…"))
+        }
+        defer {
+            if !silent { endOperation() }
+        }
         // 首次连接先识别型号，动态型号再解析规格，确保后续读取使用正确的 siid/piid 与能力。
         if model.isEmpty {
             await detectModelIfNeeded(using: client)
@@ -401,15 +416,14 @@ final class LightStore {
         guard isConfigured, client != nil else { return }
         await ensureProfileResolved(forceRefresh: true)
         if resolvedProfile != nil {
-            await refresh()
+            await refresh(silent: true)
         }
     }
 
     /// 切换台灯电源，并只在设备确认后更新界面状态。
     func setPower(_ isOn: Bool) async {
         guard let client else { return }
-        beginOperation(message: isOn ? String(localized: "正在开灯…") : String(localized: "正在关灯…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setPower(isOn, profile: profile)
             state.isOn = isOn
@@ -492,8 +506,7 @@ final class LightStore {
 
         modeTask = Task { [weak self] in
             guard let self, let client = self.client else { return }
-            self.beginOperation(message: String(localized: "正在切换到\(title)…"))
-            defer { self.endOperation() }
+            self.markLocalControl()
             var didTurnOn = false
             do {
                 if needsPowerOn {
@@ -552,8 +565,7 @@ final class LightStore {
             state.mode = previousMode
             return false
         }
-        beginOperation(message: String(localized: "正在调整亮度…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setBrightness(clamped, profile: profile, resetMode: resetsMode)
             isConnected = true
@@ -585,8 +597,7 @@ final class LightStore {
             state.mode = previousMode
             return false
         }
-        beginOperation(message: String(localized: "正在调整色温…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setColorTemperature(clamped, profile: profile, resetMode: resetsMode)
             isConnected = true
@@ -611,8 +622,7 @@ final class LightStore {
         let needsPowerOn = !state.isOn
         state.mode = value
         state.isOn = true
-        beginOperation(message: String(localized: "正在切换灯光模式…"))
-        defer { endOperation() }
+        markLocalControl()
         var didTurnOn = false
         do {
             if needsPowerOn {
@@ -632,10 +642,10 @@ final class LightStore {
     }
 
     /// 将最终亮度写入设备，并阻止旧任务覆盖新状态。
+    /// 滑块防抖提交不进入全局忙碌态，避免拖动时状态胶囊闪“同步中”。
     private func commitBrightness(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == brightnessRevision, let client else { return }
-        beginOperation(message: String(localized: "正在调整亮度…"))
-        defer { endOperation() }
+        lastLocalControlAt = Date()
         do {
             try await client.setBrightness(value, profile: profile, resetMode: resetMode)
             guard revision == brightnessRevision else { return }
@@ -649,10 +659,10 @@ final class LightStore {
     }
 
     /// 将最终色温写入设备，并阻止旧任务覆盖新状态。
+    /// 滑块防抖提交不进入全局忙碌态，避免拖动时状态胶囊闪“同步中”。
     private func commitColorTemperature(_ value: Int, revision: Int, resetMode: Bool) async {
         guard revision == temperatureRevision, let client else { return }
-        beginOperation(message: String(localized: "正在调整色温…"))
-        defer { endOperation() }
+        lastLocalControlAt = Date()
         do {
             try await client.setColorTemperature(value, profile: profile, resetMode: resetMode)
             guard revision == temperatureRevision else { return }
@@ -673,8 +683,7 @@ final class LightStore {
         let clamped = min(max(minutes, 1), 60)
         delayRevision += 1
         let revision = delayRevision
-        beginOperation(message: String(localized: "正在开启延时关灯…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setDelayOff(minutes: clamped, profile: profile)
             guard revision == delayRevision else { return }
@@ -697,8 +706,7 @@ final class LightStore {
         guard let client, profile.supportsDelayOff else { return }
         delayRevision += 1
         let revision = delayRevision
-        beginOperation(message: String(localized: "正在取消延时关灯…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.cancelDelayOff(profile: profile)
             guard revision == delayRevision else { return }
@@ -754,7 +762,7 @@ final class LightStore {
             if wasEnabled && !status.enabled {
                 // 倒计时结束设备已自动关灯，异步刷新完整状态（避免取消当前轮询任务影响刷新）。
                 Task { [weak self] in
-                    await self?.refresh()
+                    await self?.refresh(silent: true)
                 }
             } else if !status.enabled {
                 stopDelayRefreshTask()
@@ -811,8 +819,7 @@ final class LightStore {
         state.offGradientTime = targetOff
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: String(localized: "正在设置渐变时间…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setGradientTime(on: targetOn, off: targetOff, profile: profile)
             guard revision == settingsRevision else { return }
@@ -834,8 +841,7 @@ final class LightStore {
         state.powerOnState = value
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: String(localized: "正在设置上电状态…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setPowerOnState(value, profile: profile)
             guard revision == settingsRevision else { return }
@@ -871,8 +877,7 @@ final class LightStore {
         state.focusRecycleCount = targetRecycle
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: targetEnabled ? String(localized: "正在开启专注模式…") : String(localized: "正在设置专注模式…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setFocusMode(
                 enabled: targetEnabled,
@@ -902,8 +907,7 @@ final class LightStore {
         state.saveStateEnabled = enabled
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: String(localized: "正在设置断电记忆…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setSaveState(enabled, profile: profile)
             guard revision == settingsRevision else { return }
@@ -929,8 +933,7 @@ final class LightStore {
         state.doubleClickMode = targetMode
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: String(localized: "正在设置双击行为…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setDoubleClick(enabled: targetEnabled, mode: targetMode, profile: profile)
             guard revision == settingsRevision else { return }
@@ -959,8 +962,7 @@ final class LightStore {
         state.pomodoroBreakMinutes = targetBreak
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: targetEnabled ? String(localized: "正在开启番茄钟…") : String(localized: "正在设置番茄钟…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setPomodoro(
                 enabled: targetEnabled,
@@ -999,8 +1001,7 @@ final class LightStore {
         state.customModes = modes
         settingsRevision += 1
         let revision = settingsRevision
-        beginOperation(message: String(localized: "正在保存自定义模式…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.setCustomMode(brightness: targetBrightness, temperature: targetTemperature, capability: capability)
             guard revision == settingsRevision else { return }
@@ -1017,11 +1018,10 @@ final class LightStore {
     /// 执行设备端无参动作（当前用于验证 toggle），完成后刷新完整状态。
     func performDeviceAction(_ actionID: String) async {
         guard let client, let action = profile.actions.first(where: { $0.id == actionID }) else { return }
-        beginOperation(message: String(localized: "正在执行设备动作…"))
-        defer { endOperation() }
+        markLocalControl()
         do {
             try await client.performAction(action)
-            await refresh()
+            await refresh(silent: true)
             if isConnected {
                 statusText = String(localized: "已执行设备动作：\(actionID)")
             }
@@ -1052,14 +1052,15 @@ final class LightStore {
         backgroundSyncTask = nil
     }
 
-    /// 正常 5 秒一次；连续失败后逐步退避，避免设备不可达时持续刷请求。
+    /// 默认 5 秒一次，可在“菜单栏与外观”中调整；失败后逐步退避，避免设备不可达时持续刷请求。
     private func nextBackgroundSyncInterval() -> TimeInterval {
         guard isConfigured, client != nil else { return 15 }
+        let base = AppPreferencesStore.shared.backgroundSyncInterval.seconds
         switch consecutiveSyncFailures {
         case 0:
-            return 5
+            return base
         case 1..<3:
-            return 15
+            return min(base * 3, 30)
         default:
             return 30
         }
@@ -1121,15 +1122,6 @@ final class LightStore {
         let previousHost = host
         isDiscovering = true
         defer { isDiscovering = false }
-        if !silent {
-            beginOperation(message: String(localized: "正在查找台灯…"))
-        }
-        defer {
-            if !silent {
-                endOperation()
-            }
-        }
-
         logger.info("🔎 [LightStore] 开始在局域网内查找台灯 (原 IP=\(previousHost))")
         let foundHost = await MiIODeviceDiscovery.findLamp(
             tokenHex: token,
@@ -1160,7 +1152,7 @@ final class LightStore {
                 logger.info("✅ [LightStore] 自动发现并更新台灯 IP: \(previousHost) -> \(foundHost)")
             }
             consecutiveSyncFailures = 0
-            await refresh()
+            await refresh(silent: true)
             if isConnected {
                 statusText = foundHost == previousHost
                     ? String(localized: "已找到台灯，连接正常")
@@ -1218,7 +1210,12 @@ final class LightStore {
         modeTask = nil
     }
 
-    /// 记录一个正在执行的设备操作。
+    /// 只更新本地操作时间，阻止后台同步覆盖；不进入 UI 忙碌态。
+    private func markLocalControl() {
+        lastLocalControlAt = Date()
+    }
+
+    /// 记录一个正在执行的设备操作（仅手动刷新使用）。
     private func beginOperation(message: String) {
         lastLocalControlAt = Date()
         activeOperations += 1

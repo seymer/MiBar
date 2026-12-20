@@ -131,7 +131,7 @@ final class LampManager {
     /// 面板打开或系统唤醒时按节流间隔刷新全部台灯。
     func refreshAllIfNeeded(minInterval: TimeInterval = 3) async {
         for lamp in lamps {
-            await lamp.refreshIfNeeded(minInterval: minInterval)
+            await lamp.refreshIfNeeded(minInterval: minInterval, silent: true)
         }
     }
 
@@ -143,7 +143,7 @@ final class LampManager {
         collection.selectedLampID = id
         persistCollection()
         if let store = selectedLamp {
-            Task { await store.refreshIfNeeded() }
+            Task { await store.refreshIfNeeded(silent: true) }
         }
     }
 

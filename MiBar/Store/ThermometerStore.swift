@@ -39,6 +39,8 @@ final class ThermometerStore {
     /// 本次会话内真正收到过 BLE 广播的设备，用于区分实时在线与历史缓存读数。
     private var sessionLiveMACs: Set<String> = []
     let historyStore: ThermometerHistoryStore
+    /// 历史数据版本号；图表用它作为派生状态缓存的失效键，避免 body 里反复过滤 5000 条记录。
+    private(set) var historyRevision = 0
 
     init(historyStore: ThermometerHistoryStore? = nil) {
         self.historyStore = historyStore ?? .shared
@@ -100,6 +102,7 @@ final class ThermometerStore {
                 }
                 self.updateStatusText()
                 self.historyStore.record(reading: merged, for: mac)
+                self.historyRevision += 1
                 Self.logger.info("📊 [ThermometerStore] 收到 [MAC: \(mac, privacy: .public)] 读数: \(merged.temperatureString), \(merged.humidityString), 电量=\(merged.battery.map { "\($0)%" } ?? "无")")
             }
         }
@@ -284,6 +287,7 @@ final class ThermometerStore {
         readings.removeValue(forKey: clean)
         sessionLiveMACs.remove(clean)
         historyStore.clearHistory(for: clean)
+        historyRevision += 1
 
         if configuration.primaryDevice == nil, let first = configuration.devices.first {
             setPrimaryDevice(mac: first.normalizedMAC)

@@ -447,17 +447,19 @@ struct LightMenuView: View {
     }
 
     private func colorTempPresetLabel(store: LightStore, _ title: String, kelvin: Int) -> some View {
+        // 只有当前值接近该预设时才高亮，避免把端点数值误当当前色温；非当前档用 secondary 保持可读。
         let isNear = store.state.isOn && abs(store.state.colorTemperature - kelvin) <= 100
         return Button {
             guard store.state.isOn else { return }
             store.scheduleColorTemperature(kelvin)
         } label: {
             Text(title)
-                .foregroundStyle(isNear ? .primary : .tertiary)
-                .fontWeight(isNear ? .medium : .regular)
+                .foregroundStyle(isNear ? .primary : .secondary)
+                .fontWeight(isNear ? .semibold : .regular)
         }
         .buttonStyle(.plain)
         .disabled(!store.state.isOn)
+        .help(String(localized: "切换到 \(title)"))
     }
 
     // MARK: - Unified Status Pill
@@ -512,9 +514,6 @@ struct LightMenuView: View {
     private func currentStatus(store: LightStore) -> MenuStatusItem? {
         if let activity = manager.groupCommandActivity {
             return .group(name: activity.groupName, completed: activity.completed, total: activity.total)
-        }
-        if store.isDiscovering {
-            return .busy(String(localized: "查找中…"))
         }
         if store.isWorking {
             return .busy(String(localized: "同步中"))

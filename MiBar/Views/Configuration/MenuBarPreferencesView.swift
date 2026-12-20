@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 菜单栏显示与外观设置页：图标样式、开灯配色、温湿度摘要格式与延时倒计时。
+/// 菜单栏与外观设置页：应用外观、菜单栏显示与同步偏好。
 struct MenuBarPreferencesView: View {
     @Bindable var thermometerStore: ThermometerStore
     let preferencesStore: MenuBarPreferencesStore
@@ -8,6 +8,11 @@ struct MenuBarPreferencesView: View {
     var showsBackButton: Bool = true
 
     @State private var isBackHovered = false
+    @State private var appPreferences = AppPreferencesStore.shared
+
+    /// 同一页所有右侧控件共用宽度，避免“摘要格式 / 图标样式 / 开灯配色”各自为政。
+    private let controlWidth: CGFloat = 170
+    private let labelWidth: CGFloat = 210
 
     private var preferences: MenuBarPreferences {
         preferencesStore.preferences
@@ -38,123 +43,40 @@ struct MenuBarPreferencesView: View {
 
     private var sections: some View {
         VStack(alignment: .leading, spacing: 12) {
-            thermometerSection
-            iconSection
-            delaySection
-            syncSection
+            appearanceSection
+            menuBarDisplaySection
+            syncPreferencesSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - Header
+    // MARK: - 应用外观
 
-    private var headerBar: some View {
-        HStack(spacing: 12) {
-            Button {
-                withAnimation { onBack() }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
-                    Text(String(localized: "列表"))
-                        .font(.system(size: 13, weight: .medium))
-                }
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 8)
-                .frame(height: 32)
-                .background {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(isBackHovered ? Color.primary.opacity(0.08) : Color.clear)
-                }
-            }
-            .buttonStyle(.plain)
-            .onHover { isBackHovered = $0 }
-
-            Spacer(minLength: 4)
-
-            Text(String(localized: "菜单栏显示与外观"))
-                .font(.system(size: 14.5, weight: .semibold))
-                .foregroundStyle(.primary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-
-            Spacer(minLength: 4)
-
-            Color.clear.frame(width: 52, height: 32)
-        }
-    }
-
-    // MARK: - 温湿度摘要
-
-    private var thermometerSection: some View {
-        sectionCard(title: String(localized: "温湿度摘要"), icon: "thermometer.medium", accent: MiBarDesign.Palette.thermometer) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "在菜单栏显示主设备温湿度"))
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.primary)
-                    Text(String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 6)
-                Toggle("", isOn: Binding(
-                    get: { thermometerStore.configuration.showInMenuBar },
-                    set: { newValue in
-                        var updated = thermometerStore.configuration
-                        updated.showInMenuBar = newValue
-                        thermometerStore.configuration = updated
-                        LocalConfigStore.saveThermometerConfig(updated)
-                    }
-                ))
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .controlSize(.small)
-            }
-
-            HStack(spacing: 12) {
-                Text(String(localized: "摘要格式"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(thermometerStore.configuration.showInMenuBar ? .primary : .secondary)
-                Spacer(minLength: 6)
-                Picker(String(localized: "摘要格式"), selection: Binding(
-                    get: { preferences.thermometerFormat },
-                    set: { newValue in
-                        preferencesStore.update { $0.thermometerFormat = newValue }
-                    }
+    private var appearanceSection: some View {
+        sectionCard(title: String(localized: "应用外观"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
+            settingRow(title: String(localized: "深浅色")) {
+                Picker(String(localized: "应用外观"), selection: Binding(
+                    get: { appPreferences.appearance },
+                    set: { appPreferences.setAppearance($0) }
                 )) {
-                    ForEach(ThermometerMenuBarFormat.allCases) { format in
-                        Text(format.title).tag(format)
+                    ForEach(AppAppearance.allCases) { appearance in
+                        Text(appearance.title).tag(appearance)
                     }
                 }
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .controlSize(.small)
-                .frame(width: 170)
-                .disabled(!thermometerStore.configuration.showInMenuBar)
             }
 
-            Text(String(localized: "示例：\(sampleSummary)"))
-                .font(.system(size: 10.5, design: .rounded))
-                .foregroundStyle(.tertiary)
+            settingFootnote(String(localized: "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。"))
         }
     }
 
-    private var sampleSummary: String {
-        let sample = ThermometerReading(temperature: 24.5, humidity: 55, battery: 80)
-        let text = sample.menuBarSummary(format: preferences.thermometerFormat)
-        return text.isEmpty ? "--" : text
-    }
+    // MARK: - 菜单栏显示
 
-    // MARK: - 图标与配色
-
-    private var iconSection: some View {
-        sectionCard(title: String(localized: "菜单栏图标"), icon: "lightbulb", accent: MiBarDesign.Palette.lamp) {
-            HStack(spacing: 12) {
-                Text(String(localized: "图标样式"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 6)
+    private var menuBarDisplaySection: some View {
+        sectionCard(title: String(localized: "菜单栏显示"), icon: "menubar.rectangle", accent: MiBarDesign.Palette.lamp) {
+            settingRow(title: String(localized: "图标样式")) {
                 Picker(String(localized: "图标样式"), selection: Binding(
                     get: { preferences.iconStyle },
                     set: { newValue in
@@ -168,14 +90,9 @@ struct MenuBarPreferencesView: View {
                 .labelsHidden()
                 .pickerStyle(.segmented)
                 .controlSize(.small)
-                .frame(width: 170)
             }
 
-            HStack(spacing: 12) {
-                Text(String(localized: "开灯配色"))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.primary)
-                Spacer(minLength: 6)
+            settingRow(title: String(localized: "开灯配色")) {
                 HStack(spacing: 4) {
                     ForEach(MenuBarActiveColor.allCases) { color in
                         Button {
@@ -205,27 +122,52 @@ struct MenuBarPreferencesView: View {
                 }
             }
 
-            Text(String(localized: "仅影响菜单栏开灯时的图标颜色；关灯时始终跟随系统深浅色。"))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-    }
+            settingRow(
+                title: String(localized: "在菜单栏显示主设备温湿度"),
+                subtitle: String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"),
+                controlAlignment: .trailing
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { thermometerStore.configuration.showInMenuBar },
+                    set: { newValue in
+                        var updated = thermometerStore.configuration
+                        updated.showInMenuBar = newValue
+                        thermometerStore.configuration = updated
+                        LocalConfigStore.saveThermometerConfig(updated)
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
 
-    // MARK: - 延时倒计时
-
-    private var delaySection: some View {
-        sectionCard(title: String(localized: "延时关灯"), icon: "timer", accent: MiBarDesign.Palette.warning) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "在菜单栏显示剩余分钟"))
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(.primary)
-                    Text(String(localized: "延时关灯开启时在图标旁显示剩余时间"))
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
+            settingRow(
+                title: String(localized: "摘要格式"),
+                isDisabled: !thermometerStore.configuration.showInMenuBar
+            ) {
+                Picker(String(localized: "摘要格式"), selection: Binding(
+                    get: { preferences.thermometerFormat },
+                    set: { newValue in
+                        preferencesStore.update { $0.thermometerFormat = newValue }
+                    }
+                )) {
+                    ForEach(ThermometerMenuBarFormat.allCases) { format in
+                        Text(format.title).tag(format)
+                    }
                 }
-                Spacer(minLength: 6)
+                .labelsHidden()
+                .pickerStyle(.segmented)
+                .controlSize(.small)
+                .disabled(!thermometerStore.configuration.showInMenuBar)
+            }
+
+            settingFootnote(String(localized: "示例：\(sampleSummary)"))
+
+            settingRow(
+                title: String(localized: "在菜单栏显示剩余分钟"),
+                subtitle: String(localized: "延时关灯开启时在图标旁显示剩余时间"),
+                controlAlignment: .trailing
+            ) {
                 Toggle("", isOn: Binding(
                     get: { preferences.showDelayCountdown },
                     set: { newValue in
@@ -237,28 +179,38 @@ struct MenuBarPreferencesView: View {
                 .controlSize(.small)
             }
 
-            Text(String(localized: "延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。"))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+            settingFootnote(String(localized: "延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。"))
         }
     }
 
-    // MARK: - 跨设备同步
+    // MARK: - 同步与偏好
 
-    private var syncSection: some View {
-        sectionCard(title: String(localized: "跨设备同步"), icon: "icloud", accent: MiBarDesign.Palette.info) {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(String(localized: "iCloud 偏好同步"))
-                        .font(.system(size: 12.5, weight: .medium))
-                        .foregroundStyle(syncStore.isCloudAvailable ? .primary : .secondary)
-                    Text(syncStatusText)
-                        .font(.system(size: 10.5))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+    private var syncPreferencesSection: some View {
+        sectionCard(title: String(localized: "同步与偏好"), icon: "arrow.triangle.2.circlepath", accent: MiBarDesign.Palette.info) {
+            settingRow(
+                title: String(localized: "自动同步间隔"),
+                subtitle: String(localized: "让菜单栏图标与面板反映设备按键或米家 App 的改动")
+            ) {
+                Picker(String(localized: "自动同步间隔"), selection: Binding(
+                    get: { appPreferences.backgroundSyncInterval },
+                    set: { appPreferences.setBackgroundSyncInterval($0) }
+                )) {
+                    ForEach(BackgroundSyncInterval.allCases) { interval in
+                        Text(interval.title).tag(interval)
+                    }
                 }
-                Spacer(minLength: 6)
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .controlSize(.small)
+            }
+
+            settingFootnote(String(localized: "连续失败时会自动退避到 15/30 秒；实时模式会增加局域网请求与功耗。"))
+
+            settingRow(
+                title: String(localized: "iCloud 偏好同步"),
+                subtitle: syncStatusText,
+                controlAlignment: .trailing
+            ) {
                 Toggle("", isOn: Binding(
                     get: { syncStore.isEnabled && syncStore.isCloudAvailable },
                     set: { syncStore.setEnabled($0) }
@@ -269,11 +221,14 @@ struct MenuBarPreferencesView: View {
                 .disabled(!syncStore.isCloudAvailable)
             }
 
-            Text(String(localized: "仅同步菜单栏显示偏好与全局快捷键；不包含台灯 Token、设备 IP、温湿度计密钥与历史数据。"))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-                .fixedSize(horizontal: false, vertical: true)
+            settingFootnote(String(localized: "仅同步菜单栏显示偏好与全局快捷键；不包含台灯 Token、设备 IP、温湿度计密钥与历史数据。"))
         }
+    }
+
+    private var sampleSummary: String {
+        let sample = ThermometerReading(temperature: 24.5, humidity: 55, battery: 80)
+        let text = sample.menuBarSummary(format: preferences.thermometerFormat)
+        return text.isEmpty ? "--" : text
     }
 
     private var syncStatusText: String {
@@ -290,7 +245,83 @@ struct MenuBarPreferencesView: View {
         }
     }
 
+    // MARK: - Header
+
+    private var headerBar: some View {
+        HStack(spacing: 12) {
+            Button {
+                withAnimation { onBack() }
+            } label: {
+                HStack(spacing: 4) {
+                    Image(systemName: "chevron.left")
+                        .scaledFont(size: 12, weight: .semibold)
+                    Text(String(localized: "列表"))
+                        .scaledFont(size: 13, weight: .medium)
+                }
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 8)
+                .frame(height: 32)
+                .background {
+                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                        .fill(isBackHovered ? Color.primary.opacity(0.08) : Color.clear)
+                }
+            }
+            .buttonStyle(.plain)
+            .onHover { isBackHovered = $0 }
+
+            Spacer(minLength: 4)
+
+            Text(String(localized: "菜单栏显示与外观"))
+                .scaledFont(size: 14.5, weight: .semibold)
+                .foregroundStyle(.primary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Spacer(minLength: 4)
+
+            Color.clear.frame(width: 52, height: 32)
+        }
+    }
+
     // MARK: - Shared Components
+
+    private func settingRow<Control: View>(
+        title: String,
+        subtitle: String? = nil,
+        isDisabled: Bool = false,
+        controlAlignment: Alignment = .leading,
+        @ViewBuilder control: () -> Control
+    ) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title)
+                    .scaledFont(size: subtitle == nil ? 12 : 12.5, weight: subtitle == nil ? .regular : .medium)
+                    .foregroundStyle(.primary)
+                if let subtitle {
+                    Text(subtitle)
+                        .scaledFont(size: 10.5)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(width: labelWidth, alignment: .leading)
+
+            Spacer(minLength: 6)
+
+            control()
+                .frame(width: controlWidth, alignment: controlAlignment)
+                .frame(height: 28)
+                .disabled(isDisabled)
+        }
+        .opacity(isDisabled ? 0.6 : 1)
+    }
+
+    private func settingFootnote(_ text: String) -> some View {
+        Text(text)
+            .scaledFont(size: 10.5)
+            .foregroundStyle(.tertiary)
+            .fixedSize(horizontal: false, vertical: true)
+    }
 
     private func sectionCard<Content: View>(
         title: String,
@@ -304,12 +335,12 @@ struct MenuBarPreferencesView: View {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(accent.opacity(0.13))
                     Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(accent)
                 }
                 .frame(width: 24, height: 24)
                 Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .scaledFont(size: 12.5, weight: .semibold)
                     .foregroundStyle(.primary)
             }
             content()

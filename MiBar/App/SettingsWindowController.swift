@@ -1,6 +1,9 @@
 import AppKit
 import Observation
+import os.log
 import SwiftUI
+
+private nonisolated let settingsLogger = Logger(subsystem: "MiBar", category: "SettingsWindowController")
 
 /// 设置窗口侧边栏分页。
 nonisolated enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
@@ -71,6 +74,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private weak var manager: LampManager?
     private weak var thermometerStore: ThermometerStore?
+    private var didPromoteActivationPolicy = false
 
     private override init() {
         super.init()
@@ -109,12 +113,22 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             newWindow.setFrameAutosaveName("MiBarSettingsWindow")
             window = newWindow
         }
+        // MiBar 是 LSUIElement accessory app；临时提升为 regular 才能让设置窗口真正前置并获得焦点。
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+            didPromoteActivationPolicy = true
+        }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
     }
 
     func windowWillClose(_ notification: Notification) {
+        settingsLogger.info("关闭设置窗口")
         // 窗口保留复用，仅停止扫码轮询。
         manager?.cloudImport.cancelCloudQRLogin(silent: true)
+        if didPromoteActivationPolicy {
+            NSApp.setActivationPolicy(.accessory)
+            didPromoteActivationPolicy = false
+        }
     }
 }

@@ -110,7 +110,6 @@ struct LightControlCapsuleSlider: View {
                     .font(.system(size: 12, weight: .semibold, design: .rounded))
                     .monospacedDigit()
                     .foregroundStyle(.primary)
-                    .contentTransition(.numericText())
             }
 
             // 胶囊滑块主体

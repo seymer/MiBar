@@ -78,10 +78,10 @@ struct ThermometersSettingsView: View {
                 if thermometerStore.devices.isEmpty {
                     HStack(alignment: .top, spacing: 8) {
                         Image(systemName: "thermometer.medium")
-                            .font(.system(size: 13, weight: .semibold))
+                            .scaledFont(size: 13, weight: .semibold)
                             .foregroundStyle(MiBarDesign.Palette.thermometer.opacity(0.8))
                         Text(String(localized: "尚未添加温湿度计。可通过米家扫码导入 BeaconKey，或从附近发现的 BLE 设备一键添加。"))
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -108,24 +108,24 @@ struct ThermometersSettingsView: View {
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "thermometer.medium")
-                    .font(.system(size: 14, weight: .semibold))
+                    .scaledFont(size: 14, weight: .semibold)
                     .foregroundStyle(.cyan)
                     .frame(width: 20)
 
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 5) {
                         Text(device.name)
-                            .font(.system(size: 13, weight: .medium))
+                            .scaledFont(size: 13, weight: .medium)
                             .lineLimit(1)
                         Text(device.modelType.shortName)
-                            .font(.system(size: 9.5, weight: .medium))
+                            .scaledFont(size: 9.5, weight: .medium)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 5)
                             .padding(.vertical, 1.5)
                             .background(Capsule().fill(Color.primary.opacity(0.06)))
                         if isPrimary {
                             Text(String(localized: "主显示"))
-                                .font(.system(size: 9.5, weight: .semibold))
+                                .scaledFont(size: 9.5, weight: .semibold)
                                 .foregroundStyle(Color.blue)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1.5)
@@ -133,7 +133,7 @@ struct ThermometersSettingsView: View {
                         }
                     }
                     Text(device.formattedMAC)
-                        .font(.system(size: 10.5, design: .monospaced))
+                        .scaledFont(size: 10.5, design: .monospaced)
                         .foregroundStyle(.secondary)
                 }
 
@@ -142,28 +142,28 @@ struct ThermometersSettingsView: View {
                 if let reading {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(reading.temperatureString)
-                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .scaledFont(size: 14, weight: .semibold, design: .rounded)
                             .monospacedDigit()
                         Text(reading.humidityString)
-                            .font(.system(size: 13, weight: .medium, design: .rounded))
+                            .scaledFont(size: 13, weight: .medium, design: .rounded)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
                         if let battery = reading.battery {
                             Text("\(battery)%")
-                                .font(.system(size: 10))
+                                .scaledFont(size: 10)
                                 .monospacedDigit()
                                 .foregroundStyle(.tertiary)
                         }
                     }
                 } else {
                     Text(thermometerStore.waitingBroadcastText)
-                        .font(.system(size: 10.5))
+                        .scaledFont(size: 10.5)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
 
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 10, weight: .semibold))
+                    .scaledFont(size: 10, weight: .semibold)
                     .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 12)
@@ -195,9 +195,9 @@ struct ThermometersSettingsView: View {
                     ForEach(unadded) { bleDev in
                         HStack(spacing: 10) {
                             Text(bleDev.modelType.shortName)
-                                .font(.system(size: 12.5, weight: .medium))
+                                .scaledFont(size: 12.5, weight: .medium)
                             Text(bleDev.formattedMAC)
-                                .font(.system(size: 10.5, design: .monospaced))
+                                .scaledFont(size: 10.5, design: .monospaced)
                                 .foregroundStyle(.secondary)
                             Spacer(minLength: 8)
                             Button(String(localized: "一键添加")) {

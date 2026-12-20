@@ -41,6 +41,13 @@ enum HistoryChartMetric: String, CaseIterable, Identifiable, Sendable {
 
 /// 温湿度传感器专属历史趋势图表 Section 组件
 struct ThermometerHistoryChartView: View {
+    private struct ChartData {
+        var key: String = ""
+        var records: [ThermometerHistoryRecord] = []
+        var validRecords: [ThermometerHistoryRecord] = []
+        var stats: ThermometerHistoryStats = .empty
+    }
+
     let mac: String
     @Bindable var store: ThermometerStore
 
@@ -48,16 +55,18 @@ struct ThermometerHistoryChartView: View {
     @State private var selectedRange: HistoryTimeRange = .last24Hours
     @State private var hoveredDate: Date? = nil
     @State private var exportMessage: String? = nil
+    @State private var chartData = ChartData()
+
+    private var cacheKey: String {
+        "\(mac)|\(selectedRange.rawValue)|\(selectedMetric.rawValue)|\(store.historyRevision)"
+    }
 
     var body: some View {
-        let currentRecords = store.history(for: mac, range: selectedRange)
-        let validRecords = currentRecords.filter { record in
-            switch selectedMetric {
-            case .temperature: return record.temperature != nil
-            case .humidity: return record.humidity != nil
-            }
-        }
-        let currentStats = store.historyStats(from: currentRecords)
+        let key = cacheKey
+        let cacheIsValid = chartData.key == key
+        let currentRecords = cacheIsValid ? chartData.records : store.history(for: mac, range: selectedRange)
+        let validRecords = cacheIsValid ? chartData.validRecords : Self.filtered(currentRecords, metric: selectedMetric)
+        let currentStats = cacheIsValid ? chartData.stats : store.historyStats(from: currentRecords)
         let hoveredRecord: ThermometerHistoryRecord? = hoveredDate.flatMap { date in
             validRecords.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) })
         }
@@ -94,6 +103,27 @@ struct ThermometerHistoryChartView: View {
         .overlay {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
+        }
+        .task(id: cacheKey) {
+            let records = store.history(for: mac, range: selectedRange)
+            chartData = ChartData(
+                key: cacheKey,
+                records: records,
+                validRecords: Self.filtered(records, metric: selectedMetric),
+                stats: store.historyStats(from: records)
+            )
+        }
+    }
+
+    private static func filtered(
+        _ records: [ThermometerHistoryRecord],
+        metric: HistoryChartMetric
+    ) -> [ThermometerHistoryRecord] {
+        records.filter { record in
+            switch metric {
+            case .temperature: return record.temperature != nil
+            case .humidity: return record.humidity != nil
+            }
         }
     }
 
@@ -134,9 +164,7 @@ struct ThermometerHistoryChartView: View {
                 HStack(spacing: 2) {
                     ForEach(HistoryChartMetric.allCases) { metric in
                         Button {
-                            withAnimation(.spring(response: 0.22, dampingFraction: 0.8)) {
-                                selectedMetric = metric
-                            }
+                            selectedMetric = metric
                         } label: {
                             HStack(spacing: 3) {
                                 Image(systemName: metric.icon)
@@ -165,9 +193,7 @@ struct ThermometerHistoryChartView: View {
             HStack(spacing: 4) {
                 ForEach(HistoryTimeRange.allCases, id: \.self) { range in
                     Button {
-                        withAnimation(.spring(response: 0.22, dampingFraction: 0.8)) {
-                            selectedRange = range
-                        }
+                        selectedRange = range
                     } label: {
                         Text(range.title)
                             .font(.system(size: 9.5, weight: selectedRange == range ? .semibold : .regular))

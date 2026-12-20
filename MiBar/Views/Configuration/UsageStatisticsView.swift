@@ -43,7 +43,7 @@ struct UsageStatisticsView: View {
                     summaryCard
                     daysCard
                     Text(String(localized: "统计基于后台约 5 秒一次的状态同步采样估算，仅记录 MiBar 运行期间且采样间隔不超过 15 秒的连续开灯时段；数据仅供参考。"))
-                        .font(.system(size: 10.5))
+                        .scaledFont(size: 10.5)
                         .foregroundStyle(.tertiary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -61,9 +61,9 @@ struct UsageStatisticsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                     Text(String(localized: "列表"))
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(size: 13, weight: .medium)
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -79,7 +79,7 @@ struct UsageStatisticsView: View {
             Spacer(minLength: 4)
 
             Text(String(localized: "台灯使用统计"))
-                .font(.system(size: 14.5, weight: .semibold))
+                .scaledFont(size: 14.5, weight: .semibold)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
 
@@ -113,14 +113,14 @@ struct UsageStatisticsView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 3) {
                 Image(systemName: icon)
-                    .font(.system(size: 9.5, weight: .semibold))
+                    .scaledFont(size: 9.5, weight: .semibold)
                     .foregroundStyle(.orange)
                 Text(title)
-                    .font(.system(size: 10.5))
+                    .scaledFont(size: 10.5)
                     .foregroundStyle(.secondary)
             }
             Text(value)
-                .font(.system(size: 13, weight: .semibold, design: .rounded))
+                .scaledFont(size: 13, weight: .semibold, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(.primary)
                 .lineLimit(1)
@@ -139,17 +139,17 @@ struct UsageStatisticsView: View {
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(MiBarDesign.Palette.lamp.opacity(0.13))
                     Image(systemName: "chart.bar.xaxis")
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                         .foregroundStyle(MiBarDesign.Palette.lamp)
                 }
                 .frame(width: 24, height: 24)
                 Text(String(localized: "最近 7 天"))
-                    .font(.system(size: 12.5, weight: .semibold))
+                    .scaledFont(size: 12.5, weight: .semibold)
                     .foregroundStyle(.primary)
                 Spacer()
                 if weekTotalSeconds == 0 {
                     Text(String(localized: "暂无开灯记录"))
-                        .font(.system(size: 10.5))
+                        .scaledFont(size: 10.5)
                         .foregroundStyle(.tertiary)
                 }
             }
@@ -172,7 +172,7 @@ struct UsageStatisticsView: View {
     private func dayRow(_ day: LightUsageDay, isToday: Bool) -> some View {
         HStack(spacing: 8) {
             Text(isToday ? String(localized: "今天") : String(day.date.suffix(5)))
-                .font(.system(size: 11, weight: isToday ? .semibold : .regular, design: .rounded))
+                .scaledFont(size: 11, weight: isToday ? .semibold : .regular, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(isToday ? .primary : .secondary)
                 .frame(width: 40, alignment: .leading)
@@ -195,7 +195,7 @@ struct UsageStatisticsView: View {
             .frame(height: 7)
 
             Text(LightUsageFormat.durationText(seconds: day.onSeconds))
-                .font(.system(size: 10.5, weight: .medium, design: .rounded))
+                .scaledFont(size: 10.5, weight: .medium, design: .rounded)
                 .monospacedDigit()
                 .foregroundStyle(day.onSeconds > 0 ? .primary : .tertiary)
                 .frame(width: 96, alignment: .trailing)

@@ -416,35 +416,15 @@ struct LampsSettingsView: View {
         }
         .buttonStyle(MiBarSecondaryButtonStyle())
         .controlSize(.small)
+        .help(String(localized: "分组\(title)"))
     }
 
     private func groupMenuButton<Content: View>(
         _ title: String,
         icon: String,
-        @ViewBuilder content: () -> Content
+        @ViewBuilder content: @escaping () -> Content
     ) -> some View {
-        Menu {
-            content()
-        } label: {
-            HStack(spacing: 4) {
-                Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.tertiary)
-            }
-            .foregroundStyle(.primary)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.primary.opacity(0.045)))
-            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.primary.opacity(0.08), lineWidth: 1))
-            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
-        }
-        .menuStyle(.borderlessButton)
-        .menuIndicator(.hidden)
-        .fixedSize()
+        GroupMenuButton(title: title, icon: icon, content: content)
     }
 
     private func run(_ command: LampGroupCommand, group: LampGroup) {
@@ -468,6 +448,35 @@ struct LampsSettingsView: View {
             groupNotice = String(localized: "「\(group.name)」：\(parts.joined(separator: "，"))")
             noticeIsError = !summary.failed.isEmpty
         }
+    }
+}
+
+/// 分组动作统一控件：使用系统标准 button menu，确保按钮外形、指针与按下态都符合 macOS 习惯。
+private struct GroupMenuButton<Content: View>: View {
+    let title: String
+    let icon: String
+    let content: () -> Content
+
+    init(title: String, icon: String, @ViewBuilder content: @escaping () -> Content) {
+        self.title = title
+        self.icon = icon
+        self.content = content
+    }
+
+    var body: some View {
+        Menu {
+            content()
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 10, weight: .semibold))
+                Text(title)
+                    .font(.system(size: 11.5, weight: .medium))
+            }
+        }
+        .menuStyle(.button)
+        .controlSize(.small)
+        .help(String(localized: "设置分组\(title)"))
     }
 }
 

@@ -49,8 +49,9 @@ final class CloudImportStore {
         isWaitingExternalBrowserLogin = true
     }
 
-    /// 取消当前二维码登录并清除短期会话界面。
+    /// 取消当前二维码登录并清除短期会话界面。没有活动会话时静默返回，避免关闭窗口刷日志。
     func cancelCloudQRLogin(silent: Bool = false) {
+        guard isCloudLoginActive || cloudLoginTask != nil || activeCloudClient != nil else { return }
         cloudLogger.info("🚫 [CloudImportStore] 取消米家二维码登录 (silent=\(silent))")
         cloudLoginGeneration += 1
         cloudLoginTask?.cancel()

@@ -21,6 +21,33 @@ enum MiBarDesign {
     }
 }
 
+/// 设置窗口使用：让紧凑字号跟随系统文字大小，菜单栏与 widget 仍保留固定紧凑排版。
+private struct ScaledFontModifier: ViewModifier {
+    @ScaledMetric(relativeTo: .body) private var size: CGFloat = 0
+    let weight: Font.Weight
+    let design: Font.Design?
+
+    init(size: CGFloat, weight: Font.Weight = .regular, design: Font.Design? = nil) {
+        self._size = ScaledMetric(wrappedValue: size, relativeTo: .body)
+        self.weight = weight
+        self.design = design
+    }
+
+    func body(content: Content) -> some View {
+        content.font(.system(size: size, weight: weight, design: design ?? .default))
+    }
+}
+
+extension View {
+    func scaledFont(
+        size: CGFloat,
+        weight: Font.Weight = .regular,
+        design: Font.Design? = nil
+    ) -> some View {
+        modifier(ScaledFontModifier(size: size, weight: weight, design: design))
+    }
+}
+
 /// 复制操作成功后的短暂无干扰反馈胶囊。
 struct CopyStatusPill: View {
     let text: String?

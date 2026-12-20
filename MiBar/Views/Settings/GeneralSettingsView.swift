@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// 通用设置：语言切换与外观设置。
+/// 通用设置：界面语言与隐私说明。
 struct GeneralSettingsView: View {
     @State private var preferences = AppPreferencesStore.shared
 
@@ -8,7 +8,7 @@ struct GeneralSettingsView: View {
         SettingsPageContainer {
             SettingsPageHeader(
                 title: String(localized: "通用"),
-                subtitle: String(localized: "语言、外观与应用信息")
+                subtitle: String(localized: "语言、隐私与应用信息")
             )
 
             SettingsCard(title: String(localized: "语言"), icon: "globe", accent: MiBarDesign.Palette.info) {
@@ -33,10 +33,10 @@ struct GeneralSettingsView: View {
                 if preferences.language != .system {
                     HStack(spacing: 10) {
                         Image(systemName: "info.circle")
-                            .font(.system(size: 12))
+                            .scaledFont(size: 12)
                             .foregroundStyle(.orange)
                         Text(String(localized: "已保存语言偏好，重启 MiBar 后界面文案将切换到所选语言。"))
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 8)
@@ -59,26 +59,6 @@ struct GeneralSettingsView: View {
                 }
             }
 
-            SettingsCard(title: String(localized: "外观"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
-                settingRow(
-                    title: String(localized: "应用外观"),
-                    description: String(localized: "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。")
-                ) {
-                    Picker(String(localized: "应用外观"), selection: Binding(
-                        get: { preferences.appearance },
-                        set: { preferences.setAppearance($0) }
-                    )) {
-                        ForEach(AppAppearance.allCases) { appearance in
-                            Text(appearance.title).tag(appearance)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
-                    .frame(width: 230)
-                }
-            }
-
             SettingsCard(title: String(localized: "隐私与安全"), icon: "lock.shield", accent: MiBarDesign.Palette.success) {
                 VStack(alignment: .leading, spacing: 8) {
                     privacyLine(String(localized: "台灯控制仅通过局域网 miIO 直连，不经过云端。"))
@@ -97,9 +77,9 @@ struct GeneralSettingsView: View {
         HStack(alignment: .center, spacing: 16) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(size: 13, weight: .medium)
                 Text(description)
-                    .font(.system(size: 11))
+                    .scaledFont(size: 11)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -115,7 +95,7 @@ struct GeneralSettingsView: View {
                 .frame(width: 4, height: 4)
                 .padding(.top, 6)
             Text(text)
-                .font(.system(size: 11.5))
+                .scaledFont(size: 11.5)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -135,9 +115,9 @@ struct HotkeySettingsView: View {
                 HStack(spacing: 12) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text(String(localized: "切换当前台灯开关"))
-                            .font(.system(size: 13, weight: .medium))
+                            .scaledFont(size: 13, weight: .medium)
                         Text(String(localized: "在任意应用中按下即可切换当前台灯；默认 ⌥⌘L，支持 F1–F20，Esc 取消录制。"))
-                            .font(.system(size: 11))
+                            .scaledFont(size: 11)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -163,13 +143,13 @@ struct HotkeySettingsView: View {
     private func shortcutLine(_ key: String, _ description: String) -> some View {
         HStack(spacing: 12) {
             Text(key)
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .scaledFont(size: 11, weight: .semibold, design: .monospaced)
                 .padding(.horizontal, 7)
                 .padding(.vertical, 3)
                 .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.07)))
                 .frame(minWidth: 68, alignment: .center)
             Text(description)
-                .font(.system(size: 12))
+                .scaledFont(size: 12)
                 .foregroundStyle(.secondary)
             Spacer(minLength: 0)
         }
@@ -207,7 +187,7 @@ struct DiagnosticsSettingsView: View {
                         .padding(.bottom, 20)
                 } else {
                     Text(String(localized: "请先在「台灯与分组」中添加台灯。"))
-                        .font(.system(size: 12.5))
+                        .scaledFont(size: 12.5)
                         .foregroundStyle(.secondary)
                         .padding(SettingsMetrics.pagePadding)
                     Spacer()
@@ -246,12 +226,12 @@ struct AboutSettingsView: View {
                     }
                     VStack(alignment: .leading, spacing: 4) {
                         Text("MiBar")
-                            .font(.system(size: 18, weight: .bold))
+                            .scaledFont(size: 18, weight: .bold)
                         Text(appVersion)
-                            .font(.system(size: 12))
+                            .scaledFont(size: 12)
                             .foregroundStyle(.secondary)
                         Text(String(localized: "专为 macOS 设计的米家桌面设备菜单栏工具"))
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -269,10 +249,10 @@ struct AboutSettingsView: View {
                                 ProgressView().controlSize(.mini)
                             } else {
                                 Image(systemName: "arrow.triangle.2.circlepath")
-                                    .font(.system(size: 10.5, weight: .semibold))
+                                    .scaledFont(size: 10.5, weight: .semibold)
                             }
                             Text(updateStore.state == .checking ? String(localized: "正在检查更新…") : String(localized: "检查更新"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .scaledFont(size: 11.5, weight: .medium)
                         }
                     }
                     .buttonStyle(MiBarSecondaryButtonStyle())
@@ -292,7 +272,7 @@ struct AboutSettingsView: View {
                     Spacer(minLength: 0)
                 }
                 Text("MIT License · Copyright © 2026 extrastu")
-                    .font(.system(size: 10.5))
+                    .scaledFont(size: 10.5)
                     .foregroundStyle(.tertiary)
             }
         }
@@ -307,26 +287,26 @@ struct AboutSettingsView: View {
             switch result {
             case .upToDate:
                 Text(String(localized: "已是最新版本"))
-                    .font(.system(size: 11.5))
+                    .scaledFont(size: 11.5)
                     .foregroundStyle(.secondary)
             case .updateAvailable(_, let latest, let releaseURL, _):
                 HStack(spacing: 6) {
                     Text(String(localized: "发现新版本 v\(latest.description)"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .scaledFont(size: 11.5, weight: .medium)
                     Button(String(localized: "前往下载")) {
                         NSWorkspace.shared.open(releaseURL)
                     }
                     .buttonStyle(.plain)
-                    .font(.system(size: 11.5, weight: .semibold))
+                    .scaledFont(size: 11.5, weight: .semibold)
                     .foregroundStyle(Color.accentColor)
                 }
             case .invalidVersion(let raw):
                 Text(String(localized: "版本号格式无效：\(raw)"))
-                    .font(.system(size: 11.5))
+                    .scaledFont(size: 11.5)
                     .foregroundStyle(.secondary)
             case .failed(let message):
                 Text(message)
-                    .font(.system(size: 11.5))
+                    .scaledFont(size: 11.5)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -341,11 +321,11 @@ struct AboutSettingsView: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .scaledFont(size: 11.5, weight: .medium)
                 Text(title)
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(size: 12, weight: .medium)
                 Image(systemName: "arrow.up.right")
-                    .font(.system(size: 8.5, weight: .semibold))
+                    .scaledFont(size: 8.5, weight: .semibold)
             }
             .foregroundStyle(Color.accentColor)
         }

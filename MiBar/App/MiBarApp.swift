@@ -333,7 +333,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)
-        Task { await manager.selectedLamp?.refreshIfNeeded() }
+        Task { await manager.selectedLamp?.refreshIfNeeded(silent: true) }
     }
 
     private var powerActionTitle: String {
