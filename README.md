@@ -141,7 +141,22 @@ open MiBar.xcodeproj
 
 在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。
 
-> 本地调试构建使用 ad-hoc 签名，并通过 `Config/MiBar.requirements` 固定 designated requirement 为 `com.lujinping.MiBar`；首次运行 macOS 会请求蓝牙与钥匙串权限，请点击「允许」。之后重新编译仍保持同一签名标识，不会反复弹出权限请求。
+> 本地调试构建使用自签名证书 `MiBar Local Dev` 签名（`CODE_SIGN_IDENTITY = "MiBar Local Dev"`，Manual，无 Team），不再使用 ad-hoc 签名。这样 Keychain 项的 ACL 会锚定证书指纹而不是每次编译都会变化的 cdhash，重新编译后读取设备 Token 不会反复弹出钥匙串密码。
+>
+> 首次在另一台机器上构建前，需先在「钥匙串访问 → 证书助理 → 创建证书」创建一张名称为 `MiBar Local Dev` 的代码签名证书（自签名根证书、代码签名类型、有效期建议 3650 天），并在证书的「信任」设置中把「代码签名」设为「始终信任」；也可以用命令行创建：
+>
+> ```bash
+> openssl req -x509 -newkey rsa:2048 -nodes -keyout key.pem -out cert.pem -days 3650 \
+>   -subj "/CN=MiBar Local Dev/O=MiBar Local Development" \
+>   -addext "keyUsage=critical,digitalSignature" \
+>   -addext "extendedKeyUsage=critical,codeSigning" \
+>   -addext "basicConstraints=critical,CA:FALSE"
+> openssl pkcs12 -export -inkey key.pem -in cert.pem -out cert.p12 -passout pass:mibar-local -name "MiBar Local Dev"
+> security import cert.p12 -k ~/Library/Keychains/login.keychain-db -P mibar-local -T /usr/bin/codesign
+> security add-trusted-cert -r trustRoot -p codeSign -k ~/Library/Keychains/login.keychain-db cert.pem
+> ```
+>
+> 首次运行 macOS 会请求蓝牙与钥匙串权限，请点击「允许」；首次用该证书签名时系统可能再要求输入一次登录密码，选择「始终允许」即可。若更换了签名身份，需先删除钥匙串里旧的 `com.lujinping.MiBar` / `device-token` 项并重新保存一次 Token。
 
 ### 温湿度计等待广播说明
 
