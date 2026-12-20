@@ -7,7 +7,7 @@ import OSLog
 final class ThermometerHistoryStore: Sendable {
     static let shared = ThermometerHistoryStore()
 
-    private static let logger = Logger(subsystem: "com.mibar.app", category: "ThermometerHistoryStore")
+    private nonisolated static let logger = Logger(subsystem: "com.mibar.app", category: "ThermometerHistoryStore")
 
     /// 最小记录节流间隔（默认 60 秒，避免高频广播导致文件膨胀）
     private let throttleInterval: TimeInterval = 60

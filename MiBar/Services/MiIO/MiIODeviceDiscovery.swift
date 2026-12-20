@@ -1,7 +1,7 @@
 import Foundation
 import os.log
 
-private let logger = Logger(subsystem: "MiBar", category: "MiIODeviceDiscovery")
+private nonisolated let logger = Logger(subsystem: "MiBar", category: "MiIODeviceDiscovery")
 
 /// 局域网内通过 miIO Hello 广播发现的设备。
 nonisolated struct DiscoveredMiIODevice: Sendable, Equatable {

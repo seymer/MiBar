@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os.log
 
-private let managerLogger = Logger(subsystem: "com.lujinping.MiBar", category: "LampManager")
+private nonisolated let managerLogger = Logger(subsystem: "com.lujinping.MiBar", category: "LampManager")
 
 /// 多台灯管理器：持有全部单灯控制器、分组与选中状态，负责持久化、迁移与分组命令下发。
 @MainActor

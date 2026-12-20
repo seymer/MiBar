@@ -17,7 +17,7 @@ struct MiBarStatusWidget: Widget {
     }
 }
 
-struct MiBarWidgetEntry: TimelineEntry {
+nonisolated struct MiBarWidgetEntry: TimelineEntry {
     let date: Date
     let snapshot: WidgetSnapshot?
 }
@@ -44,7 +44,7 @@ nonisolated struct MiBarWidgetProvider: TimelineProvider {
 
 extension WidgetSnapshot {
     /// 小组件预览与占位数据（不写入共享存储）。
-    static let preview = WidgetSnapshot(
+    nonisolated static let preview = WidgetSnapshot(
         lampConfigured: true,
         lampName: String(localized: "米家台灯2 清视版"),
         lampIsOn: true,

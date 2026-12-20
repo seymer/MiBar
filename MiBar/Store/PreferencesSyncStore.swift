@@ -32,11 +32,11 @@ final class PreferencesSyncStore {
     private var localHotKeyModifiedAt: Date
 
     init(
-        service: PreferencesSyncService = .shared,
+        service: PreferencesSyncService? = nil,
         defaults: UserDefaults = .standard,
         cloudAvailabilityProvider: @escaping () -> Bool = { FileManager.default.ubiquityIdentityToken != nil }
     ) {
-        self.service = service
+        self.service = service ?? PreferencesSyncService.shared
         self.defaults = defaults
         self.cloudAvailabilityProvider = cloudAvailabilityProvider
         self.isEnabled = defaults.bool(forKey: Self.enabledKey)
@@ -44,7 +44,7 @@ final class PreferencesSyncStore {
         self.lastSyncedAt = nil
         self.localMenuBarModifiedAt = Date(timeIntervalSince1970: defaults.double(forKey: Self.menuBarModifiedAtKey))
         self.localHotKeyModifiedAt = Date(timeIntervalSince1970: defaults.double(forKey: Self.hotKeyModifiedAtKey))
-        service.onExternalChange = { [weak self] in
+        self.service.onExternalChange = { [weak self] in
             self?.handleExternalChange()
         }
     }

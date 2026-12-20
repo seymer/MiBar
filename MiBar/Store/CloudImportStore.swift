@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os.log
 
-private let cloudLogger = Logger(subsystem: "MiBar", category: "CloudImportStore")
+private nonisolated let cloudLogger = Logger(subsystem: "MiBar", category: "CloudImportStore")
 
 /// 米家扫码登录与候选设备发现状态（与单台台灯控制器解耦，供多台灯/温湿度计导入复用）。
 @MainActor

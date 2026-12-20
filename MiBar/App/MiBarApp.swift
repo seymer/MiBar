@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import SwiftUI
 import os.log
 
-private let appLogger = Logger(subsystem: "MiBar", category: "AppDelegate")
+private nonisolated let appLogger = Logger(subsystem: "MiBar", category: "AppDelegate")
 
 @main
 struct MiBarApp: App {
@@ -117,8 +117,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.updateStatusButton()
             WidgetBridge.shared.updateSnapshot()
         } onChange: { [weak self] in
+            guard let self else { return }
             Task { @MainActor in
-                self?.observeStatusItem()
+                self.observeStatusItem()
             }
         }
     }

@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import os.log
 
-private let logger = Logger(subsystem: "MiBar", category: "LightStore")
+private nonisolated let logger = Logger(subsystem: "MiBar", category: "LightStore")
 
 nonisolated enum LightConfigurationError: LocalizedError, Sendable {
     case invalidHost

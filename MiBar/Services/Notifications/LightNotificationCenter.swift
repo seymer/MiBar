@@ -2,7 +2,7 @@ import Foundation
 import os.log
 import UserNotifications
 
-private let notificationLogger = Logger(subsystem: "MiBar", category: "LightNotificationCenter")
+private nonisolated let notificationLogger = Logger(subsystem: "MiBar", category: "LightNotificationCenter")
 
 /// 延时关灯本地通知调度器：结束前 1 分钟提醒，取消延时或提前关灯时撤销。
 @MainActor

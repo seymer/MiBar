@@ -2,7 +2,7 @@ import Darwin
 import Foundation
 import os.log
 
-private let logger = Logger(subsystem: "MiBar", category: "DatagramTransport")
+private nonisolated let logger = Logger(subsystem: "MiBar", category: "DatagramTransport")
 
 nonisolated enum DatagramTransportError: LocalizedError, Sendable {
     case invalidAddress

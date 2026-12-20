@@ -71,9 +71,9 @@ final class WidgetBridge {
     /// 防抖刷新小组件时间线，避免拖动亮度滑块时高频刷新。
     private func scheduleTimelineReload() {
         reloadTask?.cancel()
-        reloadTask = Task { [weak self] in
+        reloadTask = Task {
             try? await Task.sleep(nanoseconds: 300_000_000)
-            guard !Task.isCancelled, self != nil else { return }
+            guard !Task.isCancelled else { return }
             WidgetCenter.shared.reloadAllTimelines()
         }
     }
@@ -81,8 +81,9 @@ final class WidgetBridge {
     private func startCommandPolling() {
         commandTimer?.invalidate()
         let timer = Timer(timeInterval: 1.0, repeats: true) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.processPendingCommandIfNeeded()
+                self.processPendingCommandIfNeeded()
             }
         }
         RunLoop.main.add(timer, forMode: .common)

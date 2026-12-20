@@ -35,8 +35,9 @@ final class PreferencesSyncService {
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            guard let self else { return }
             Task { @MainActor in
-                self?.onExternalChange?()
+                self.onExternalChange?()
             }
         }
     }

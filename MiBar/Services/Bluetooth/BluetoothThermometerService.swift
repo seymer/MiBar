@@ -3,7 +3,7 @@ import CoreBluetooth
 import OSLog
 
 /// 基于 CoreBluetooth 的后台 BLE 广播监听服务（用于无感接收温湿度计数据）。
-final class BluetoothThermometerService: NSObject, @unchecked Sendable {
+nonisolated final class BluetoothThermometerService: NSObject, @unchecked Sendable {
     private static let logger = Logger(subsystem: "com.extrastu.mibar", category: "BluetoothThermometer")
 
     /// 小米官方 MiBeacon BLE 广播 Service Data UUID (0xFE95)。

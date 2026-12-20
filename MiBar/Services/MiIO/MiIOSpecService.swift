@@ -1,7 +1,7 @@
 import Foundation
 import os.log
 
-private let specLogger = Logger(subsystem: "MiBar", category: "MiIOSpec")
+private nonisolated let specLogger = Logger(subsystem: "MiBar", category: "MiIOSpec")
 
 /// MIoT 规格解析与缓存相关错误。
 nonisolated enum MiIOSpecError: LocalizedError, Sendable {

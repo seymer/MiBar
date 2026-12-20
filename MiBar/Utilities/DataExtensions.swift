@@ -3,7 +3,7 @@ import Foundation
 
 extension Data {
     /// 从偶数长度的十六进制字符串创建二进制数据（仅接受 0-9、a-f、A-F）。
-    init?(hexString: String) {
+    nonisolated init?(hexString: String) {
         let normalized = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
         guard normalized.count.isMultiple(of: 2),
               normalized.allSatisfy({ $0.isHexDigit }) else { return nil }
@@ -21,18 +21,18 @@ extension Data {
     }
 
     /// 将二进制数据输出为小写十六进制字符串。
-    var hexString: String {
+    nonisolated var hexString: String {
         map { String(format: "%02x", $0) }.joined()
     }
 
     /// 追加一个大端序 16 位整数。
-    mutating func appendBigEndian(_ value: UInt16) {
+    nonisolated mutating func appendBigEndian(_ value: UInt16) {
         append(UInt8((value >> 8) & 0xff))
         append(UInt8(value & 0xff))
     }
 
     /// 追加一个大端序 32 位整数。
-    mutating func appendBigEndian(_ value: UInt32) {
+    nonisolated mutating func appendBigEndian(_ value: UInt32) {
         append(UInt8((value >> 24) & 0xff))
         append(UInt8((value >> 16) & 0xff))
         append(UInt8((value >> 8) & 0xff))
@@ -40,13 +40,13 @@ extension Data {
     }
 
     /// 从指定位置读取大端序 16 位整数。
-    func readUInt16(at offset: Int) -> UInt16? {
+    nonisolated func readUInt16(at offset: Int) -> UInt16? {
         guard offset >= 0, count >= offset + 2 else { return nil }
         return (UInt16(self[offset]) << 8) | UInt16(self[offset + 1])
     }
 
     /// 从指定位置读取大端序 32 位整数。
-    func readUInt32(at offset: Int) -> UInt32? {
+    nonisolated func readUInt32(at offset: Int) -> UInt32? {
         guard offset >= 0, count >= offset + 4 else { return nil }
         return (UInt32(self[offset]) << 24)
             | (UInt32(self[offset + 1]) << 16)

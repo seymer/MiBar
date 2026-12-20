@@ -1,7 +1,7 @@
 import Foundation
 import os.log
 
-private let logger = Logger(subsystem: "MiBar", category: "MiIOClient")
+private nonisolated let logger = Logger(subsystem: "MiBar", category: "MiIOClient")
 
 nonisolated enum MiIOClientError: LocalizedError, Sendable {
     case commandFailed(code: Int, message: String?)
