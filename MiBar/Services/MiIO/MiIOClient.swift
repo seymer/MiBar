@@ -5,6 +5,7 @@ private nonisolated let logger = Logger(subsystem: "MiBar", category: "MiIOClien
 
 nonisolated enum MiIOClientError: LocalizedError, Sendable {
     case commandFailed(code: Int, message: String?)
+    case commandRejected(String)
     case propertyMissing(String)
     case unsupportedFeature(String)
 
@@ -13,6 +14,8 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
         switch self {
         case let .commandFailed(code, message):
             return String(localized: "台灯拒绝了命令（\(code)）\(message.map { "：\($0)" } ?? "")")
+        case let .commandRejected(method):
+            return String(localized: "台灯未接受命令：\(method)")
         case let .propertyMissing(name):
             return String(localized: "响应缺少属性：\(name)")
         case let .unsupportedFeature(feature):
@@ -92,6 +95,9 @@ actor MiIOClient {
 
     /// 实际执行一次完整状态读取。
     private func fetchState(profile: LightProfile) async throws -> LightState {
+        if profile.usesLegacyProtocol {
+            return try await fetchLegacyState(profile: profile)
+        }
         logger.debug("🔄 [MiIOClient] 正在获取台灯状态 (get_properties)...")
         var params: [MiIOPropertyParameter] = [
             .init(did: "power", siid: profile.powerSiid, piid: profile.powerPiid, value: nil),
@@ -234,6 +240,9 @@ actor MiIOClient {
 
     /// 实际执行一次延时关灯状态读取。
     private func fetchDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
+        if profile.usesLegacyProtocol {
+            return try await fetchLegacyDelayState(profile: profile)
+        }
         guard let delay = profile.delay else {
             throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
@@ -261,6 +270,17 @@ actor MiIOClient {
     /// 设置台灯电源状态。
     func setPower(_ isOn: Bool, profile: LightProfile) async throws {
         logger.info("⚡️ [MiIOClient] 设置电源: \(isOn ? "开启" : "关闭")")
+        if profile.usesLegacyProtocol {
+            try await sendLegacyWrite(
+                method: "set_power",
+                params: [.string(isOn ? "on" : "off"), .string("sudden"), .int(0)]
+            )
+            if !isOn, profile.legacy?.supportsDelayOff == true {
+                // 关灯后撤销仍在计时的延时任务，避免下次开灯被意外关闭；设备无任务时可能返回错误，忽略即可。
+                _ = try? await send(method: "cron_del", params: [JSONValue.int(0)], detail: "cron_del 0")
+            }
+            return
+        }
         try await setProperty(did: "set-power", siid: profile.powerSiid, piid: profile.powerPiid, value: .bool(isOn))
     }
 
@@ -268,6 +288,13 @@ actor MiIOClient {
     func setBrightness(_ brightness: Int, profile: LightProfile, resetMode: Bool) async throws {
         let clamped = min(max(brightness, 1), 100)
         logger.info("☀️ [MiIOClient] 设置亮度: \(clamped)%, 切回自由模式=\(resetMode)")
+        if profile.usesLegacyProtocol {
+            try await sendLegacyWrite(
+                method: "set_bright",
+                params: [.int(clamped), .string("sudden"), .int(0)]
+            )
+            return
+        }
         // 先切回自由模式再写亮度/色温，避免设备先应用模式预设而覆盖本次写入值。
         var params: [MiIOPropertyParameter] = []
         if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
@@ -282,6 +309,13 @@ actor MiIOClient {
         let range = profile.colorTemperatureRange
         let clamped = min(max(temperature, range.lowerBound), range.upperBound)
         logger.info("🌡️ [MiIOClient] 设置色温: \(clamped)K, 切回自由模式=\(resetMode)")
+        if profile.usesLegacyProtocol {
+            try await sendLegacyWrite(
+                method: "set_ct_abx",
+                params: [.int(clamped), .string("sudden"), .int(0)]
+            )
+            return
+        }
         // 先切回自由模式再写色温，避免设备先应用模式预设而覆盖本次写入值。
         var params: [MiIOPropertyParameter] = []
         if resetMode, let freeMode = profile.freeModeValue, let modePiid = profile.modePiid {
@@ -302,10 +336,18 @@ actor MiIOClient {
 
     /// 开启延时关灯：先写入时长再开启倒计时，避免设备按旧时长开始计时。
     func setDelayOff(minutes: Int, profile: LightProfile) async throws {
+        let clamped = min(max(minutes, 1), 60)
+        if profile.usesLegacyProtocol {
+            guard profile.legacy?.supportsDelayOff == true else {
+                throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
+            }
+            logger.info("⏱️ [MiIOClient] 开启延时关灯（旧版 cron_add）: \(clamped) 分钟")
+            try await sendLegacyWrite(method: "cron_add", params: [.int(0), .int(clamped)])
+            return
+        }
         guard let delay = profile.delay else {
             throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
-        let clamped = min(max(minutes, 1), 60)
         logger.info("⏱️ [MiIOClient] 开启延时关灯: \(clamped) 分钟")
         try await setProperty(did: "set-delay-time", siid: delay.timeSiid, piid: delay.timePiid, value: .int(clamped))
         try await setProperty(did: "set-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(true))
@@ -313,11 +355,73 @@ actor MiIOClient {
 
     /// 取消延时关灯。
     func cancelDelayOff(profile: LightProfile) async throws {
+        if profile.usesLegacyProtocol {
+            guard profile.legacy?.supportsDelayOff == true else {
+                throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
+            }
+            logger.info("⏱️ [MiIOClient] 取消延时关灯（旧版 cron_del）")
+            try await sendLegacyWrite(method: "cron_del", params: [.int(0)])
+            return
+        }
         guard let delay = profile.delay else {
             throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
         }
         logger.info("⏱️ [MiIOClient] 取消延时关灯")
         try await setProperty(did: "cancel-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(false))
+    }
+
+    // MARK: - 旧版 Yeelight miIO 协议（米家台灯）
+
+    /// 读取旧版设备状态：`get_prop ["power","bright","ct","delayoff"]`。
+    private func fetchLegacyState(profile: LightProfile) async throws -> LightState {
+        logger.debug("🔄 [MiIOClient] 正在获取台灯状态 (旧版 get_prop)...")
+        var keys: [JSONValue] = [.string("power"), .string("bright"), .string("ct")]
+        if profile.legacy?.supportsDelayOff == true {
+            keys.append(.string("delayoff"))
+        }
+        let response = try await send(
+            method: "get_prop",
+            params: keys,
+            detail: MiIODiagnosticDetail.describe(keys)
+        )
+        guard let values = response.legacyResult,
+              let state = MiIOLegacyProtocol.parseState(values, profile: profile) else {
+            logger.error("❌ [MiIOClient] 旧版 get_prop 响应无法解析")
+            throw MiIOClientError.propertyMissing(String(localized: "状态"))
+        }
+        logger.info("💡 [MiIOClient] 成功获取状态（旧版协议）: 电源=\(state.isOn ? "开" : "关"), 亮度=\(state.brightness)%, 色温=\(state.colorTemperature)K, 延时关灯=\(state.delayEnabled ? "\(state.delayRemainMinutes)分钟" : "关")")
+        return state
+    }
+
+    /// 读取旧版延时关灯剩余时间：`get_prop ["delayoff"]`。
+    private func fetchLegacyDelayState(profile: LightProfile) async throws -> (enabled: Bool, minutes: Int, remain: Int) {
+        guard profile.legacy?.supportsDelayOff == true else {
+            throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
+        }
+        let keys: [JSONValue] = [.string("delayoff")]
+        let response = try await send(
+            method: "get_prop",
+            params: keys,
+            detail: MiIODiagnosticDetail.describe(keys)
+        )
+        guard let values = response.legacyResult, !values.isEmpty else {
+            logger.error("❌ [MiIOClient] 旧版延时关灯响应无法解析")
+            throw MiIOClientError.propertyMissing("delayoff")
+        }
+        return MiIOLegacyProtocol.parseDelayState(values)
+    }
+
+    /// 发送旧版写命令并校验设备返回 `["ok"]`。
+    private func sendLegacyWrite(method: String, params: [JSONValue]) async throws {
+        let response = try await send(
+            method: method,
+            params: params,
+            detail: MiIODiagnosticDetail.describe(params)
+        )
+        guard MiIOLegacyProtocol.isOK(response.legacyResult) else {
+            logger.error("❌ [MiIOClient] 旧版命令未被设备接受: method=\(method)")
+            throw MiIOClientError.commandRejected(method)
+        }
     }
 
     // MARK: - 型号专属能力

@@ -9495,6 +9495,54 @@
           }
         }
       }
+    },
+    "台灯未接受命令：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lamp did not accept the command: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "台灯未接受命令：%@"
+          }
+        }
+      }
+    },
+    "控制协议: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Control protocol: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "控制协议: %@"
+          }
+        }
+      }
+    },
+    "旧版 Yeelight miIO": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Legacy Yeelight miIO"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "旧版 Yeelight miIO"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

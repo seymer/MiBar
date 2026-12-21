@@ -88,6 +88,13 @@ nonisolated struct LightDelayCapability: Codable, Sendable, Equatable {
     let remainPiid: Int?
 }
 
+/// 旧版 Yeelight miIO 协议能力（如米家台灯）。
+/// 使用 `get_prop` / `set_power` / `set_bright` / `set_ct_abx` 等旧版命令，而不是 MIoT 的 `get_properties`。
+nonisolated struct LightLegacyCapability: Codable, Sendable, Equatable {
+    /// 是否支持延时关灯（`cron_add` / `cron_get` / `cron_del`）。
+    let supportsDelayOff: Bool
+}
+
 /// 开关灯渐变时间属性位置与取值范围（秒）。
 nonisolated struct LightGradientTimeCapability: Codable, Sendable, Equatable {
     let onSiid: Int
@@ -241,13 +248,20 @@ nonisolated struct LightProfile: Codable, Sendable, Equatable {
     var vendor: LightVendorCapability? = nil
     /// 基础灯光属性位置；为 nil 时沿用内置默认值 siid 2 / piid 1、2、3。
     var light: LightBasicCapability? = nil
+    /// 旧版 Yeelight 本地协议能力；非 nil 时该型号通过旧版 miIO 命令控制，不走 MIoT 属性读写。
+    var legacy: LightLegacyCapability? = nil
+
+    /// 是否使用旧版 Yeelight miIO 协议（如米家台灯）。
+    var usesLegacyProtocol: Bool {
+        legacy != nil
+    }
 
     var supportsModes: Bool {
         modePiid != nil && !modes.isEmpty
     }
 
     var supportsDelayOff: Bool {
-        delay != nil
+        delay != nil || legacy?.supportsDelayOff == true
     }
 
     /// 是否存在可在「型号专属设置」中展示的能力。
@@ -360,6 +374,88 @@ nonisolated enum JSONValue: Codable, Sendable, Equatable {
     }
 }
 
+/// 旧版 Yeelight miIO 协议的纯逻辑解析（`get_prop` / `cron_*` 返回值）。
+nonisolated enum MiIOLegacyProtocol {
+    /// 解析 `get_prop ["power","bright","ct","delayoff"]` 返回的数组为台灯状态。
+    /// 前三个值缺失或格式非法时返回 nil；第四个值缺失时视为未开启延时关灯。
+    static func parseState(_ values: [JSONValue], profile: LightProfile) -> LightState? {
+        guard values.count >= 3,
+              let isOn = boolValue(values[0]),
+              let brightness = intValue(values[1]),
+              let temperature = intValue(values[2]) else {
+            return nil
+        }
+        let range = profile.colorTemperatureRange
+        var state = LightState(
+            isOn: isOn,
+            brightness: min(max(brightness, 1), 100),
+            colorTemperature: min(max(temperature, range.lowerBound), range.upperBound)
+        )
+        if values.count >= 4 {
+            let remain = delayRemaining(values[3])
+            state.delayEnabled = remain > 0
+            state.delayMinutes = remain > 0 ? remain : 30
+            state.delayRemainMinutes = remain
+        }
+        return state
+    }
+
+    /// 解析 `get_prop ["delayoff"]` 返回的剩余分钟数。
+    static func parseDelayState(_ values: [JSONValue]) -> (enabled: Bool, minutes: Int, remain: Int) {
+        let remain = delayRemaining(values.first)
+        return (remain > 0, remain > 0 ? remain : 30, remain)
+    }
+
+    /// 解析延时关灯剩余分钟数：非正数、空字符串或无法解析均视为未开启。
+    static func delayRemaining(_ value: JSONValue?) -> Int {
+        guard let minutes = intValue(value), minutes > 0 else { return 0 }
+        return min(max(minutes, 1), 60)
+    }
+
+    /// 将旧版属性值解析为整数，兼容字符串（如 `"20"`）与数字。
+    static func intValue(_ value: JSONValue?) -> Int? {
+        switch value {
+        case let .int(number):
+            return number
+        case let .double(number):
+            return Int(number)
+        case let .string(text):
+            return Int(text.trimmingCharacters(in: .whitespacesAndNewlines))
+        default:
+            return nil
+        }
+    }
+
+    /// 将旧版 `power` 值解析为布尔值：设备返回 `"on"` / `"off"`，同时兼容布尔与 0/1。
+    static func boolValue(_ value: JSONValue?) -> Bool? {
+        switch value {
+        case let .bool(flag):
+            return flag
+        case let .int(number):
+            return number != 0
+        case let .double(number):
+            return number != 0
+        case let .string(text):
+            switch text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
+            case "on", "true", "1":
+                return true
+            case "off", "false", "0":
+                return false
+            default:
+                return nil
+            }
+        default:
+            return nil
+        }
+    }
+
+    /// 判断写命令响应是否为 `["ok"]`。
+    static func isOK(_ values: [JSONValue]?) -> Bool {
+        guard let first = values?.first, case let .string(text) = first else { return false }
+        return text.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "ok"
+    }
+}
+
 /// miIO 属性请求参数（`get_properties` / `set_properties`）。
 nonisolated struct MiIOPropertyParameter: Encodable, Sendable {
     let did: String
@@ -410,6 +506,13 @@ nonisolated struct MiIOPropertyResult: Decodable, Sendable {
     let value: JSONValue?
 }
 
+/// 旧版 miIO `cron_get` 返回的定时任务条目（`type` 固定为 0，表示延时关灯）。
+nonisolated struct MiIOLegacyCronEntry: Decodable, Sendable, Equatable {
+    let type: Int
+    let delay: Int?
+    let mix: Int?
+}
+
 /// miIO 错误响应。
 nonisolated struct MiIOResponseError: Decodable, Sendable {
     let code: Int
@@ -422,25 +525,46 @@ nonisolated struct MiIOResponse: Decodable, Sendable {
     let result: [MiIOPropertyResult]?
     let deviceInfo: MiIODeviceInfo?
     let error: MiIOResponseError?
+    /// 旧版 miIO（如 Yeelight `get_prop`）返回的字符串/数字数组。
+    let legacyResult: [JSONValue]?
+    /// 旧版 miIO `cron_get` 返回的定时任务条目。
+    let cronResult: [MiIOLegacyCronEntry]?
 
     private enum CodingKeys: String, CodingKey {
         case id, result, error
     }
 
-    /// `result` 在 `get_properties` 中为数组，在 `miIO.info` 中为对象，需要兼容两种结构。
+    /// `result` 在 `get_properties` 中为属性数组，在 `miIO.info` 中为对象，
+    /// 在旧版 Yeelight 命令中为字符串/数字数组或 cron 条目数组，需要兼容多种结构。
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decodeIfPresent(Int.self, forKey: .id)
         error = try container.decodeIfPresent(MiIOResponseError.self, forKey: .error)
-        if let properties = try? container.decodeIfPresent([MiIOPropertyResult].self, forKey: .result) {
+        if let cron = try? container.decodeIfPresent([MiIOLegacyCronEntry].self, forKey: .result), !cron.isEmpty {
+            result = nil
+            deviceInfo = nil
+            legacyResult = nil
+            cronResult = cron
+        } else if let properties = try? container.decodeIfPresent([MiIOPropertyResult].self, forKey: .result) {
             result = properties
             deviceInfo = nil
+            legacyResult = nil
+            cronResult = nil
         } else if let info = try? container.decodeIfPresent(MiIODeviceInfo.self, forKey: .result) {
             result = nil
             deviceInfo = info
+            legacyResult = nil
+            cronResult = nil
+        } else if let legacy = try? container.decodeIfPresent([JSONValue].self, forKey: .result) {
+            result = nil
+            deviceInfo = nil
+            legacyResult = legacy
+            cronResult = nil
         } else {
             result = nil
             deviceInfo = nil
+            legacyResult = nil
+            cronResult = nil
         }
     }
 }
@@ -468,6 +592,7 @@ nonisolated struct MiIODeviceInfo: Decodable, Sendable, Equatable {
 /// 支持本地 miIO 控制的台灯型号映射。
 nonisolated enum LightHardwareModel {
     static let supportedIdentifiers: Set<String> = [
+        "yeelink.light.lamp1",    // 米家台灯
         "yeelink.light.lamp22",   // 米家智能显示器挂灯 1S
         "xiaomi.light.lamp38",    // 米家台灯2 清视版
     ]
@@ -475,7 +600,7 @@ nonisolated enum LightHardwareModel {
     /// 判断是否为内置完整能力描述的型号。
     static func isBuiltInModel(_ identifier: String) -> Bool {
         switch normalize(identifier) {
-        case "xiaomi.light.lamp38", "yeelink.light.lamp22":
+        case "yeelink.light.lamp1", "xiaomi.light.lamp38", "yeelink.light.lamp22":
             return true
         default:
             return false
@@ -493,6 +618,8 @@ nonisolated enum LightHardwareModel {
         switch normalized {
         case "xiaomi.light.lamp38":
             return String(localized: "米家台灯2 清视版")
+        case "yeelink.light.lamp1":
+            return String(localized: "米家台灯")
         case "yeelink.light.lamp22":
             return String(localized: "挂灯 1S")
         case "":
@@ -509,6 +636,19 @@ nonisolated enum LightHardwareModel {
     static func profile(for identifier: String) -> LightProfile {
         let normalized = normalize(identifier)
         switch normalized {
+        case "yeelink.light.lamp1":
+            // 米家台灯：第一代 Yeelight 设备，局域网只响应旧版 miIO（get_prop / set_power / set_bright / set_ct_abx）。
+            // MIoT 规格中的 mode、toggle 与 light-extension 需经米家云端，本地不可用；
+            // 延时关灯通过 Yeelight 的 cron_add / cron_get / cron_del 命令实现。
+            return LightProfile(
+                colorTemperatureRange: 2_700...6_500,
+                modeSiid: 2,
+                modePiid: nil,
+                modes: [],
+                freeModeValue: nil,
+                delay: nil,
+                legacy: LightLegacyCapability(supportsDelayOff: true)
+            )
         case "xiaomi.light.lamp38":
             return LightProfile(
                 colorTemperatureRange: 2_700...5_100,

@@ -301,6 +301,7 @@ struct DiagnosticsView: View {
         let profile = store.profile
         var lines: [String] = [
             String(localized: "色温范围: \(profile.colorTemperatureRange.lowerBound)–\(profile.colorTemperatureRange.upperBound)K"),
+            String(localized: "控制协议: \(profile.usesLegacyProtocol ? String(localized: "旧版 Yeelight miIO") : "MIoT")"),
             String(localized: "模式: \(profile.modes.isEmpty ? String(localized: "无") : profile.modes.map { "\($0.id):\($0.title)" }.joined(separator: ", "))"),
             String(localized: "延时关灯: \(profile.supportsDelayOff ? String(localized: "支持") : String(localized: "不支持"))"),
         ]

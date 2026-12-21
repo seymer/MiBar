@@ -89,6 +89,12 @@ nonisolated enum MiIODiagnosticDetail {
         return params.map { "siid\($0.siid)/aiid\($0.aiid)" }.joined(separator: ",")
     }
 
+    /// 摘要旧版 miIO 参数数组，例如 `"get_prop" "power" "bright" "ct"`。
+    static func describe(_ params: [JSONValue]) -> String {
+        guard !params.isEmpty else { return "-" }
+        return params.map(describe).joined(separator: " ")
+    }
+
     /// 将 JSON 值压缩为简短文本；字符串超长时截断，避免把大段内容写入诊断。
     static func describe(_ value: JSONValue) -> String {
         switch value {

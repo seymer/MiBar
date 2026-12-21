@@ -34,7 +34,7 @@
 | 多台灯管理（添加 / 切换当前台灯 / 重命名 / 删除） | ✅ | `LampManager`、`LampCollection`（`LampCollectionModels.swift`）、每灯 Token 独立存 Keychain（`device-token.<uuid>`）；旧版单灯配置首次启动自动迁移为默认台灯并加入「全部台灯」分组 |
 | 分组控制（增删改 / 台灯分配 / 按组执行命令） | ✅ | `LampGroup`、`LampGroupCommandPlanner`、`LampGroupExecutionSummary`、`LampManager.applyGroupCommand`：按各灯 `LightProfile` 裁剪色温范围/模式/延时能力，并发下发并汇总成功/失败/跳过；主面板分组快捷条、右键菜单、设置窗口均可触发 |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
-| 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配 |
+| 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配；`lamp1` 走旧版 Yeelight 本地协议 |
 | IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设置窗口「IP 自动发现」；后台失败 3 次自动限频查找 |
 | 更多型号自动适配 | ✅ | `MiIOSpecService` / `MiIOSpecParser`：在线解析 miot-spec.org 规格生成通用 `LightProfile`（基础属性位置、色温范围、模式、延时、toggle 动作），本地缓存 + 离线回退；失败回退基础 light 服务并提示 |
 
@@ -44,11 +44,12 @@
 | :-- | :--: | :-- |
 | 开关灯 | ✅ | `LightStore.setPower`、面板磁贴、空格键、全局快捷键 |
 | 亮度调节 1–100%（滑块/滚轮/↑↓） | ✅ | `LightControlCapsuleSlider`、`LightStore.scheduleBrightness`（180ms 防抖） |
-| 色温调节（按型号范围） | ✅ | lamp38 2700–5100K，lamp22 2700–6500K；滑块、三档标签、←→ 键 |
-| 官方灯光模式切换 | ✅ | lamp38 7 个（自由调节/阅读/电脑/温馨/休闲/办公/娱乐），lamp22 5 个（阅读/办公/休闲/温馨/电脑）；磁贴 + 数字键 1–7 |
+| 色温调节（按型号范围） | ✅ | lamp38 2700–5100K，lamp22 2700–6500K，lamp1 2700–6500K；滑块、三档标签、←→ 键 |
+| 官方灯光模式切换 | ✅ | lamp38 7 个（自由调节/阅读/电脑/温馨/休闲/办公/娱乐），lamp22 5 个（阅读/办公/休闲/温馨/电脑）；磁贴 + 数字键 1–7；lamp1 官方模式需米家云端，本地不展示模式按钮 |
 | 模式切换后回读真实亮度/色温 | ✅ | `LightStore.selectMode`：最多 3 次轮询，失败回滚 |
 | 手动调光自动切回自由调节（lamp38） | ✅ | 同一次 `set_properties` 先写 `mode=0` 再写亮度/色温 |
-| 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；主面板保留快捷预设，自定义输入已移除以避免挤压布局；lamp38 可读剩余时间，lamp22 仅显示设定分钟；剩余 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯/配置清除自动撤销（`DelayOffReminderPolicy`、`LightNotificationCenter`） |
+| 延时关灯（15/30/60 分钟、取消、剩余时间） | ✅ | `LightStore.setDelayOff/cancelDelayOff`、`LightDelayOffRow`；主面板保留快捷预设，自定义输入已移除以避免挤压布局；lamp38/lamp1 可读剩余时间，lamp22 仅显示设定分钟；lamp1 使用 Yeelight `cron_add` / `cron_get` / `cron_del` 与 `get_prop ["delayoff"]`；剩余 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯/配置清除自动撤销（`DelayOffReminderPolicy`、`LightNotificationCenter`） |
+| 米家台灯（lamp1）旧版 Yeelight 协议 | ✅ | `LightProfile.legacy` / `usesLegacyProtocol`：`get_prop ["power","bright","ct","delayoff"]` 读取，`set_power` / `set_bright` / `set_ct_abx` 写入并校验 `["ok"]`；不发送本地 MIoT `get_properties`（该固件会超时）；关灯时顺带 `cron_del` 撤销未到期延时 |
 | 后台静默同步（外部开关灯自动反映） | ✅ | `LightStore.startBackgroundSync`：默认 5 秒（可选 2/5/15 秒，见 `BackgroundSyncInterval`），连续失败退避 15/30 秒，避让本地操作，版本号校验；只有手动刷新进入 `isWorking` 显示忙碌态，其余自动刷新与设备操作全部静默（内部去重避免重复请求），分组命令保留独立进度胶囊 |
 | 设备端动作（toggle / 亮度± / 色温±） | ✅ | 仅开放无参 `toggle`（`LightStore.performDeviceAction`，待真机验证 `action` 报文）；亮度/色温步进动作需实测 `in` 参数后再开放 |
 | lamp38 专注模式（siid 5） | ✅ | 开关 + 专注/休息时长 + 循环次数（`LightStore.setFocusMode`、`LightCapabilitiesView`），仅同步配置，不做倒计时；待真机验证语义 |
@@ -98,7 +99,7 @@
 | 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`LightMenuFooterView` |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
-| `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22），M2 已接入读写与 UI |
+| `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22）、`legacy`（lamp1 旧版 Yeelight 协议），均已接入读写与 UI |
 | 型号专属设置页 | ✅ | `LightCapabilitiesView`：按 profile 动态显示，读取失败单独提示并可重试，写入乐观更新 + 版本号 + 失败回滚；入口在设备列表页「型号专属设置」 |
 | MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
 | 审计修复：分组动作可见性 | ✅ | `LampsSettingsView.GroupMenuButton` 统一图标底 + 文本 + chevron，补 hover 反馈与帮助文案 |
@@ -119,6 +120,9 @@
 - 分组命令为并发下发，部分台灯离线/不支持时按成功/失败/跳过汇总提示；跳过项不视为失败。
 - 多台灯后台同步与温湿度计 BLE 共存，后台刷新按当前台灯优先，其他台灯在切换或分组操作时刷新。
 - lamp22 延时关灯使用 vendor `delay-off-enable`，规格里另有 `delay-off` action，实际固件行为待真机确认。
+- lamp1（第一代米家台灯）本地只响应旧版 Yeelight miIO：开关/亮度/色温与延时关灯（`cron_add` / `delayoff`）已按公开协议实现，待真机逐项确认；`cron_add` 仅在开灯状态被接受，若固件不支持会在界面提示设备拒绝命令。
+- lamp1 的官方模式（阅读/电脑/夜间阅读/防蓝光/高效工作/烛光/闪烁提醒）、定时开关、儿童模式、专注模式、双击旋钮等由米家云端/插件下发，本地 miIO 无公开对应命令；MiBar 坚持纯局域网直连，因此不实现也不展示这些按钮，后续若确认本地命令再补。
+- lamp1 色温范围按 MIoT 规格与官方参数取 2700–6500K（python-miio 旧配置写 2700–5000K，openHAB 写 2500–6500K，存在资料差异），待真机确认边界。
 - lamp22 light 服务 mode 枚举无 0（自由模式在 vendor `scene-mode`），手动调光不会自动切回自由模式，待真机确认。
 - 模式切换后依赖 3 次短轮询回读，固件若异步更新很慢可能短暂显示旧亮度/色温。
 - lamp38 延时服务（siid 4）、专注模式（siid 5）、渐变时间与上电状态尚未在真机验证语义。

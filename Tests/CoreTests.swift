@@ -158,6 +158,136 @@ struct CoreTests {
         check(lamp22.vendor?.saveStatePiid == 1, "lamp22 save state")
         check(lamp22.gradientTime == nil && lamp22.focusMode == nil, "lamp22 has no lamp38-only capabilities")
 
+        let lamp1 = LightHardwareModel.profile(for: "yeelink.light.lamp1")
+        check(lamp1.colorTemperatureRange == 2_700...6_500, "lamp1 color temp range")
+        check(lamp1.usesLegacyProtocol && lamp1.legacy?.supportsDelayOff == true, "lamp1 uses legacy protocol with delay off")
+        check(lamp1.delay == nil && lamp1.supportsDelayOff, "lamp1 delay off via legacy protocol")
+        check(!lamp1.supportsModes && lamp1.modes.isEmpty && lamp1.modePiid == nil, "lamp1 exposes no MIoT modes")
+        check(!lamp1.supportsModelSpecificSettings, "lamp1 has no model specific settings")
+        check(LightHardwareModel.supportedIdentifiers.contains("yeelink.light.lamp1"), "lamp1 supported identifier")
+        check(LightHardwareModel.isBuiltInModel("yeelink.light.lamp1"), "lamp1 built-in model")
+        check(LightHardwareModel.displayName(for: "yeelink.light.lamp1") == "米家台灯", "lamp1 display name")
+        check(!lamp38.usesLegacyProtocol && !lamp22.usesLegacyProtocol, "MIoT profiles keep MIoT protocol")
+        if let data = try? JSONEncoder().encode(lamp1),
+           let decoded = try? JSONDecoder().decode(LightProfile.self, from: data) {
+            check(decoded == lamp1, "lamp1 profile Codable roundtrip")
+        } else {
+            check(false, "lamp1 profile Codable roundtrip threw")
+        }
+
+        // MARK: 旧版 Yeelight 协议解析
+        let legacyState = MiIOLegacyProtocol.parseState(
+            [.string("on"), .string("20"), .string("4000"), .string("15")],
+            profile: lamp1
+        )
+        check(legacyState?.isOn == true, "legacy state power on")
+        check(legacyState?.brightness == 20, "legacy state brightness")
+        check(legacyState?.colorTemperature == 4_000, "legacy state color temperature")
+        check(
+            legacyState?.delayEnabled == true && legacyState?.delayRemainMinutes == 15 && legacyState?.delayMinutes == 15,
+            "legacy state delay off"
+        )
+        let legacyClamped = MiIOLegacyProtocol.parseState(
+            [.string("off"), .int(120), .string("9000"), .string("0")],
+            profile: lamp1
+        )
+        check(legacyClamped?.isOn == false && legacyClamped?.brightness == 100 && legacyClamped?.colorTemperature == 6_500, "legacy state clamps values")
+        check(legacyClamped?.delayEnabled == false && legacyClamped?.delayRemainMinutes == 0, "legacy state delay off disabled")
+        check(MiIOLegacyProtocol.parseState([.string("on"), .string("20")], profile: lamp1) == nil, "legacy state rejects incomplete response")
+        check(
+            MiIOLegacyProtocol.parseState([.string("maybe"), .string("20"), .string("4000")], profile: lamp1) == nil,
+            "legacy state rejects invalid power"
+        )
+        check(
+            MiIOLegacyProtocol.parseState([.string("on"), .string("0"), .string("4000")], profile: lamp1)?.brightness == 1,
+            "legacy state clamps zero brightness"
+        )
+        check(
+            MiIOLegacyProtocol.parseState([.string("on"), .string("30"), .string("4000")], profile: lamp1)?.delayEnabled == false,
+            "legacy state without delay value stays off"
+        )
+        let legacyDelay = MiIOLegacyProtocol.parseDelayState([.string("25")])
+        check(legacyDelay.enabled && legacyDelay.minutes == 25 && legacyDelay.remain == 25, "legacy delay state remaining")
+        let legacyDelayOff = MiIOLegacyProtocol.parseDelayState([.string("0")])
+        check(!legacyDelayOff.enabled && legacyDelayOff.remain == 0, "legacy delay state off")
+        check(MiIOLegacyProtocol.parseDelayState([.string("")]).enabled == false, "legacy delay state empty string")
+        check(MiIOLegacyProtocol.parseDelayState([.string("99")]).remain == 60, "legacy delay state clamps to 60")
+        check(MiIOLegacyProtocol.isOK([.string("ok")]), "legacy reply ok accepted")
+        check(!MiIOLegacyProtocol.isOK([.string("error")]), "legacy reply error rejected")
+        check(!MiIOLegacyProtocol.isOK(nil), "legacy reply nil rejected")
+        check(
+            MiIODiagnosticDetail.describe([.string("power"), .string("bright")]) == "\"power\" \"bright\"",
+            "legacy diagnostic detail"
+        )
+
+        // MARK: 旧版 Yeelight 请求与响应
+        do {
+            let request = MiIORequest(id: 9, method: "set_power", params: [JSONValue.string("on"), .string("sudden"), .int(0)])
+            let data = try JSONEncoder().encode(request)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let params = json?["params"] as? [Any]
+            check(json?["method"] as? String == "set_power", "legacy request method")
+            check(params?.count == 3, "legacy request param count")
+            check(params?.first as? String == "on", "legacy request string param")
+            check(params?.last as? Int == 0, "legacy request int param")
+        } catch {
+            check(false, "legacy request encoding threw \(error)")
+        }
+        do {
+            let request = MiIORequest(
+                id: 10,
+                method: "get_prop",
+                params: [JSONValue.string("power"), .string("bright"), .string("ct"), .string("delayoff")]
+            )
+            let data = try JSONEncoder().encode(request)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            check(
+                (json?["params"] as? [String]) == ["power", "bright", "ct", "delayoff"],
+                "legacy get_prop encoding"
+            )
+        } catch {
+            check(false, "legacy get_prop encoding threw \(error)")
+        }
+        do {
+            let response = try JSONDecoder().decode(
+                MiIOResponse.self,
+                from: Data("{\"id\":1,\"result\":[\"on\",\"20\",\"4000\",\"15\"]}".utf8)
+            )
+            check(response.legacyResult?.count == 4, "legacy response decodes string array")
+            check(response.legacyResult?.first == .string("on"), "legacy response first value")
+            check(response.result == nil && response.cronResult == nil, "legacy response has no MIoT or cron results")
+        } catch {
+            check(false, "legacy response decode threw \(error)")
+        }
+        do {
+            let response = try JSONDecoder().decode(MiIOResponse.self, from: Data("{\"id\":1,\"result\":[\"ok\"]}".utf8))
+            check(response.legacyResult == [.string("ok")], "legacy ok response decodes")
+        } catch {
+            check(false, "legacy ok response decode threw \(error)")
+        }
+        do {
+            let response = try JSONDecoder().decode(
+                MiIOResponse.self,
+                from: Data("{\"id\":1,\"result\":[{\"type\":0,\"delay\":15,\"mix\":0}]}".utf8)
+            )
+            check(response.cronResult?.first?.type == 0 && response.cronResult?.first?.delay == 15, "legacy cron response decodes")
+            check(response.result == nil && response.legacyResult == nil, "legacy cron response not treated as MIoT")
+        } catch {
+            check(false, "legacy cron response decode threw \(error)")
+        }
+        do {
+            let response = try JSONDecoder().decode(
+                MiIOResponse.self,
+                from: Data("{\"id\":1,\"result\":[{\"siid\":2,\"piid\":1,\"code\":0,\"value\":true}]}".utf8)
+            )
+            check(
+                response.result?.first?.siid == 2 && response.legacyResult == nil && response.cronResult == nil,
+                "MIoT response still decodes after legacy support"
+            )
+        } catch {
+            check(false, "MIoT response decode threw \(error)")
+        }
+
         // MARK: 型号专属能力归一化
         if let gradient = lamp38.gradientTime {
             check(gradient.normalized(-1) == 0, "gradient clamps lower bound")
@@ -1209,6 +1339,12 @@ struct CoreTests {
             )
             let cancelPlan = LampGroupCommandPlanner.plan(command: .cancelDelayOff, targets: targets)
             check(cancelPlan.count == 1 && cancelPlan.first?.lampID == idA, "group plan cancel delay only supporting lamp")
+
+            let lamp1 = LightHardwareModel.profile(for: "yeelink.light.lamp1")
+            let lamp1Targets = [LampGroupTarget(lampID: idA, profile: lamp1, isOn: true)]
+            let lamp1DelayPlan = LampGroupCommandPlanner.plan(command: .delayOff(minutes: 30), targets: lamp1Targets)
+            check(lamp1DelayPlan.count == 1 && lamp1DelayPlan.first?.command == .delayOff(minutes: 30), "group plan delay works for legacy lamp1")
+            check(LampGroupCommandPlanner.plan(command: .mode(0), targets: lamp1Targets).isEmpty, "group plan skips mode for legacy lamp1")
 
             var summary = LampGroupExecutionSummary()
             summary.record(lampID: idA, success: true)

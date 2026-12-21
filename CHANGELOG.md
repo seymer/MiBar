@@ -9,6 +9,12 @@
 
 ## [Unreleased]
 
+### 💡 新增米家台灯（yeelink.light.lamp1）内置支持
+- 新增 `yeelink.light.lamp1` 内置 profile：色温 2700–6500K，局域网改用旧版 Yeelight miIO 协议（`get_prop` / `set_power` / `set_bright` / `set_ct_abx`）控制开关、1–100% 亮度与色温。该型号固件不响应本地 MIoT `get_properties`（会等待约 4 秒后超时），因此不再发送 MIoT 属性读写。
+- 延时关灯通过 Yeelight `cron_add` / `cron_get` / `cron_del` 实现，剩余时间读取 `get_prop ["delayoff"]`，主面板、分组命令与本地提醒均可用；关灯时顺带撤销未到期的延时任务，避免下次开灯被意外关闭。
+- 米家 App 中的定时开关、儿童模式、收藏模式（阅读/电脑/夜间阅读/防蓝光/高效工作/烛光/闪烁提醒）、专注模式等依赖米家云端/插件，`lamp1` 的本地 miIO 协议没有公开对应命令；MiBar 按「仅局域网 miIO、不经过云端」的约定不实现这些功能，也不展示不可用按钮。
+- `LightProfile` 增加 `legacy` 能力描述与 `usesLegacyProtocol`；`MiIOResponse` 兼容旧版字符串/数字数组与 `cron_get` 条目；诊断报告新增「控制协议」一行，便于确认当前走 MIoT 还是旧版 Yeelight 协议。
+
 ### 🪟 设置窗口参考 HTML 重设计
 - 设置窗口配色对齐当前 macOS 27 系统设置：窗口与内容区使用系统语义底色（`windowBackgroundColor`），侧边栏为半透明材质 + 淡色洗层，卡片使用 `controlBackgroundColor`（深色 `#2C2C2E`）与 0.5pt 中性描边，分割线使用系统 `separatorColor`；侧边栏选中态改为蓝色圆角方块（7pt 圆角）。
 - 右侧分组卡片内相邻设置行之间增加系统分割线（`SettingsDivider`）：语言与隐私、快捷键、关于、菜单栏与外观、型号专属设置、诊断信息、使用统计、台灯/温湿度计列表与编辑页统一按分组列表分隔；台灯/温湿度计列表行去掉卡片内嵌套圆角底，改为分割线分隔的平面行。
