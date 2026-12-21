@@ -119,26 +119,26 @@ actor XiaomiCloudClient {
     func waitForAuthorization(_ challenge: XiaomiQRChallenge) async throws -> XiaomiCloudSession {
         let deadline = Date().addingTimeInterval(challenge.timeout)
         var pollCount = 0
-        var lastStatus: Int?
-        var consecutiveFastResponses = 0
-        var rateLimitHits = 0
         Self.logger.info("二维码授权轮询开始，URL=\(Self.redactedURL(challenge.pollingURL), privacy: .public)")
         while Date() < deadline {
             try Task.checkCancellation()
+            let remaining = deadline.timeIntervalSinceNow
+            guard remaining > 0 else { break }
+            var request = URLRequest(url: challenge.pollingURL)
+            // 小米登录接口是长轮询：连接会保持到用户扫码确认或二维码过期。
+            // 如果设置较短超时并反复重连，服务器会在数次重连后对该票据返回 403，
+            // 导致用户随后扫码确认也无法登录，因此这里让单次请求覆盖整个有效期。
+            request.timeoutInterval = remaining + 5
             let requestStartedAt = Date()
             do {
-                var request = URLRequest(url: challenge.pollingURL)
-                request.timeoutInterval = 20
                 let (data, response) = try await session.data(for: request)
                 guard let httpResponse = response as? HTTPURLResponse else {
                     throw XiaomiCloudError.invalidResponse(String(localized: "登录轮询缺少 HTTP 状态"))
                 }
                 pollCount += 1
                 let status = httpResponse.statusCode
-                if status != lastStatus || pollCount % 10 == 0 {
-                    Self.logger.info("授权轮询第 \(pollCount, privacy: .public) 次，HTTP=\(status, privacy: .public)，body=\(Self.bodyPreview(data), privacy: .public)")
-                }
-                lastStatus = status
+                let elapsed = Date().timeIntervalSince(requestStartedAt)
+                Self.logger.info("授权轮询第 \(pollCount, privacy: .public) 次，HTTP=\(status, privacy: .public)，耗时=\(String(format: "%.1f", elapsed), privacy: .public)s，body=\(Self.bodyPreview(data), privacy: .public)")
                 if status == 200 {
                     let authorization: XiaomiAuthorizationPayload = try decodeGuardedJSON(data)
                     Self.logger.info("授权响应已解析，STS location=\(Self.redactedURL(authorization.location), privacy: .public)")
@@ -150,37 +150,32 @@ actor XiaomiCloudClient {
                         serviceToken: serviceToken
                     )
                 }
-
-                let delaySeconds: TimeInterval
-                if status == 429 {
-                    rateLimitHits += 1
-                    delaySeconds = min(15.0, 4.0 * pow(1.5, Double(rateLimitHits - 1)))
-                    Self.logger.warning("触发小米云限流 (HTTP 429)，退避 \(String(format: "%.1f", delaySeconds), privacy: .public)s 后重试")
-                } else {
-                    rateLimitHits = 0
-                    let elapsed = Date().timeIntervalSince(requestStartedAt)
-                    if elapsed < 2.0 {
-                        consecutiveFastResponses += 1
-                        delaySeconds = min(5.0, 2.0 + Double(consecutiveFastResponses - 1) * 0.5)
-                    } else {
-                        consecutiveFastResponses = 0
-                        delaySeconds = 1.5
-                    }
+                if status == 401 || status == 403 || status == 404 {
+                    Self.logger.warning("二维码票据已失效 (HTTP \(status, privacy: .public))，停止轮询")
+                    throw XiaomiCloudError.qrExpired
                 }
-
-                let remaining = deadline.timeIntervalSinceNow
-                guard remaining > 0 else { break }
-                try await Task.sleep(for: .seconds(min(delaySeconds, remaining)))
+                if status == 429 || status >= 500 {
+                    let delaySeconds: TimeInterval = status == 429 ? 3.0 : 1.5
+                    let remainingAfter = deadline.timeIntervalSinceNow
+                    guard remainingAfter > 0 else { break }
+                    try await Task.sleep(for: .seconds(min(delaySeconds, remainingAfter)))
+                    continue
+                }
+                throw XiaomiCloudError.httpFailure(status)
             } catch is CancellationError {
                 throw XiaomiCloudError.loginCancelled
             } catch let error as URLError where error.code == .timedOut {
-                consecutiveFastResponses = 0
-                rateLimitHits = 0
-                let remaining = deadline.timeIntervalSinceNow
-                guard remaining > 0 else { break }
-                try await Task.sleep(for: .seconds(min(1.0, remaining)))
+                // 单次长轮询覆盖整个有效期，超时即视为二维码过期。
+                Self.logger.info("授权轮询超时，二维码已过期")
+                break
             } catch let error as URLError where error.code == .cancelled {
                 throw XiaomiCloudError.loginCancelled
+            } catch let error as URLError where [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed].contains(where: { $0 == error.code }) {
+                // 网络抖动：短暂等待后重试剩余有效期。
+                Self.logger.warning("授权轮询网络异常: \(error.code.rawValue, privacy: .public)")
+                let remainingAfter = deadline.timeIntervalSinceNow
+                guard remainingAfter > 0 else { break }
+                try await Task.sleep(for: .seconds(min(1.5, remainingAfter)))
             }
         }
         throw XiaomiCloudError.qrExpired

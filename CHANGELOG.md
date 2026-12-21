@@ -9,6 +9,10 @@
 
 ## [Unreleased]
 
+### 🐛 修复米家扫码登录确认后无反应
+- `XiaomiCloudClient.waitForAuthorization` 改为单次长轮询覆盖整个二维码有效期（约 300 秒），不再每 20 秒超时重连；此前数次重连后小米登录服务会在约 90 秒后对该票据返回 HTTP 403，导致随后在米家 App 中扫码确认也无法登录。
+- 收到 HTTP 401/403/404 时立即结束轮询并提示「二维码已过期，请重新扫码」，不再空转到超时；长轮询超时同样直接提示过期。
+
 ### 💡 新增米家台灯（yeelink.light.lamp1）内置支持
 - 新增 `yeelink.light.lamp1` 内置 profile：色温 2700–6500K，局域网改用旧版 Yeelight miIO 协议（`get_prop` / `set_power` / `set_bright` / `set_ct_abx`）控制开关、1–100% 亮度与色温。该型号固件不响应本地 MIoT `get_properties`（会等待约 4 秒后超时），因此不再发送 MIoT 属性读写。
 - 延时关灯通过 Yeelight `cron_add` / `cron_get` / `cron_del` 实现，剩余时间读取 `get_prop ["delayoff"]`，主面板、分组命令与本地提醒均可用；关灯时顺带撤销未到期的延时任务，避免下次开灯被意外关闭。
