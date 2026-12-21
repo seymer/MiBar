@@ -412,6 +412,9 @@ struct LightMenuView: View {
     private func temperatureSection(store: LightStore) -> some View {
         let range = store.colorTemperatureRange
         let middle = range.lowerBound + (range.upperBound - range.lowerBound) / 2
+        let presets = [range.lowerBound, middle, range.upperBound]
+        let current = store.state.colorTemperature
+        let nearest = presets.min { abs(current - $0) < abs(current - $1) } ?? middle
         return VStack(spacing: 6) {
             LightControlCapsuleSlider.colorTemperature(
                 value: Binding(
@@ -436,26 +439,36 @@ struct LightMenuView: View {
             .help(String(localized: "调节色温（← / →，每次 250K）"))
 
             HStack {
-                colorTempPresetLabel(store: store, String(localized: "暖 \(range.lowerBound)K"), kelvin: range.lowerBound)
+                colorTempPresetLabel(store: store, String(localized: "暖 \(range.lowerBound)K"), kelvin: range.lowerBound, isNearest: nearest == range.lowerBound)
                 Spacer()
-                colorTempPresetLabel(store: store, String(localized: "中性 \(middle)K"), kelvin: middle)
+                colorTempPresetLabel(store: store, String(localized: "中性 \(middle)K"), kelvin: middle, isNearest: nearest == middle)
                 Spacer()
-                colorTempPresetLabel(store: store, String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound)
+                colorTempPresetLabel(store: store, String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound, isNearest: nearest == range.upperBound)
             }
             .font(.system(size: 9.5))
         }
     }
 
-    private func colorTempPresetLabel(store: LightStore, _ title: String, kelvin: Int) -> some View {
-        // 只有当前值接近该预设时才高亮，避免把端点数值误当当前色温；非当前档用 secondary 保持可读。
-        let isNear = store.state.isOn && abs(store.state.colorTemperature - kelvin) <= 100
+    private func colorTempPresetLabel(
+        store: LightStore,
+        _ title: String,
+        kelvin: Int,
+        isNearest: Bool
+    ) -> some View {
+        // 始终高亮最接近当前色温的档位，避免出现三档全灰；K 值仍保留预设语义。
         return Button {
             guard store.state.isOn else { return }
             store.scheduleColorTemperature(kelvin)
         } label: {
             Text(title)
-                .foregroundStyle(isNear ? .primary : .secondary)
-                .fontWeight(isNear ? .semibold : .regular)
+                .foregroundStyle(isNearest ? .primary : .secondary)
+                .fontWeight(isNearest ? .semibold : .regular)
+                .padding(.horizontal, 4)
+                .padding(.vertical, 1)
+                .background {
+                    Capsule(style: .continuous)
+                        .fill(Color.primary.opacity(isNearest ? 0.08 : 0))
+                }
         }
         .buttonStyle(.plain)
         .disabled(!store.state.isOn)

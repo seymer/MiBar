@@ -172,21 +172,59 @@ struct SceneGlassButton: View {
 
 // MARK: - Light Menu Modes Section
 
+/// 四列布局：前几行等宽铺满，最后一行不足四个时整体居中，保持所有磁贴同宽。
+private struct CenteredLastRowLayout: Layout {
+    let columns: Int
+    let spacing: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let tileWidth = tileWidth(for: width)
+        let rowHeight = subviews
+            .map { $0.sizeThatFits(ProposedViewSize(width: tileWidth, height: nil)).height }
+            .max() ?? 0
+        let rows = subviews.isEmpty ? 0 : Int(ceil(Double(subviews.count) / Double(columns)))
+        return CGSize(
+            width: width,
+            height: CGFloat(rows) * rowHeight + CGFloat(max(0, rows - 1)) * spacing
+        )
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard !subviews.isEmpty else { return }
+        let tileWidth = tileWidth(for: bounds.width)
+        let rowHeight = subviews
+            .map { $0.sizeThatFits(ProposedViewSize(width: tileWidth, height: nil)).height }
+            .max() ?? 0
+
+        for index in subviews.indices {
+            let row = index / columns
+            let column = index % columns
+            let rowCount = min(columns, subviews.count - row * columns)
+            let rowWidth = CGFloat(rowCount) * tileWidth + CGFloat(max(0, rowCount - 1)) * spacing
+            let startX = bounds.minX + (bounds.width - rowWidth) / 2
+            let x = startX + CGFloat(column) * (tileWidth + spacing)
+            let y = bounds.minY + CGFloat(row) * (rowHeight + spacing)
+            subviews[index].place(
+                at: CGPoint(x: x, y: y),
+                proposal: ProposedViewSize(width: tileWidth, height: rowHeight)
+            )
+        }
+    }
+
+    private func tileWidth(for containerWidth: CGFloat) -> CGFloat {
+        max(0, (containerWidth - spacing * CGFloat(max(0, columns - 1))) / CGFloat(columns))
+    }
+}
+
 /// HomeView 风格四列官方灯光模式方格磁贴区块
 struct LightMenuModesSection: View {
     let store: LightStore
 
-    private let columns = [
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-        GridItem(.flexible(), spacing: 8),
-    ]
-
     var body: some View {
         let modes = store.profile.modes
         if !modes.isEmpty {
-            LazyVGrid(columns: columns, spacing: 8) {
+            CenteredLastRowLayout(columns: 4, spacing: 8) {
                 ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in
                     let isSelected = store.state.isOn && store.state.mode == mode.id
 

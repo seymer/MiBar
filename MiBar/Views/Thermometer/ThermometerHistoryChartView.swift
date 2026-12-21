@@ -55,18 +55,23 @@ struct ThermometerHistoryChartView: View {
     @State private var selectedRange: HistoryTimeRange = .last24Hours
     @State private var hoveredDate: Date? = nil
     @State private var exportMessage: String? = nil
-    @State private var chartData = ChartData()
+    @State private var chartCache: [String: ChartData] = [:]
+
+    private var revisionKey: String {
+        "\(mac)|\(store.historyRevision)"
+    }
 
     private var cacheKey: String {
-        "\(mac)|\(selectedRange.rawValue)|\(selectedMetric.rawValue)|\(store.historyRevision)"
+        "\(revisionKey)|\(selectedRange.rawValue)|\(selectedMetric.rawValue)"
     }
 
     var body: some View {
-        let key = cacheKey
-        let cacheIsValid = chartData.key == key
-        let currentRecords = cacheIsValid ? chartData.records : store.history(for: mac, range: selectedRange)
-        let validRecords = cacheIsValid ? chartData.validRecords : Self.filtered(currentRecords, metric: selectedMetric)
-        let currentStats = cacheIsValid ? chartData.stats : store.historyStats(from: currentRecords)
+        // 首次渲染同步计算一次；缓存建立后切换 range/metric 只做字典查找，避免切换卡顿。
+        let cached = chartCache[cacheKey]
+        let cacheReady = !chartCache.isEmpty
+        let currentRecords = cached?.records ?? (cacheReady ? [] : store.history(for: mac, range: selectedRange))
+        let validRecords = cached?.validRecords ?? (cacheReady ? [] : Self.filtered(currentRecords, metric: selectedMetric))
+        let currentStats = cached?.stats ?? (cacheReady ? .empty : store.historyStats(from: currentRecords))
         let hoveredRecord: ThermometerHistoryRecord? = hoveredDate.flatMap { date in
             validRecords.min(by: { abs($0.timestamp.timeIntervalSince(date)) < abs($1.timestamp.timeIntervalSince(date)) })
         }
@@ -104,14 +109,22 @@ struct ThermometerHistoryChartView: View {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
                 .strokeBorder(Color.primary.opacity(0.07), lineWidth: 0.8)
         }
-        .task(id: cacheKey) {
-            let records = store.history(for: mac, range: selectedRange)
-            chartData = ChartData(
-                key: cacheKey,
-                records: records,
-                validRecords: Self.filtered(records, metric: selectedMetric),
-                stats: store.historyStats(from: records)
-            )
+        .task(id: revisionKey) {
+            var cache: [String: ChartData] = [:]
+            for range in HistoryTimeRange.allCases {
+                let records = store.history(for: mac, range: range)
+                let stats = store.historyStats(from: records)
+                for metric in HistoryChartMetric.allCases {
+                    let key = "\(revisionKey)|\(range.rawValue)|\(metric.rawValue)"
+                    cache[key] = ChartData(
+                        key: key,
+                        records: records,
+                        validRecords: Self.filtered(records, metric: metric),
+                        stats: stats
+                    )
+                }
+            }
+            chartCache = cache
         }
     }
 
@@ -181,8 +194,10 @@ struct ThermometerHistoryChartView: View {
                                 }
                             }
                             .foregroundStyle(selectedMetric == metric ? metric.themeColor : .secondary)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .contentShape(Rectangle())
                     }
                 }
                 .padding(2)
@@ -192,22 +207,25 @@ struct ThermometerHistoryChartView: View {
             // 时间范围选择胶囊 (1小时 / 24小时 / 7天 / 30天)
             HStack(spacing: 4) {
                 ForEach(HistoryTimeRange.allCases, id: \.self) { range in
-                    Button {
-                        selectedRange = range
-                    } label: {
-                        Text(range.title)
-                            .font(.system(size: 9.5, weight: selectedRange == range ? .semibold : .regular))
-                            .foregroundStyle(selectedRange == range ? .primary : .secondary)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 2.5)
-                            .background {
-                                if selectedRange == range {
-                                    RoundedRectangle(cornerRadius: 5, style: .continuous)
-                                        .fill(Color.primary.opacity(0.1))
+                        Button {
+                            selectedRange = range
+                        } label: {
+                            Text(range.title)
+                                .font(.system(size: 9.5, weight: selectedRange == range ? .semibold : .regular))
+                                .foregroundStyle(selectedRange == range ? .primary : .secondary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 5)
+                                .background {
+                                    if selectedRange == range {
+                                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                                            .fill(Color.primary.opacity(0.1))
+                                    }
                                 }
-                            }
-                    }
-                    .buttonStyle(.plain)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .frame(maxWidth: .infinity)
+                        .contentShape(Rectangle())
                 }
             }
             .padding(2)
@@ -242,7 +260,6 @@ struct ThermometerHistoryChartView: View {
                         .font(.system(size: 10.5, weight: .semibold, design: .rounded))
                         .monospacedDigit()
                         .foregroundStyle(selectedMetric.themeColor)
-                        .contentTransition(.numericText())
 
                     Text("·")
                         .font(.system(size: 9))
