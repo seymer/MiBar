@@ -65,15 +65,10 @@ struct SceneGlassButton: View {
                     Circle()
                         .fill(
                             isSelected
-                                ? accentColor
-                                : (isHovered ? accentColor.opacity(0.20) : Color.primary.opacity(0.08))
+                                ? Color.accentColor
+                                : (isHovered ? accentColor.opacity(0.18) : Color.primary.opacity(0.07))
                         )
                         .frame(width: 28, height: 28)
-                        .shadow(
-                            color: isSelected ? accentColor.opacity(0.4) : .clear,
-                            radius: 6,
-                            y: 2
-                        )
 
                     Image(systemName: icon)
                         .font(.system(size: 12.5, weight: .semibold))
@@ -96,70 +91,21 @@ struct SceneGlassButton: View {
             .padding(.horizontal, 4)
             .frame(maxWidth: .infinity)
             .background {
-                // 毛玻璃底层材质与色彩浸润
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .fill(
-                                isSelected
-                                    ? LinearGradient(
-                                        colors: [
-                                            accentColor.opacity(0.24),
-                                            accentColor.opacity(0.10)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                                    : LinearGradient(
-                                        colors: [
-                                            Color.primary.opacity(isHovered ? 0.08 : 0.04),
-                                            Color.primary.opacity(isHovered ? 0.04 : 0.02)
-                                        ],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
-                            )
-                    }
-                    .overlay {
-                        // 顶部液态玻璃高光反光 (Specular highlight)
-                        RoundedRectangle(cornerRadius: 15, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        Color.white.opacity(isSelected ? 0.28 : (isHovered ? 0.22 : 0.14)),
-                                        Color.clear
-                                    ],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                    }
+                PanelCardBackground(cornerRadius: 15, isHovered: isHovered)
             }
             .overlay {
-                // 玻璃高光反光描边
-                RoundedRectangle(cornerRadius: 15, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: isSelected
-                                ? [
-                                    accentColor.opacity(0.65),
-                                    accentColor.opacity(0.22)
-                                ]
-                                : [
-                                    Color.primary.opacity(isHovered ? 0.22 : 0.12),
-                                    Color.primary.opacity(isHovered ? 0.09 : 0.04)
-                                ],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: isSelected ? 1.0 : 0.85
-                    )
+                if isSelected {
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .fill(Color.accentColor.opacity(0.10))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 15, style: .continuous)
+                                .strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 0.9)
+                        }
+                }
             }
             .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .scaleEffect(isHovered && isEnabled ? 1.02 : 1.0)
-            .animation(.spring(response: 0.22, dampingFraction: 0.8), value: isHovered)
-            .animation(.spring(response: 0.25, dampingFraction: 0.78), value: isSelected)
+            .animation(.easeOut(duration: 0.14), value: isHovered)
+            .animation(.easeOut(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)

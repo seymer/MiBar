@@ -101,11 +101,7 @@ struct UsageStatisticsView: View {
         }
         .padding(.vertical, 14)
         .background {
-            SettingsCardBackground(tint: MiBarDesign.Palette.lamp)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(MiBarDesign.Palette.lamp.opacity(0.15), lineWidth: 0.8)
+            SettingsCardBackground()
         }
     }
 
@@ -133,39 +129,34 @@ struct UsageStatisticsView: View {
     // MARK: - Recent Days
 
     private var daysCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(MiBarDesign.Palette.lamp.opacity(0.13))
-                    Image(systemName: "chart.bar.xaxis")
-                        .scaledFont(size: 12, weight: .semibold)
-                        .foregroundStyle(MiBarDesign.Palette.lamp)
-                }
-                .frame(width: 24, height: 24)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
                 Text(String(localized: "最近 7 天"))
-                    .scaledFont(size: 12.5, weight: .semibold)
-                    .foregroundStyle(.primary)
+                    .scaledFont(size: 12, weight: .semibold)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if weekTotalSeconds == 0 {
                     Text(String(localized: "暂无开灯记录"))
-                        .scaledFont(size: 10.5)
-                        .foregroundStyle(.tertiary)
+                        .scaledFont(size: 11)
+                        .foregroundStyle(.secondary)
                 }
             }
+            .padding(.horizontal, 4)
 
-            ForEach(recentDays) { day in
-                dayRow(day, isToday: day.date == todayKey)
+            VStack(alignment: .leading, spacing: 10) {
+                ForEach(Array(recentDays.enumerated()), id: \.offset) { index, day in
+                    if index > 0 {
+                        SettingsDivider()
+                    }
+                    dayRow(day, isToday: day.date == todayKey)
+                }
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: MiBarDesign.Palette.lamp)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(MiBarDesign.Palette.lamp.opacity(0.15), lineWidth: 0.8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 

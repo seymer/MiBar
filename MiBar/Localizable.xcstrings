@@ -4191,6 +4191,7 @@
       }
     },
     "应用外观": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -7815,7 +7816,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Menu Bar & Appearance"
+            "value": "Appearance"
           }
         },
         "zh-Hans": {
@@ -7827,7 +7828,6 @@
       }
     },
     "菜单栏图标": {
-      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -8665,7 +8665,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Follow System"
+            "value": "System"
           }
         },
         "zh-Hans": {
@@ -9238,6 +9238,7 @@
       }
     },
     "同步与偏好": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9258,7 +9259,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Real-time · 2s"
+            "value": "Live · 2s"
           }
         },
         "zh-Hans": {
@@ -9323,7 +9324,7 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Power saving · 15s"
+            "value": "Eco · 15s"
           }
         },
         "zh-Hans": {
@@ -9351,6 +9352,7 @@
       }
     },
     "菜单栏显示": {
+      "extractionState": "stale",
       "localizations": {
         "en": {
           "stringUnit": {
@@ -9426,6 +9428,70 @@
           "stringUnit": {
             "state": "translated",
             "value": "连续失败时会自动退避到 15/30 秒；实时模式会增加局域网请求与功耗。"
+          }
+        }
+      }
+    },
+    "主题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "主题"
+          }
+        }
+      }
+    },
+    "同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "同步"
+          }
+        }
+      }
+    },
+    "菜单栏信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu Bar Info"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏信息"
+          }
+        }
+      }
+    },
+    "菜单栏图标、摘要显示与同步偏好": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menu bar icon, summary, and sync preferences"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "菜单栏图标、摘要显示与同步偏好"
           }
         }
       }

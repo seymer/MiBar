@@ -11,8 +11,8 @@ struct MenuBarPreferencesView: View {
     @State private var appPreferences = AppPreferencesStore.shared
 
     /// 同一页所有右侧控件共用宽度，避免“摘要格式 / 图标样式 / 开灯配色”各自为政。
-    private let controlWidth: CGFloat = 170
-    private let labelWidth: CGFloat = 210
+    private let controlWidth: CGFloat = 250
+    private let labelWidth: CGFloat = 200
 
     private var preferences: MenuBarPreferences {
         preferencesStore.preferences
@@ -42,55 +42,52 @@ struct MenuBarPreferencesView: View {
     }
 
     private var sections: some View {
-        VStack(alignment: .leading, spacing: 12) {
+        VStack(alignment: .leading, spacing: 16) {
             appearanceSection
-            menuBarDisplaySection
+            menuBarIconSection
+            menuBarInfoSection
             syncPreferencesSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 应用外观
+    // MARK: - 外观
 
     private var appearanceSection: some View {
-        sectionCard(title: String(localized: "应用外观"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
+        sectionCard(title: String(localized: "主题"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
             settingRow(title: String(localized: "深浅色")) {
-                Picker(String(localized: "应用外观"), selection: Binding(
-                    get: { appPreferences.appearance },
-                    set: { appPreferences.setAppearance($0) }
-                )) {
-                    ForEach(AppAppearance.allCases) { appearance in
-                        Text(appearance.title).tag(appearance)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
+                MiBarSegmentedPicker(
+                    options: AppAppearance.allCases,
+                    selection: Binding(
+                        get: { appPreferences.appearance },
+                        set: { appPreferences.setAppearance($0) }
+                    ),
+                    title: { $0.title }
+                )
             }
 
             settingFootnote(String(localized: "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。"))
         }
     }
 
-    // MARK: - 菜单栏显示
+    // MARK: - 菜单栏图标
 
-    private var menuBarDisplaySection: some View {
-        sectionCard(title: String(localized: "菜单栏显示"), icon: "menubar.rectangle", accent: MiBarDesign.Palette.lamp) {
+    private var menuBarIconSection: some View {
+        sectionCard(title: String(localized: "菜单栏图标"), icon: "menubar.rectangle", accent: MiBarDesign.Palette.lamp) {
             settingRow(title: String(localized: "图标样式")) {
-                Picker(String(localized: "图标样式"), selection: Binding(
-                    get: { preferences.iconStyle },
-                    set: { newValue in
-                        preferencesStore.update { $0.iconStyle = newValue }
-                    }
-                )) {
-                    ForEach(MenuBarIconStyle.allCases) { style in
-                        Text(style.title).tag(style)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
+                MiBarSegmentedPicker(
+                    options: MenuBarIconStyle.allCases,
+                    selection: Binding(
+                        get: { preferences.iconStyle },
+                        set: { newValue in
+                            preferencesStore.update { $0.iconStyle = newValue }
+                        }
+                    ),
+                    title: { $0.title }
+                )
             }
+
+            SettingsDivider()
 
             settingRow(title: String(localized: "开灯配色")) {
                 HStack(spacing: 4) {
@@ -100,11 +97,7 @@ struct MenuBarPreferencesView: View {
                         } label: {
                             Circle()
                                 .fill(color.swatchColor)
-                                .frame(width: 16, height: 16)
-                                .overlay {
-                                    Circle()
-                                        .strokeBorder(Color.primary.opacity(0.16), lineWidth: 0.8)
-                                }
+                                .frame(width: 20, height: 20)
                                 .overlay {
                                     if preferences.activeColor == color {
                                         Circle()
@@ -121,7 +114,13 @@ struct MenuBarPreferencesView: View {
                     }
                 }
             }
+        }
+    }
 
+    // MARK: - 菜单栏信息
+
+    private var menuBarInfoSection: some View {
+        sectionCard(title: String(localized: "菜单栏信息"), icon: "text.badge.checkmark", accent: MiBarDesign.Palette.info) {
             settingRow(
                 title: String(localized: "在菜单栏显示主设备温湿度"),
                 subtitle: String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"),
@@ -141,27 +140,28 @@ struct MenuBarPreferencesView: View {
                 .controlSize(.small)
             }
 
+            SettingsDivider()
+
             settingRow(
                 title: String(localized: "摘要格式"),
                 isDisabled: !thermometerStore.configuration.showInMenuBar
             ) {
-                Picker(String(localized: "摘要格式"), selection: Binding(
-                    get: { preferences.thermometerFormat },
-                    set: { newValue in
-                        preferencesStore.update { $0.thermometerFormat = newValue }
-                    }
-                )) {
-                    ForEach(ThermometerMenuBarFormat.allCases) { format in
-                        Text(format.title).tag(format)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
-                .disabled(!thermometerStore.configuration.showInMenuBar)
+                MiBarSegmentedPicker(
+                    options: ThermometerMenuBarFormat.allCases,
+                    selection: Binding(
+                        get: { preferences.thermometerFormat },
+                        set: { newValue in
+                            preferencesStore.update { $0.thermometerFormat = newValue }
+                        }
+                    ),
+                    isEnabled: thermometerStore.configuration.showInMenuBar,
+                    title: { $0.title }
+                )
             }
 
             settingFootnote(String(localized: "示例：\(sampleSummary)"))
+
+            SettingsDivider()
 
             settingRow(
                 title: String(localized: "在菜单栏显示剩余分钟"),
@@ -183,28 +183,27 @@ struct MenuBarPreferencesView: View {
         }
     }
 
-    // MARK: - 同步与偏好
+    // MARK: - 同步
 
     private var syncPreferencesSection: some View {
-        sectionCard(title: String(localized: "同步与偏好"), icon: "arrow.triangle.2.circlepath", accent: MiBarDesign.Palette.info) {
+        sectionCard(title: String(localized: "同步"), icon: "arrow.triangle.2.circlepath", accent: MiBarDesign.Palette.info) {
             settingRow(
                 title: String(localized: "自动同步间隔"),
                 subtitle: String(localized: "让菜单栏图标与面板反映设备按键或米家 App 的改动")
             ) {
-                Picker(String(localized: "自动同步间隔"), selection: Binding(
-                    get: { appPreferences.backgroundSyncInterval },
-                    set: { appPreferences.setBackgroundSyncInterval($0) }
-                )) {
-                    ForEach(BackgroundSyncInterval.allCases) { interval in
-                        Text(interval.title).tag(interval)
-                    }
-                }
-                .labelsHidden()
-                .pickerStyle(.menu)
-                .controlSize(.small)
+                MiBarSegmentedPicker(
+                    options: BackgroundSyncInterval.allCases,
+                    selection: Binding(
+                        get: { appPreferences.backgroundSyncInterval },
+                        set: { appPreferences.setBackgroundSyncInterval($0) }
+                    ),
+                    title: { $0.title }
+                )
             }
 
             settingFootnote(String(localized: "连续失败时会自动退避到 15/30 秒；实时模式会增加局域网请求与功耗。"))
+
+            SettingsDivider()
 
             settingRow(
                 title: String(localized: "iCloud 偏好同步"),
@@ -293,13 +292,13 @@ struct MenuBarPreferencesView: View {
         @ViewBuilder control: () -> Control
     ) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 12) {
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .scaledFont(size: subtitle == nil ? 12 : 12.5, weight: subtitle == nil ? .regular : .medium)
+                    .scaledFont(size: 13, weight: .medium)
                     .foregroundStyle(.primary)
                 if let subtitle {
                     Text(subtitle)
-                        .scaledFont(size: 10.5)
+                        .scaledFont(size: 12)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -318,8 +317,8 @@ struct MenuBarPreferencesView: View {
 
     private func settingFootnote(_ text: String) -> some View {
         Text(text)
-            .scaledFont(size: 10.5)
-            .foregroundStyle(.tertiary)
+            .scaledFont(size: 11.5)
+            .foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
 
@@ -329,30 +328,21 @@ struct MenuBarPreferencesView: View {
         accent: Color = Color.accentColor,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(accent.opacity(0.13))
-                    Image(systemName: icon)
-                        .scaledFont(size: 12, weight: .semibold)
-                        .foregroundStyle(accent)
-                }
-                .frame(width: 24, height: 24)
-                Text(title)
-                    .scaledFont(size: 12.5, weight: .semibold)
-                    .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .scaledFont(size: 12, weight: .semibold)
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
+
+            VStack(alignment: .leading, spacing: 10) {
+                content()
             }
-            content()
-        }
-        .padding(16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: accent)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(accent.opacity(0.15), lineWidth: 0.8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 }

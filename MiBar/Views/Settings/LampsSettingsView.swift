@@ -140,8 +140,11 @@ struct LampsSettingsView: View {
                     }
                     .padding(.vertical, 6)
                 } else {
-                    VStack(spacing: 8) {
-                        ForEach(manager.lamps, id: \.lampID) { lamp in
+                    VStack(spacing: 10) {
+                        ForEach(Array(manager.lamps.enumerated()), id: \.element.lampID) { index, lamp in
+                            if index > 0 {
+                                SettingsDivider()
+                            }
                             lampRow(lamp)
                         }
                     }
@@ -161,9 +164,13 @@ struct LampsSettingsView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     } else {
-                        ForEach(manager.groups) { group in
+                        ForEach(Array(manager.groups.enumerated()), id: \.element.id) { index, group in
+                            if index > 0 {
+                                SettingsDivider()
+                            }
                             groupRow(group)
                         }
+                        SettingsDivider()
                     }
                     Button {
                         isCreatingGroup = true
@@ -234,16 +241,7 @@ struct LampsSettingsView: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(isSelected ? 0.055 : 0.025))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(isSelected ? Color.accentColor.opacity(0.25) : Color.primary.opacity(0.06), lineWidth: 0.8)
-        }
+        .padding(.vertical, 2)
     }
 
     private func lampSummary(_ lamp: LightStore) -> String {
@@ -395,15 +393,7 @@ struct LampsSettingsView: View {
                 Spacer(minLength: 0)
             }
         }
-        .padding(12)
-        .background {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .fill(Color.primary.opacity(0.025))
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.8)
-        }
+        .padding(.vertical, 2)
     }
 
     private func groupActionButton(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -698,6 +688,7 @@ struct LampEditorView: View {
                 }
 
                 if let notice = store.profileResolutionNotice {
+                    SettingsDivider()
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
                             .font(.system(size: 11))
@@ -714,6 +705,8 @@ struct LampEditorView: View {
                         .controlSize(.small)
                     }
                 }
+
+                SettingsDivider()
 
                 HStack(spacing: 8) {
                     Button {

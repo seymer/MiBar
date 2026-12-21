@@ -16,21 +16,19 @@ struct GeneralSettingsView: View {
                     title: String(localized: "界面语言"),
                     description: String(localized: "应用与小组件文案会按系统语言显示；手动切换后需重启应用生效。")
                 ) {
-                    Picker(String(localized: "界面语言"), selection: Binding(
-                        get: { preferences.language },
-                        set: { preferences.setLanguage($0) }
-                    )) {
-                        ForEach(AppLanguage.allCases) { language in
-                            Text(language.title).tag(language)
-                        }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
-                    .controlSize(.small)
+                    MiBarSegmentedPicker(
+                        options: AppLanguage.allCases,
+                        selection: Binding(
+                            get: { preferences.language },
+                            set: { preferences.setLanguage($0) }
+                        ),
+                        title: { $0.title }
+                    )
                     .frame(width: 230)
                 }
 
                 if preferences.language != .system {
+                    SettingsDivider()
                     HStack(spacing: 10) {
                         Image(systemName: "info.circle")
                             .scaledFont(size: 12)
@@ -62,7 +60,9 @@ struct GeneralSettingsView: View {
             SettingsCard(title: String(localized: "隐私与安全"), icon: "lock.shield", accent: MiBarDesign.Palette.success) {
                 VStack(alignment: .leading, spacing: 8) {
                     privacyLine(String(localized: "台灯控制仅通过局域网 miIO 直连，不经过云端。"))
+                    SettingsDivider()
                     privacyLine(String(localized: "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。"))
+                    SettingsDivider()
                     privacyLine(String(localized: "偏好同步只包含菜单栏显示偏好与全局快捷键。"))
                 }
             }
@@ -75,11 +75,11 @@ struct GeneralSettingsView: View {
         @ViewBuilder control: () -> Control
     ) -> some View {
         HStack(alignment: .center, spacing: 16) {
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .scaledFont(size: 13, weight: .medium)
                 Text(description)
-                    .scaledFont(size: 11)
+                    .scaledFont(size: 12)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -95,7 +95,7 @@ struct GeneralSettingsView: View {
                 .frame(width: 4, height: 4)
                 .padding(.top, 6)
             Text(text)
-                .scaledFont(size: 11.5)
+                .scaledFont(size: 12.5)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
@@ -129,11 +129,17 @@ struct HotkeySettingsView: View {
             SettingsCard(title: String(localized: "面板内快捷键"), icon: "command", accent: .secondary) {
                 VStack(alignment: .leading, spacing: 6) {
                     shortcutLine("Space", String(localized: "开关当前台灯"))
+                    SettingsDivider()
                     shortcutLine("↑ / ↓", String(localized: "亮度每次 +5% / -5%"))
+                    SettingsDivider()
                     shortcutLine("← / →", String(localized: "色温每次 -250K / +250K"))
+                    SettingsDivider()
                     shortcutLine("1–9", String(localized: "切换官方灯光模式"))
+                    SettingsDivider()
                     shortcutLine("⌘R", String(localized: "刷新当前台灯状态"))
+                    SettingsDivider()
                     shortcutLine("⌘,", String(localized: "打开设置窗口"))
+                    SettingsDivider()
                     shortcutLine("⌘Q", String(localized: "退出 MiBar"))
                 }
             }
@@ -168,13 +174,11 @@ struct DiagnosticsSettingsView: View {
                 title: String(localized: "诊断与统计"),
                 subtitle: String(localized: "miIO 请求记录、诊断信息与使用统计")
             ) {
-                Picker("", selection: $selectedSection) {
-                    Text(String(localized: "诊断信息")).tag(0)
-                    Text(String(localized: "使用统计")).tag(1)
-                }
-                .labelsHidden()
-                .pickerStyle(.segmented)
-                .controlSize(.small)
+                MiBarSegmentedPicker(
+                    options: [0, 1],
+                    selection: $selectedSection,
+                    title: { $0 == 0 ? String(localized: "诊断信息") : String(localized: "使用统计") }
+                )
                 .frame(width: 200)
             }
             .padding(.horizontal, SettingsMetrics.pagePadding)
@@ -238,7 +242,7 @@ struct AboutSettingsView: View {
                     Spacer(minLength: 0)
                 }
 
-                Divider().opacity(0.3)
+                SettingsDivider()
 
                 HStack(spacing: 12) {
                     Button {
@@ -271,6 +275,7 @@ struct AboutSettingsView: View {
                     linkButton(String(localized: "需求与路线图"), icon: "map", url: "https://github.com/extrastu/MiBar/blob/main/docs/REQUIREMENTS.md")
                     Spacer(minLength: 0)
                 }
+                SettingsDivider()
                 Text("MIT License · Copyright © 2026 extrastu")
                     .scaledFont(size: 10.5)
                     .foregroundStyle(.tertiary)

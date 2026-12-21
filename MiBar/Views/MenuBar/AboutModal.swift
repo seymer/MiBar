@@ -151,14 +151,7 @@ struct AboutModal: View {
             .background(.ultraThickMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .strokeBorder(
-                        LinearGradient(
-                            colors: [.white.opacity(0.35), .white.opacity(0.10)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        ),
-                        lineWidth: 1
-                    )
+                    .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75)
             }
             .padding(20)
             .shadow(color: .black.opacity(0.35), radius: 24, y: 10)

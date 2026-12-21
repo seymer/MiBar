@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// 全局视觉设计令牌：统一强调色与圆角层级。
@@ -18,6 +19,54 @@ enum MiBarDesign {
         static let medium: CGFloat = 10
         static let large: CGFloat = 12
         static let hero: CGFloat = 16
+    }
+
+    /// 设置窗口设计令牌：对齐 macOS 26 系统设置的中性 Liquid Glass 配色。
+    enum SettingsTheme {
+        static func color(_ hex: UInt32, alpha: Double = 1) -> Color {
+            Color(
+                .sRGB,
+                red: Double((hex >> 16) & 0xFF) / 255,
+                green: Double((hex >> 8) & 0xFF) / 255,
+                blue: Double(hex & 0xFF) / 255,
+                opacity: alpha
+            )
+        }
+
+        static func accent(_ scheme: ColorScheme) -> Color {
+            scheme == .light ? color(0x0A82FF) : color(0x0A84FF)
+        }
+
+        static func windowBackground(_ scheme: ColorScheme) -> Color {
+            Color(nsColor: .windowBackgroundColor)
+        }
+
+        static func sidebarFill(_ scheme: ColorScheme) -> Color {
+            scheme == .light ? color(0xE8E8ED, alpha: 0.55) : color(0x2A2A2D, alpha: 0.55)
+        }
+
+        static func mainFill(_ scheme: ColorScheme) -> Color {
+            Color(nsColor: .windowBackgroundColor)
+        }
+
+        static func cardFill(_ scheme: ColorScheme) -> Color {
+            scheme == .light
+                ? Color(nsColor: .controlBackgroundColor).opacity(0.92)
+                : color(0x2C2C2E, alpha: 0.92)
+        }
+
+        static func border(_ scheme: ColorScheme) -> Color {
+            scheme == .light ? Color.black.opacity(0.08) : Color.white.opacity(0.08)
+        }
+
+        static func separator(_ scheme: ColorScheme) -> Color {
+            Color(nsColor: .separatorColor)
+        }
+
+        /// 原生分段控件 / 切换条的选中滑块颜色。
+        static func controlThumb(_ scheme: ColorScheme) -> Color {
+            scheme == .light ? Color.white : color(0x65656B)
+        }
     }
 }
 
@@ -74,55 +123,117 @@ struct CopyStatusPill: View {
     }
 }
 
-/// 设置页卡片底层材质：淡色渐变 + 主题色浸润 + 顶部高光，与主面板玻璃卡片语言保持一致。
+/// 设置页分组底层材质：中性半透明卡片 + 0.5pt 细边框，对齐 macOS 26 系统设置的分组列表。
 struct SettingsCardBackground: View {
-    let tint: Color
-    var cornerRadius: CGFloat = MiBarDesign.Radius.large
+    var cornerRadius: CGFloat = 10
 
     @Environment(\.colorScheme) private var colorScheme
 
-    private var isLight: Bool { colorScheme == .light }
-    private var washAlpha: Double { isLight ? 0.09 : 0.035 }
-    private var tintAlpha: Double { isLight ? 0.08 : 0.055 }
-    private var topRimAlpha: Double { isLight ? 0.68 : 0.18 }
-    private var bottomRimAlpha: Double { isLight ? 0.22 : 0.05 }
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        shape
+            .fill(MiBarDesign.SettingsTheme.cardFill(colorScheme))
+            .overlay {
+                shape.strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.5)
+            }
+    }
+}
+
+/// 菜单栏弹窗统一卡片底：中性毛玻璃 + 细描边，对齐 macOS 27 系统面板。
+struct PanelCardBackground: View {
+    var cornerRadius: CGFloat = 16
+    var isHovered: Bool = false
+
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-
-        ZStack {
-            shape.fill(
-                LinearGradient(
-                    colors: [
-                        Color.primary.opacity(isLight ? 0.055 : 0.075),
-                        Color.primary.opacity(isLight ? 0.025 : 0.035)
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
+        shape
+            .fill(.ultraThinMaterial)
+            .overlay {
+                shape.fill(MiBarDesign.SettingsTheme.cardFill(colorScheme).opacity(isHovered ? 0.75 : 0.55))
+            }
+            .overlay {
+                shape.strokeBorder(
+                    isHovered ? Color.primary.opacity(0.16) : MiBarDesign.SettingsTheme.border(colorScheme),
+                    lineWidth: 0.75
                 )
-            )
+            }
+    }
+}
 
-            shape.fill(Color.white.opacity(washAlpha))
+/// 设置卡片内相邻行之间的系统分割线。
+struct SettingsDivider: View {
+    @Environment(\.colorScheme) private var colorScheme
 
-            shape.fill(
-                LinearGradient(
-                    colors: [tint.opacity(tintAlpha), Color.clear],
-                    startPoint: .topLeading,
-                    endPoint: .center
-                )
-            )
+    var body: some View {
+        Rectangle()
+            .fill(MiBarDesign.SettingsTheme.separator(colorScheme))
+            .frame(height: 0.5)
+            .padding(.vertical, -2)
+    }
+}
 
-            shape.strokeBorder(
-                LinearGradient(
-                    colors: [
-                        Color.white.opacity(topRimAlpha),
-                        Color.white.opacity(bottomRimAlpha)
-                    ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 0.8
-            )
+/// macOS 经典分段控件：浅灰轨道 + 白色滑块 + 轻阴影，替代当前系统的灰色选中块。
+struct MiBarSegmentedPicker<Option: Hashable>: View {
+    let options: [Option]
+    @Binding var selection: Option
+    var isEnabled: Bool = true
+    let title: (Option) -> String
+
+    @Namespace private var thumbNamespace
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var trackColor: Color {
+        colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12)
+    }
+
+    private var thumbColor: Color {
+        MiBarDesign.SettingsTheme.controlThumb(colorScheme)
+    }
+
+    private var thumbShadow: Color {
+        Color.black.opacity(0.25)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(options, id: \.self) { option in
+                let isSelected = selection == option
+                Button {
+                    guard isEnabled, !isSelected else { return }
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        selection = option
+                    }
+                } label: {
+                    Text(title(option))
+                        .scaledFont(size: 11.5, weight: isSelected ? .semibold : .regular)
+                        .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.75)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 24)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(thumbColor)
+                                    .shadow(color: thumbShadow, radius: 1, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumbNamespace)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(!isEnabled)
+                .accessibilityLabel(title(option))
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
         }
+        .padding(2)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(trackColor)
+        }
+        .opacity(isEnabled ? 1 : 0.55)
     }
 }

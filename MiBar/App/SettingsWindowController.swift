@@ -32,11 +32,11 @@ nonisolated enum SettingsTab: String, CaseIterable, Identifiable, Sendable {
     var icon: String {
         switch self {
         case .general: return "gearshape"
-        case .appearance: return "menubar.rectangle"
-        case .lamps: return "lightbulb.2"
-        case .thermometers: return "thermometer.medium"
+        case .appearance: return "macwindow"
+        case .lamps: return "lightbulb"
+        case .thermometers: return "thermometer"
         case .hotkey: return "keyboard"
-        case .diagnostics: return "stethoscope"
+        case .diagnostics: return "waveform.path.ecg"
         case .about: return "info.circle"
         }
     }
@@ -104,9 +104,15 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             let hosting = NSHostingController(rootView: content)
             let newWindow = NSWindow(contentViewController: hosting)
             newWindow.title = String(localized: "MiBar 设置")
-            newWindow.styleMask = [.titled, .closable, .miniaturizable, .resizable]
-            newWindow.setContentSize(NSSize(width: 880, height: 600))
-            newWindow.minSize = NSSize(width: 780, height: 540)
+            newWindow.styleMask = [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView]
+            newWindow.isOpaque = false
+            newWindow.backgroundColor = .clear
+            newWindow.titlebarAppearsTransparent = true
+            newWindow.titleVisibility = .hidden
+            newWindow.titlebarSeparatorStyle = .none
+            newWindow.isMovableByWindowBackground = true
+            newWindow.setContentSize(NSSize(width: 980, height: 720))
+            newWindow.minSize = NSSize(width: 860, height: 600)
             newWindow.isReleasedWhenClosed = false
             newWindow.delegate = self
             newWindow.center()

@@ -127,6 +127,7 @@ struct LightCapabilitiesView: View {
                 gradientRow(title: String(localized: "开灯渐变"), value: on, range: capability.range, isEnabled: !isBusy) { newValue in
                     Task { await store.setGradientTime(on: newValue) }
                 }
+                SettingsDivider()
                 gradientRow(title: String(localized: "关灯渐变"), value: off, range: capability.range, isEnabled: !isBusy) { newValue in
                     Task { await store.setGradientTime(off: newValue) }
                 }
@@ -191,19 +192,19 @@ struct LightCapabilitiesView: View {
     private func powerOnSection(_ capability: LightPowerOnStateCapability) -> some View {
         sectionCard(title: String(localized: "上电默认状态"), icon: "power", accent: MiBarDesign.Palette.lamp) {
             if let current = store.state.powerOnState {
-                Picker("", selection: Binding(
-                    get: { current },
-                    set: { newValue in
-                        Task { await store.setPowerOnState(newValue) }
+                MiBarSegmentedPicker(
+                    options: capability.options.map(\.id),
+                    selection: Binding(
+                        get: { current },
+                        set: { newValue in
+                            Task { await store.setPowerOnState(newValue) }
+                        }
+                    ),
+                    isEnabled: !isBusy,
+                    title: { id in
+                        capability.options.first(where: { $0.id == id })?.title ?? ""
                     }
-                )) {
-                    ForEach(capability.options) { option in
-                        Text(option.title).tag(option.id)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .disabled(isBusy)
+                )
             } else {
                 missingHint(String(localized: "未读取到上电默认状态"))
             }
@@ -234,6 +235,7 @@ struct LightCapabilitiesView: View {
                     .controlSize(.mini)
                     .disabled(isBusy)
                 }
+                SettingsDivider()
                 stepperRow(
                     title: String(localized: "专注时长"),
                     value: focus,
@@ -243,6 +245,7 @@ struct LightCapabilitiesView: View {
                 ) { newValue in
                     Task { await store.setFocusMode(focusMinutes: newValue) }
                 }
+                SettingsDivider()
                 stepperRow(
                     title: String(localized: "休息时长"),
                     value: rest,
@@ -252,6 +255,7 @@ struct LightCapabilitiesView: View {
                 ) { newValue in
                     Task { await store.setFocusMode(restMinutes: newValue) }
                 }
+                SettingsDivider()
                 stepperRow(
                     title: String(localized: "循环次数"),
                     value: recycle,
@@ -348,18 +352,22 @@ struct LightCapabilitiesView: View {
                         .controlSize(.mini)
                         .disabled(isBusy)
                     }
-                    Picker("", selection: Binding(
-                        get: { mode },
-                        set: { newValue in
-                            Task { await store.setDoubleClick(mode: newValue) }
+                    SettingsDivider()
+                    MiBarSegmentedPicker(
+                        options: [doubleClick.pomodoroValue, doubleClick.delayOffValue],
+                        selection: Binding(
+                            get: { mode },
+                            set: { newValue in
+                                Task { await store.setDoubleClick(mode: newValue) }
+                            }
+                        ),
+                        isEnabled: !isBusy,
+                        title: { value in
+                            value == doubleClick.pomodoroValue
+                                ? String(localized: "番茄钟")
+                                : String(localized: "延时关灯")
                         }
-                    )) {
-                        Text(String(localized: "番茄钟")).tag(doubleClick.pomodoroValue)
-                        Text(String(localized: "延时关灯")).tag(doubleClick.delayOffValue)
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .disabled(isBusy)
+                    )
                 } else {
                     missingHint(String(localized: "未读取到双击行为设置"))
                 }
@@ -387,6 +395,7 @@ struct LightCapabilitiesView: View {
                         .controlSize(.mini)
                         .disabled(isBusy)
                     }
+                    SettingsDivider()
                     stepperRow(
                         title: String(localized: "工作时长"),
                         value: work,
@@ -396,6 +405,7 @@ struct LightCapabilitiesView: View {
                     ) { newValue in
                         Task { await store.setPomodoro(workMinutes: newValue) }
                     }
+                    SettingsDivider()
                     stepperRow(
                         title: String(localized: "休息时长"),
                         value: rest,
@@ -472,6 +482,7 @@ struct LightCapabilitiesView: View {
                     )
                 }
             }
+            SettingsDivider()
             stepperRow(
                 title: String(localized: "色温"),
                 value: current.temperature,
@@ -499,30 +510,20 @@ struct LightCapabilitiesView: View {
         accent: Color = Color.accentColor,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(accent.opacity(0.13))
-                    Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
-                .frame(width: 24, height: 24)
-                Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
+            VStack(alignment: .leading, spacing: 10) {
+                content()
             }
-            content()
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: accent)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(accent.opacity(0.15), lineWidth: 0.8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 

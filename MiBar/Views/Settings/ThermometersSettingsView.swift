@@ -87,8 +87,11 @@ struct ThermometersSettingsView: View {
                     }
                     .padding(.vertical, 4)
                 } else {
-                    VStack(spacing: 8) {
-                        ForEach(thermometerStore.devices) { device in
+                    VStack(spacing: 10) {
+                        ForEach(Array(thermometerStore.devices.enumerated()), id: \.element.id) { index, device in
+                            if index > 0 {
+                                SettingsDivider()
+                            }
                             thermometerRow(device)
                         }
                     }
@@ -166,20 +169,8 @@ struct ThermometersSettingsView: View {
                     .scaledFont(size: 10, weight: .semibold)
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .fill(Color.primary.opacity(isPrimary ? 0.055 : 0.025))
-            }
-            .overlay {
-                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    .strokeBorder(
-                        isPrimary ? Color.blue.opacity(0.25) : Color.primary.opacity(0.06),
-                        lineWidth: 0.8
-                    )
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .padding(.vertical, 2)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
     }
@@ -191,8 +182,11 @@ struct ThermometersSettingsView: View {
         }
         if !unadded.isEmpty {
             SettingsCard(title: String(localized: "附近发现的新设备 (\(unadded.count))"), icon: "dot.radiowaves.left.and.right", accent: MiBarDesign.Palette.thermometer) {
-                VStack(spacing: 8) {
-                    ForEach(unadded) { bleDev in
+                VStack(spacing: 10) {
+                    ForEach(Array(unadded.enumerated()), id: \.element.id) { index, bleDev in
+                        if index > 0 {
+                            SettingsDivider()
+                        }
                         HStack(spacing: 10) {
                             Text(bleDev.modelType.shortName)
                                 .scaledFont(size: 12.5, weight: .medium)
@@ -206,9 +200,7 @@ struct ThermometersSettingsView: View {
                             .buttonStyle(MiBarSecondaryButtonStyle())
                             .controlSize(.small)
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.cyan.opacity(0.04)))
+                        .padding(.vertical, 2)
                     }
                 }
             }

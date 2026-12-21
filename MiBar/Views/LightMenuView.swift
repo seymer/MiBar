@@ -6,6 +6,7 @@ struct LightMenuView: View {
     @Bindable var manager: LampManager
     @Bindable var thermometerStore: ThermometerStore
     @State private var isShowingAbout = false
+    @Environment(\.colorScheme) private var colorScheme
 
     /// 构建菜单栏弹窗：macOS 26+ 用系统原生毛玻璃窗口承载内容。
     var body: some View {
@@ -98,22 +99,7 @@ struct LightMenuView: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 18)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.orange.opacity(0.10), Color.clear],
-                                startPoint: .top,
-                                endPoint: .center
-                            )
-                        )
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.16), lineWidth: 0.8)
+            PanelCardBackground(cornerRadius: 16)
         }
     }
 
@@ -162,7 +148,7 @@ struct LightMenuView: View {
     private var switcherBar: some View {
         HStack(spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 4) {
+                HStack(spacing: 2) {
                     ForEach(manager.lamps, id: \.lampID) { lamp in
                         let isSelected = lamp.lampID == manager.selectedLampID
                         Button {
@@ -182,21 +168,22 @@ struct LightMenuView: View {
                             .padding(.horizontal, 8)
                             .padding(.vertical, 4)
                             .background {
-                                Capsule(style: .continuous)
-                                    .fill(isSelected ? Color.primary.opacity(0.10) : Color.clear)
+                                if isSelected {
+                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                        .fill(MiBarDesign.SettingsTheme.controlThumb(colorScheme))
+                                        .shadow(color: Color.black.opacity(0.18), radius: 1, y: 1)
+                                }
                             }
-                            .overlay {
-                                Capsule(style: .continuous)
-                                    .strokeBorder(
-                                        isSelected ? Color.primary.opacity(0.18) : Color.primary.opacity(0.06),
-                                        lineWidth: 0.7
-                                    )
-                            }
-                            .contentShape(Capsule(style: .continuous))
+                            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
                         }
                         .buttonStyle(.plain)
                         .help(lamp.isConfigured ? lamp.displayName : String(localized: "\(lamp.displayName)（未配置）"))
                     }
+                }
+                .padding(2)
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12))
                 }
             }
 
@@ -206,8 +193,8 @@ struct LightMenuView: View {
                 Image(systemName: "slider.horizontal.3")
                     .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.secondary)
-                    .frame(width: 22, height: 22)
-                    .background(Circle().fill(Color.primary.opacity(0.05)))
+                    .frame(width: 24, height: 24)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.05)))
             }
             .buttonStyle(.plain)
             .help(String(localized: "管理台灯与分组"))
@@ -242,18 +229,11 @@ struct LightMenuView: View {
                         .padding(.vertical, 5)
                         .background {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(.ultraThinMaterial)
-                                .overlay {
-                                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                        .fill(anyOn ? Color.orange.opacity(0.10) : Color.primary.opacity(0.03))
-                                }
+                                .fill(Color.primary.opacity(anyOn ? 0.07 : 0.04))
                         }
                         .overlay {
                             RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(
-                                    anyOn ? Color.orange.opacity(0.25) : Color.primary.opacity(0.08),
-                                    lineWidth: 0.7
-                                )
+                                .strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.75)
                         }
                         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
@@ -316,16 +296,7 @@ struct LightMenuView: View {
         .padding(.horizontal, 10)
         .padding(.vertical, 8)
         .background {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
-                        .fill(Color.orange.opacity(0.08))
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 12, style: .continuous)
-                .strokeBorder(Color.orange.opacity(0.22), lineWidth: 0.8)
+            PanelCardBackground(cornerRadius: 12)
         }
     }
 
@@ -336,53 +307,14 @@ struct LightMenuView: View {
             brightnessSection(store: store)
             temperatureSection(store: store)
             if store.supportsDelayOff {
-                Divider()
-                    .overlay(Color.primary.opacity(0.08))
+                SettingsDivider()
                 LightDelayOffRow(store: store)
             }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 12)
         .background {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .fill(.ultraThinMaterial)
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(Color.primary.opacity(0.03))
-                }
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [Color.white.opacity(0.14), Color.clear],
-                                startPoint: .top,
-                                endPoint: .center
-                            )
-                        )
-                }
-                .overlay {
-                    if store.state.isOn {
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .fill(
-                                LinearGradient(
-                                    colors: [lightTintColor(store: store).opacity(0.16), Color.clear],
-                                    startPoint: .top,
-                                    endPoint: .center
-                                )
-                            )
-                    }
-                }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [Color.primary.opacity(0.13), Color.primary.opacity(0.04)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.85
-                )
+            PanelCardBackground(cornerRadius: 16)
         }
     }
 
@@ -585,12 +517,12 @@ struct LightMenuView: View {
                     .fill(.ultraThinMaterial)
                     .overlay {
                         Capsule(style: .continuous)
-                            .fill(status.tint.opacity(0.08))
+                            .fill(Color.primary.opacity(0.04))
                     }
             }
             .overlay {
                 Capsule(style: .continuous)
-                    .strokeBorder(status.tint.opacity(0.22), lineWidth: 0.8)
+                    .strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.75)
             }
             .transition(.opacity.combined(with: .move(edge: .top)))
             .accessibilityElement(children: .combine)
@@ -598,20 +530,6 @@ struct LightMenuView: View {
     }
 
     // MARK: - Helpers
-
-    /// 根据当前色温推导控制卡片的暖冷光色（与主看板磁贴一致）。
-    private func lightTintColor(store: LightStore) -> Color {
-        let range = store.colorTemperatureRange
-        let span = Double(max(range.upperBound - range.lowerBound, 1))
-        let ratio = Double(store.state.colorTemperature - range.lowerBound) / span
-        if ratio < 0.35 {
-            return MiBarDesign.Palette.lamp
-        } else if ratio < 0.7 {
-            return Color(red: 1.0, green: 0.78, blue: 0.38)
-        } else {
-            return MiBarDesign.Palette.lampCool
-        }
-    }
 
     private func brightnessIcon(store: LightStore) -> String {
         switch store.state.brightness {

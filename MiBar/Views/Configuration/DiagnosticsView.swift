@@ -90,36 +90,29 @@ struct DiagnosticsView: View {
     // MARK: - Device Summary
 
     private var deviceCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(MiBarDesign.Palette.info.opacity(0.13))
-                    Image(systemName: "lightbulb")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(MiBarDesign.Palette.info)
-                }
-                .frame(width: 24, height: 24)
-                Text(String(localized: "当前设备"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
-            }
+        VStack(alignment: .leading, spacing: 6) {
+            Text(String(localized: "当前设备"))
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
 
-            infoRow(title: String(localized: "型号"), value: store.model.isEmpty ? String(localized: "未知") : "\(store.displayName)（\(store.model)）")
-            infoRow(title: String(localized: "连接"), value: connectionText)
-            infoRow(title: String(localized: "状态"), value: stateText)
-            if let notice = store.profileResolutionNotice {
-                infoRow(title: String(localized: "规格解析"), value: notice, isWarning: true)
+            VStack(alignment: .leading, spacing: 10) {
+                infoRow(title: String(localized: "型号"), value: store.model.isEmpty ? String(localized: "未知") : "\(store.displayName)（\(store.model)）")
+                SettingsDivider()
+                infoRow(title: String(localized: "连接"), value: connectionText)
+                SettingsDivider()
+                infoRow(title: String(localized: "状态"), value: stateText)
+                if let notice = store.profileResolutionNotice {
+                    SettingsDivider()
+                    infoRow(title: String(localized: "规格解析"), value: notice, isWarning: true)
+                }
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: MiBarDesign.Palette.info)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(MiBarDesign.Palette.info.opacity(0.15), lineWidth: 0.8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 
@@ -193,48 +186,44 @@ struct DiagnosticsView: View {
     // MARK: - Requests
 
     private var requestsCard: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(MiBarDesign.Palette.info.opacity(0.13))
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(MiBarDesign.Palette.info)
-                }
-                .frame(width: 24, height: 24)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
                 Text(String(localized: "最近 miIO 请求"))
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(.secondary)
                 Spacer()
                 Text(String(localized: "\(entries.count) 条"))
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(.tertiary)
+                    .font(.system(size: 11))
+                    .foregroundStyle(.secondary)
             }
+            .padding(.horizontal, 4)
 
-            if entries.isEmpty {
-                Text(String(localized: "暂无请求记录"))
-                    .font(.system(size: 11.5))
-                    .foregroundStyle(.tertiary)
-                    .padding(.vertical, 6)
-            } else {
-                ForEach(entries) { entry in
-                    entryRow(entry)
+            VStack(alignment: .leading, spacing: 10) {
+                if entries.isEmpty {
+                    Text(String(localized: "暂无请求记录"))
+                        .font(.system(size: 12))
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 6)
+                } else {
+                    ForEach(Array(entries.enumerated()), id: \.offset) { index, entry in
+                        if index > 0 {
+                            SettingsDivider()
+                        }
+                        entryRow(entry)
+                    }
+                    SettingsDivider()
+                    Text(String(localized: "仅记录方法、siid/piid、耗时与错误码，不包含 Token。"))
+                        .font(.system(size: 10.5))
+                        .foregroundStyle(.secondary)
+                        .padding(.top, 2)
                 }
-                Text(String(localized: "仅记录方法、siid/piid、耗时与错误码，不包含 Token。"))
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
-                    .padding(.top, 2)
             }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: MiBarDesign.Palette.info)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(MiBarDesign.Palette.info.opacity(0.15), lineWidth: 0.8)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 

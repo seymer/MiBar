@@ -67,7 +67,6 @@ struct ThermometerDashboardView: View {
         let reading = thermometerStore.reading(for: device)
         let tileID = "hero-therm-\(device.normalizedMAC)"
         let isHovered = hoveredTileID == tileID
-        let accent = temperatureAccent(for: reading?.temperature)
 
         return Button {
             thermometerStore.beginEditing(device: device)
@@ -88,7 +87,7 @@ struct ThermometerDashboardView: View {
                     }
                     .padding(.horizontal, 6.5)
                     .padding(.vertical, 2.5)
-                    .background(Capsule().fill(Color.cyan.opacity(0.14)))
+                    .background(Capsule().fill(Color.primary.opacity(0.06)))
 
                     Spacer(minLength: 4)
 
@@ -165,26 +164,13 @@ struct ThermometerDashboardView: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background {
-                homeViewTileBackground(
-                    tint: accent,
-                    tintOpacity: reading != nil ? (isHovered ? 0.16 : 0.11) : 0.04,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
-            }
-            .overlay {
-                homeViewTileBorder(
-                    tint: reading != nil ? accent : nil,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
+                PanelCardBackground(cornerRadius: 16, isHovered: isHovered)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .scaleEffect(isHovered ? 1.008 : 1.0)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) {
+            withAnimation(.easeOut(duration: 0.14)) {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
@@ -214,15 +200,10 @@ struct ThermometerDashboardView: View {
                         Circle()
                             .fill(
                                 isOn
-                                    ? lightTintColor.opacity(0.28)
-                                    : Color.primary.opacity(0.08)
+                                    ? lightTintColor.opacity(0.18)
+                                    : Color.primary.opacity(0.07)
                             )
                             .frame(width: 34, height: 34)
-                            .shadow(
-                                color: isOn ? lightTintColor.opacity(0.45) : .clear,
-                                radius: 8,
-                                y: 2
-                            )
 
                         Image(systemName: isOn ? "lightbulb.fill" : "lightbulb")
                             .font(.system(size: 16, weight: .semibold))
@@ -270,26 +251,13 @@ struct ThermometerDashboardView: View {
             .padding(.vertical, 10)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .background {
-                homeViewTileBackground(
-                    tint: isOn ? lightTintColor : nil,
-                    tintOpacity: isOn ? (isHovered ? 0.22 : 0.16) : 0.04,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
-            }
-            .overlay {
-                homeViewTileBorder(
-                    tint: isOn ? lightTintColor : nil,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
+                PanelCardBackground(cornerRadius: 16, isHovered: isHovered)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .scaleEffect(isHovered ? 1.015 : 1.0)
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) {
+            withAnimation(.easeOut(duration: 0.14)) {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
@@ -315,9 +283,8 @@ struct ThermometerDashboardView: View {
             HStack(spacing: 12) {
                 ZStack {
                     Circle()
-                        .fill(isOn ? lightTintColor.opacity(0.26) : Color.primary.opacity(0.08))
+                        .fill(isOn ? lightTintColor.opacity(0.18) : Color.primary.opacity(0.07))
                         .frame(width: 38, height: 38)
-                        .shadow(color: isOn ? lightTintColor.opacity(0.4) : .clear, radius: 8, y: 2)
 
                     Image(systemName: isOn ? "lightbulb.fill" : "lightbulb")
                         .font(.system(size: 18, weight: .semibold))
@@ -358,25 +325,13 @@ struct ThermometerDashboardView: View {
             .padding(.vertical, 11)
             .frame(maxWidth: .infinity)
             .background {
-                homeViewTileBackground(
-                    tint: isOn ? lightTintColor : nil,
-                    tintOpacity: isOn ? (isHovered ? 0.20 : 0.14) : 0.04,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
-            }
-            .overlay {
-                homeViewTileBorder(
-                    tint: isOn ? lightTintColor : nil,
-                    isHovered: isHovered,
-                    cornerRadius: 16
-                )
+                PanelCardBackground(cornerRadius: 16, isHovered: isHovered)
             }
             .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.spring(response: 0.22, dampingFraction: 0.82)) {
+            withAnimation(.easeOut(duration: 0.14)) {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
         }
@@ -431,19 +386,7 @@ struct ThermometerDashboardView: View {
             .padding(.horizontal, 10)
             .padding(.vertical, 7)
             .background {
-                homeViewTileBackground(
-                    tint: nil,
-                    tintOpacity: 0.04,
-                    isHovered: isHovered,
-                    cornerRadius: 11
-                )
-            }
-            .overlay {
-                homeViewTileBorder(
-                    tint: nil,
-                    isHovered: isHovered,
-                    cornerRadius: 11
-                )
+                PanelCardBackground(cornerRadius: 11, isHovered: isHovered)
             }
             .contentShape(RoundedRectangle(cornerRadius: 11, style: .continuous))
         }
@@ -462,87 +405,10 @@ struct ThermometerDashboardView: View {
         return center.isRegistered ? " / \(center.shortcut.displayString)" : ""
     }
 
-    // MARK: - Helpers & HomeView Glass Material
+    // MARK: - Helpers
 
     private func formattedHeroTemperature(_ value: Double?) -> String {
         guard let value else { return "--.-" }
         return String(format: "%.1f", value)
-    }
-
-    private func temperatureAccent(for temp: Double?) -> Color {
-        guard let temp else { return .teal }
-        if temp < 18 {
-            return .cyan
-        } else if temp <= 26 {
-            return .teal
-        } else {
-            return .orange
-        }
-    }
-
-    private func homeViewTileBackground(
-        tint: Color?,
-        tintOpacity: Double,
-        isHovered: Bool,
-        cornerRadius: CGFloat
-    ) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .fill(.ultraThinMaterial)
-            .overlay {
-                if let tint {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(
-                            LinearGradient(
-                                colors: [
-                                    tint.opacity(tintOpacity),
-                                    tint.opacity(tintOpacity * 0.35)
-                                ],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            )
-                        )
-                } else {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .fill(Color.primary.opacity(isHovered ? 0.07 : 0.035))
-                }
-            }
-            .overlay {
-                // HomeView 顶部液态玻璃高光反光
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(
-                        LinearGradient(
-                            colors: [
-                                Color.white.opacity(isHovered ? 0.24 : 0.16),
-                                Color.clear
-                            ],
-                            startPoint: .top,
-                            endPoint: .center
-                        )
-                    )
-            }
-    }
-
-    private func homeViewTileBorder(
-        tint: Color?,
-        isHovered: Bool,
-        cornerRadius: CGFloat
-    ) -> some View {
-        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-            .strokeBorder(
-                LinearGradient(
-                    colors: tint != nil
-                        ? [
-                            tint!.opacity(isHovered ? 0.55 : 0.38),
-                            tint!.opacity(isHovered ? 0.22 : 0.12)
-                        ]
-                        : [
-                            Color.primary.opacity(isHovered ? 0.22 : 0.13),
-                            Color.primary.opacity(isHovered ? 0.08 : 0.04)
-                        ],
-                    startPoint: .topLeading,
-                    endPoint: .bottomTrailing
-                ),
-                lineWidth: 0.9
-            )
     }
 }

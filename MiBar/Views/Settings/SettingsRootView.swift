@@ -5,28 +5,36 @@ import SwiftUI
 enum SettingsMetrics {
     static let pagePadding: CGFloat = 24
     static let sectionSpacing: CGFloat = 18
-    static let cardPadding: CGFloat = 16
-    static let cardSpacing: CGFloat = 12
+    static let cardPadding: CGFloat = 14
+    static let cardSpacing: CGFloat = 10
     static let rowSpacing: CGFloat = 10
-    static let maxContentWidth: CGFloat = 680
+    static let maxContentWidth: CGFloat = 760
 }
 
-/// 设置窗口根视图：左侧分页侧边栏 + 右侧内容区。
+/// 设置窗口根视图：左侧半透明侧边栏 + 右侧中性内容区，对齐 macOS 26 系统设置配色。
 struct SettingsRootView: View {
     @Bindable var manager: LampManager
     @Bindable var thermometerStore: ThermometerStore
     @State private var router = SettingsRouter.shared
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        HStack(spacing: 0) {
-            sidebar
-                .frame(width: 200)
-            Divider()
-            detail
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        ZStack {
+            MiBarDesign.SettingsTheme.windowBackground(colorScheme)
+
+            HStack(spacing: 0) {
+                sidebar
+                    .frame(width: 210)
+
+                detail
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .background {
+                        Rectangle().fill(MiBarDesign.SettingsTheme.mainFill(colorScheme))
+                    }
+            }
         }
-        .frame(minWidth: 780, minHeight: 540)
-        .background(Color(nsColor: .windowBackgroundColor))
+        .frame(minWidth: 820, minHeight: 600)
+        .ignoresSafeArea(.container, edges: .top)
         .overlay(alignment: .bottom) {
             if let activity = bottomActivityText {
                 HStack(spacing: 9) {
@@ -80,24 +88,27 @@ struct SettingsRootView: View {
     }
 
     private var sidebar: some View {
-        VStack(alignment: .leading, spacing: 3) {
+        VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(.orange)
+                    .foregroundStyle(Color(red: 0.96, green: 0.62, blue: 0.04))
                 Text("MiBar")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(.primary)
                 Spacer()
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 16)
+            .padding(.horizontal, 8)
+            .padding(.top, 48)
             .padding(.bottom, 12)
 
             ForEach(Array(SettingsTab.allCases.enumerated()), id: \.element.id) { index, tab in
                 if index == 2 || index == 5 {
-                    Divider()
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 4)
+                    Rectangle()
+                        .fill(MiBarDesign.SettingsTheme.border(colorScheme))
+                        .frame(height: 0.5)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 6)
                 }
                 SettingsSidebarItem(
                     tab: tab,
@@ -111,12 +122,22 @@ struct SettingsRootView: View {
             Spacer()
 
             Text(String(localized: "版本 \(appVersion)"))
-                .font(.system(size: 10.5))
-                .foregroundStyle(.tertiary)
-                .padding(.horizontal, 16)
+                .font(.system(size: 12))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 10)
                 .padding(.bottom, 14)
         }
-        .background(Color.primary.opacity(0.025))
+        .background {
+            ZStack {
+                Rectangle().fill(.ultraThinMaterial)
+                Rectangle().fill(MiBarDesign.SettingsTheme.sidebarFill(colorScheme))
+            }
+        }
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(MiBarDesign.SettingsTheme.border(colorScheme))
+                .frame(width: 0.5)
+        }
     }
 
     private var appVersion: String {
@@ -130,6 +151,10 @@ struct SettingsRootView: View {
             GeneralSettingsView()
         case .appearance:
             SettingsPageContainer {
+                SettingsPageHeader(
+                    title: String(localized: "菜单栏与外观"),
+                    subtitle: String(localized: "菜单栏图标、摘要显示与同步偏好")
+                )
                 MenuBarPreferencesView(
                     thermometerStore: thermometerStore,
                     preferencesStore: .shared,
@@ -151,44 +176,42 @@ struct SettingsRootView: View {
     }
 }
 
-/// 侧边栏分页按钮（带悬停反馈）。
+/// 侧边栏分页按钮：系统 SF Symbol 图标 + 实心蓝色胶囊选中态。
 private struct SettingsSidebarItem: View {
     let tab: SettingsTab
     let isSelected: Bool
     let action: () -> Void
 
     @State private var isHovered = false
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         Button(action: action) {
             HStack(spacing: 9) {
-                if isSelected {
-                    RoundedRectangle(cornerRadius: 2, style: .continuous)
-                        .fill(Color.accentColor)
-                        .frame(width: 3, height: 16)
-                        .padding(.leading, -6)
-                        .padding(.trailing, -3)
-                }
                 Image(systemName: tab.icon)
-                    .font(.system(size: 12.5, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .frame(width: 18)
-                    .foregroundStyle(isSelected ? Color.accentColor : .secondary)
+                    .foregroundStyle(isSelected ? Color.white : Color.secondary)
+
                 Text(tab.title)
-                    .font(.system(size: 12.5, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .foregroundStyle(isSelected ? Color.white : Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 9)
-            .frame(height: 32)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
             .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
                     .fill(
                         isSelected
-                            ? Color.accentColor.opacity(0.14)
+                            ? MiBarDesign.SettingsTheme.accent(colorScheme)
                             : (isHovered ? Color.primary.opacity(0.055) : Color.clear)
                     )
             }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
         }
         .buttonStyle(.plain)
         .onHover { hovering in
@@ -210,12 +233,14 @@ struct SettingsPageContainer<Content: View>: View {
             }
             .frame(maxWidth: SettingsMetrics.maxContentWidth, alignment: .leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(SettingsMetrics.pagePadding)
+            .padding(.horizontal, 32)
+            .padding(.top, 24)
+            .padding(.bottom, 32)
         }
     }
 }
 
-/// 设置页通用卡片容器。
+/// 设置页通用分组容器：分组标题在卡片外，卡片本体是中性半透明列表。
 struct SettingsCard<Content: View>: View {
     let title: String
     let icon: String
@@ -223,37 +248,21 @@ struct SettingsCard<Content: View>: View {
     @ViewBuilder var content: Content
 
     var body: some View {
-        VStack(alignment: .leading, spacing: SettingsMetrics.cardSpacing) {
-            HStack(spacing: 8) {
-                ZStack {
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(accent.opacity(0.13))
-                    Image(systemName: icon)
-                        .font(.system(size: 12, weight: .semibold))
-                        .foregroundStyle(accent)
-                }
-                .frame(width: 24, height: 24)
-                Text(title)
-                    .font(.system(size: 12.5, weight: .semibold))
-                    .foregroundStyle(.primary)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 4)
+
+            VStack(alignment: .leading, spacing: SettingsMetrics.cardSpacing) {
+                content
             }
-            content
-        }
-        .padding(SettingsMetrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background {
-            SettingsCardBackground(tint: accent)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: MiBarDesign.Radius.large, style: .continuous)
-                .strokeBorder(
-                    LinearGradient(
-                        colors: [accent.opacity(0.16), Color.primary.opacity(0.06)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    ),
-                    lineWidth: 0.8
-                )
+            .padding(.horizontal, SettingsMetrics.cardPadding)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                SettingsCardBackground()
+            }
         }
     }
 }
@@ -288,13 +297,13 @@ struct SettingsPageHeader<Actions: View>: View {
                 .buttonStyle(.plain)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 17, weight: .semibold))
+                    .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(.primary)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 11.5))
+                        .font(.system(size: 13))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
