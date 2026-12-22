@@ -173,6 +173,66 @@ nonisolated struct LampCollection: Codable, Equatable, Sendable {
         groups[index].lampIDs = lampIDs.filter { id in lamps.contains(where: { $0.id == id }) }
     }
 
+    /// 规范化分组：清理失效成员、合并同名分组，并合并历史遗留的重复「全部台灯」默认分组。
+    /// 返回是否发生变更。
+    @discardableResult
+    mutating func normalizeGroups(defaultGroupName: String) -> Bool {
+        var changed = false
+        let validIDs = Set(lamps.map(\.id))
+
+        for index in groups.indices {
+            var seen = Set<UUID>()
+            let filtered = groups[index].lampIDs.filter { validIDs.contains($0) && seen.insert($0).inserted }
+            if filtered != groups[index].lampIDs {
+                groups[index].lampIDs = filtered
+                changed = true
+            }
+        }
+
+        let legacyDefaultNames: Set<String> = ["全部台灯", "All Lamps"]
+        let defaultNames = legacyDefaultNames.union([defaultGroupName])
+        if !validIDs.isEmpty {
+            let defaultIndices = groups.indices.filter { index in
+                defaultNames.contains(groups[index].name) && Set(groups[index].lampIDs) == validIDs
+            }
+            if defaultIndices.count > 1 {
+                let keeperIndex = defaultIndices.first(where: { groups[$0].name == defaultGroupName }) ?? defaultIndices[0]
+                let keeperID = groups[keeperIndex].id
+                for index in defaultIndices.reversed() where groups[index].id != keeperID {
+                    groups.remove(at: index)
+                    changed = true
+                }
+                if let index = groups.firstIndex(where: { $0.id == keeperID }), groups[index].name != defaultGroupName {
+                    groups[index].name = defaultGroupName
+                    changed = true
+                }
+            } else if defaultIndices.count == 1 {
+                let index = defaultIndices[0]
+                if groups[index].name != defaultGroupName {
+                    groups[index].name = defaultGroupName
+                    changed = true
+                }
+            }
+        }
+
+        var seenNames: [String: Int] = [:]
+        var merged: [LampGroup] = []
+        for group in groups {
+            let key = group.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+            if let existing = seenNames[key] {
+                for id in group.lampIDs where !merged[existing].lampIDs.contains(id) {
+                    merged[existing].lampIDs.append(id)
+                }
+                changed = true
+            } else {
+                seenNames[key] = merged.count
+                merged.append(group)
+            }
+        }
+        groups = merged
+        return changed
+    }
+
     mutating func ensureValidSelection() {
         if let selectedLampID, lamps.contains(where: { $0.id == selectedLampID }) { return }
         selectedLampID = lamps.first?.id

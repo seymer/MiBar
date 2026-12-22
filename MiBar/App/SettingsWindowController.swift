@@ -117,6 +117,14 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
             newWindow.delegate = self
             newWindow.center()
             newWindow.setFrameAutosaveName("MiBarSettingsWindow")
+            // fullSizeContentView 会让系统信号灯比标准窗口略偏左上；整体右移 6pt、下移 6pt。
+            for type in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] {
+                guard let button = newWindow.standardWindowButton(type) else { continue }
+                var frame = button.frame
+                frame.origin.x += 6
+                frame.origin.y -= 6
+                button.frame = frame
+            }
             window = newWindow
         }
         // MiBar 是 LSUIElement accessory app；临时提升为 regular 才能让设置窗口真正前置并获得焦点。
@@ -126,6 +134,13 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        // accessory → regular 的切换在部分场景（从菜单栏弹窗里点击设置）不会立即生效，
+        // 导致窗口被压在其他 App 后面；立即 + 下一轮各前置一次，保证窗口真正来到最前面。
+        window?.orderFrontRegardless()
+        DispatchQueue.main.async { [weak self] in
+            NSApp.activate(ignoringOtherApps: true)
+            self?.window?.makeKeyAndOrderFront(nil)
+        }
     }
 
     func windowWillClose(_ notification: Notification) {

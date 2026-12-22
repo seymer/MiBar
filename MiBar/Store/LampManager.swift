@@ -24,6 +24,9 @@ final class LampManager {
     /// 米家扫码登录状态（供添加台灯/温湿度计共用）。
     let cloudImport = CloudImportStore()
 
+    /// 本地专注模式（专注/休息计时与灯光联动）。
+    let focusMode = FocusModeStore()
+
     private(set) var collection: LampCollection
     private(set) var lamps: [LightStore]
 
@@ -79,6 +82,10 @@ final class LampManager {
             }
         }
         loaded.ensureValidSelection()
+        if loaded.normalizeGroups(defaultGroupName: groupName) {
+            LocalConfigStore.saveLampCollection(loaded)
+            managerLogger.info("🧹 [LampManager] 已清理失效或重复的分组")
+        }
         collection = loaded
         lamps = loaded.lamps.map { config in
             LightStore(lamp: config, token: LocalConfigStore.readToken(for: config.id) ?? "")
@@ -86,6 +93,7 @@ final class LampManager {
         for store in lamps {
             wire(store)
         }
+        focusMode.attach(manager: self)
     }
 
     private func wire(_ store: LightStore) {
@@ -228,6 +236,7 @@ final class LampManager {
     /// 移除台灯及其独立 Token，并从所有分组中剔除。
     func removeLamp(id: UUID) {
         guard let index = lamps.firstIndex(where: { $0.lampID == id }) else { return }
+        focusMode.handleLampRemoved(id)
         let store = lamps.remove(at: index)
         store.stopBackgroundSync()
         store.removeLightDevice()

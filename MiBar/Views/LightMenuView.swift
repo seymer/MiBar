@@ -1,15 +1,13 @@
 import AppKit
 import SwiftUI
 
-/// 菜单栏弹窗主视图：轻量快捷控制当前台灯、温湿度摘要与分组快捷开关；复杂设置统一进入独立设置窗口。
+/// 菜单栏弹窗主视图：以台灯为核心，设备卡合并身份/状态/开关，场景在微调之前，温湿度降为次要信息；复杂设置统一进入独立设置窗口。
 struct LightMenuView: View {
     @Bindable var manager: LampManager
     @Bindable var thermometerStore: ThermometerStore
     @State private var isShowingAbout = false
-    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// 构建菜单栏弹窗：macOS 26+ 用系统原生毛玻璃窗口承载内容。
     var body: some View {
         Group {
             if #available(macOS 26.0, *) {
@@ -25,7 +23,6 @@ struct LightMenuView: View {
         }
     }
 
-    /// 紧凑原生菜单基底，支持自动根据内容收缩高度。
     private var menuBase: some View {
         VStack(spacing: 0) {
             if let store = manager.selectedLamp, store.isConfigured {
@@ -34,9 +31,9 @@ struct LightMenuView: View {
                 onboardingView
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.top, 16)
-        .padding(.bottom, 12)
+        .padding(.horizontal, 14)
+        .padding(.top, 10)
+        .padding(.bottom, 10)
         .frame(width: MenuBarWindowSizing.menuWidth)
         .fixedSize(horizontal: false, vertical: true)
         .overlay {
@@ -47,9 +44,6 @@ struct LightMenuView: View {
         }
         .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: isShowingAbout)
         .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLampID)
-        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.lamps.count)
-        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLamp?.state.isOn)
-        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.groupCommandActivity?.id)
         .background {
             GeometryReader { proxy in
                 Color.clear
@@ -70,16 +64,13 @@ struct LightMenuView: View {
                 .foregroundStyle(.orange)
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(Color.orange.opacity(0.12)))
-                .overlay {
-                    Circle().strokeBorder(Color.orange.opacity(0.18), lineWidth: 0.8)
-                }
 
             Text(String(localized: "尚未添加台灯"))
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
             Text(String(localized: "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。"))
-                .font(.system(size: 10.5))
+                .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
@@ -97,250 +88,437 @@ struct LightMenuView: View {
             }
             .padding(.top, 4)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 18)
-        .background {
-            PanelCardBackground(cornerRadius: 16)
-        }
+        .padding(.horizontal, 2)
+        .padding(.vertical, 16)
     }
 
-    // MARK: - Main Control View
+    // MARK: - Main Control
 
     private func mainControlView(store: LightStore) -> some View {
-        VStack(spacing: 12) {
-            if manager.lamps.count > 1 || !manager.groups.isEmpty {
-                switcherBar
+        VStack(spacing: 0) {
+            if manager.lamps.count > 1 {
+                lampSwitcherBar
+                    .padding(.bottom, 8)
             }
 
-            // MARK: - Minimal Status Header
-            LightMenuHeaderView(store: store)
+            deviceCard(store: store)
 
-            statusPill(store: store)
+            if !otherLampsOn.isEmpty {
+                otherLampsHint
+                    .padding(.top, 6)
+            }
 
-            if store.isDeviceOffline && !store.isWorking {
+            if hasActiveStatus(store: store) {
+                activeStatusLine(store: store)
+                    .padding(.top, 6)
+            }
+
+            if !store.isConnected {
                 offlineBanner(store: store)
+                    .padding(.top, 8)
             }
 
             if !manager.groups.isEmpty {
-                groupQuickStrip
+                groupPowerRow
+                    .padding(.top, 8)
             }
 
-            // MARK: - HomeView Bento Hero Grid (Thermometer + Light Power)
-            ThermometerDashboardView(store: store, thermometerStore: thermometerStore)
+            if !store.profile.sceneOptions.isEmpty {
+                sceneSection(store: store)
+                    .padding(.top, 12)
+            }
 
-            // MARK: - Lighting Sliders Glass Card
-            lightingControlCard(store: store)
+            slidersCard(store: store)
+                .padding(.top, 12)
 
-            // MARK: - HomeView Squircle Mode Tiles
-            LightMenuModesSection(store: store)
+            if hasThermometerReading {
+                thermometerCard
+                    .padding(.top, 10)
+            }
 
-            // MARK: - Compact Utility Bar Footer
-            LightMenuFooterView(
-                store: store,
-                onOpenSettings: { SettingsWindowController.shared.show(tab: .general) },
-                isShowingAbout: $isShowingAbout
-            )
-            .padding(.top, 2)
+            panelDivider
+                .padding(.top, 10)
+
+            footerBar(store: store)
+                .padding(.top, 6)
         }
     }
 
-    // MARK: - Lamp Switcher
+    private var panelDivider: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: 0.5)
+    }
 
-    private var switcherBar: some View {
-        HStack(spacing: 6) {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 2) {
-                    ForEach(manager.lamps, id: \.lampID) { lamp in
-                        let isSelected = lamp.lampID == manager.selectedLampID
-                        Button {
-                            manager.selectLamp(lamp.lampID)
-                        } label: {
-                            HStack(spacing: 4) {
-                                Circle()
-                                    .fill(lamp.isConfigured
-                                        ? (lamp.state.isOn ? Color.orange : Color.secondary.opacity(0.45))
-                                        : Color.orange.opacity(0.35))
-                                    .frame(width: 5, height: 5)
-                                Text(lamp.displayName)
-                                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .regular))
-                                    .foregroundStyle(isSelected ? .primary : .secondary)
-                                    .lineLimit(1)
-                            }
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background {
-                                if isSelected {
-                                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                                        .fill(MiBarDesign.SettingsTheme.controlThumb(colorScheme))
-                                        .shadow(color: Color.black.opacity(0.18), radius: 1, y: 1)
-                                }
-                            }
-                            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        }
-                        .buttonStyle(.plain)
-                        .help(lamp.isConfigured ? lamp.displayName : String(localized: "\(lamp.displayName)（未配置）"))
-                    }
-                }
-                .padding(2)
-                .background {
-                    RoundedRectangle(cornerRadius: 8, style: .continuous)
-                        .fill(colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12))
-                }
-            }
+    private var cardDivider: some View {
+        Rectangle()
+            .fill(Color(nsColor: .separatorColor))
+            .frame(height: 0.5)
+    }
 
+    // MARK: - Device Card (whole card toggles power; toggle on the right mirrors state)
+
+    private func deviceCard(store: LightStore) -> some View {
+        HStack(spacing: 10) {
             Button {
-                SettingsWindowController.shared.show(tab: .lamps)
+                guard store.isConfigured, !store.isWorking else { return }
+                Task { await store.setPower(!store.state.isOn) }
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .frame(width: 24, height: 24)
-                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.05)))
-            }
-            .buttonStyle(.plain)
-            .help(String(localized: "管理台灯与分组"))
-        }
-    }
+                HStack(spacing: 10) {
+                    ZStack {
+                        Circle()
+                            .fill(store.state.isOn ? Color.orange.opacity(0.16) : Color.primary.opacity(0.07))
+                            .frame(width: 38, height: 38)
+                        Image(systemName: store.state.isOn ? "lightbulb.fill" : "lightbulb")
+                            .font(.system(size: 17, weight: .semibold))
+                            .foregroundStyle(store.state.isOn ? Color.orange : Color.secondary)
+                    }
 
-    // MARK: - Group Quick Strip
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(store.displayName)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(.primary)
+                            .lineLimit(1)
 
-    private var groupQuickStrip: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(manager.groups) { group in
-                    let members = manager.lamps(in: group).filter(\.isConfigured)
-                    let anyOn = members.contains(where: { $0.state.isOn })
-                    Button {
-                        Task { await manager.applyGroupCommand(.power(!anyOn), to: group.id) }
-                    } label: {
                         HStack(spacing: 4) {
-                            Image(systemName: "square.stack.3d.up.fill")
-                                .font(.system(size: 9.5, weight: .semibold))
-                                .foregroundStyle(anyOn ? .orange : .secondary)
-                            Text(group.name)
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                            Text("\(members.count)")
-                                .font(.system(size: 9, weight: .medium))
+                            Circle()
+                                .fill(store.isConnected ? Color.green : Color.orange)
+                                .frame(width: 5, height: 5)
+                            Text(statusSummary(store: store))
+                                .font(.system(size: 10.5, weight: .medium))
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
+                                .lineLimit(1)
                         }
-                        .padding(.horizontal, 9)
-                        .padding(.vertical, 5)
-                        .background {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .fill(Color.primary.opacity(anyOn ? 0.07 : 0.04))
-                        }
-                        .overlay {
-                            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                                .strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.75)
-                        }
-                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
-                    .buttonStyle(.plain)
-                    .disabled(members.isEmpty)
-                    .help(anyOn
-                        ? String(localized: "关闭 \(group.name) 内全部台灯")
-                        : String(localized: "开启 \(group.name) 内全部台灯"))
+
+                    Spacer(minLength: 4)
                 }
+                .padding(.leading, 12)
+                .padding(.vertical, 10)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(String(localized: "点击切换台灯开关"))
+            .accessibilityLabel(store.displayName + " · " + statusSummary(store: store))
+            .accessibilityHint(String(localized: "点击切换台灯开关"))
+
+            LampPowerToggle(store: store)
+                .padding(.trailing, 12)
+                .padding(.vertical, 10)
+        }
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+        }
+    }
+
+    // MARK: - Lamp Switcher Bar (all lamps with status dots)
+
+    private var lampSwitcherBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 6) {
+                ForEach(manager.lamps, id: \.lampID) { lamp in
+                    lampSegment(lamp)
+                }
+            }
+            .padding(.vertical, 1)
+        }
+    }
+
+    private func lampSegment(_ lamp: LightStore) -> some View {
+        let isSelected = lamp.lampID == manager.selectedLampID
+        let dotColor: Color = {
+            if !lamp.isConfigured { return Color.secondary.opacity(0.35) }
+            if !lamp.isConnected { return Color.red.opacity(0.8) }
+            return lamp.state.isOn ? Color.orange : Color.secondary.opacity(0.5)
+        }()
+        let stateText: String = {
+            if !lamp.isConfigured { return String(localized: "未配置") }
+            if !lamp.isConnected { return String(localized: "离线") }
+            return lamp.state.isOn ? String(localized: "已开") : String(localized: "已关闭")
+        }()
+        let helpText = lamp.displayName + " · " + stateText
+
+        return Button {
+            manager.selectLamp(lamp.lampID)
+        } label: {
+            HStack(spacing: 5) {
+                Circle()
+                    .fill(dotColor)
+                    .frame(width: 6, height: 6)
+                Text(lamp.displayName)
+                    .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+            }
+            .padding(.horizontal, 9)
+            .frame(height: 26)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? Color.orange.opacity(0.14) : Color.primary.opacity(0.045))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Color.orange.opacity(0.45) : Color.primary.opacity(0.07),
+                        lineWidth: isSelected ? 1 : 0.8
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(helpText)
+        .accessibilityLabel(helpText)
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    // MARK: - Other Lamps On Hint
+
+    private var otherLampsOn: [LightStore] {
+        manager.lamps.filter { lamp in
+            lamp.lampID != manager.selectedLampID && lamp.isConfigured && lamp.state.isOn
+        }
+    }
+
+    private var otherLampsHint: some View {
+        let others = otherLampsOn
+        let next = others.first
+        let summary = otherLampsSummary(others)
+        return Button {
+            if let next { manager.selectLamp(next.lampID) }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "lightbulb.fill")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(.orange)
+                Text(summary)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                Text(String(localized: "切换"))
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.orange)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 8, weight: .semibold))
+                    .foregroundStyle(.orange.opacity(0.8))
+            }
+            .padding(.horizontal, 10)
+            .frame(height: 26)
+            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(Color.orange.opacity(0.22), lineWidth: 0.8)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .help(next.map { String(localized: "切换到 \($0.displayName)") } ?? summary)
+        .accessibilityLabel(summary)
+        .accessibilityHint(String(localized: "切换到下一盏开着的台灯"))
+    }
+
+    private func otherLampsSummary(_ others: [LightStore]) -> String {
+        let countText = String(localized: "还有 \(others.count) 盏灯开着")
+        let names = others.prefix(2).map(\.displayName).joined(separator: "、")
+        if others.count <= 2 {
+            return countText + " · " + names
+        }
+        return countText + " · " + names + "…"
+    }
+
+    private func statusSummary(store: LightStore) -> String {
+        guard store.isConnected else { return String(localized: "离线") }
+        guard store.state.isOn else { return String(localized: "已关闭") }
+        return String(localized: "已开") + " · \(store.state.brightness)% · \(store.state.colorTemperature)K"
+    }
+
+    private func hasActiveStatus(store: LightStore) -> Bool {
+        manager.groupCommandActivity != nil || store.state.delayEnabled
+    }
+
+    // MARK: - Active Status (only when something is happening)
+
+    @ViewBuilder
+    private func activeStatusLine(store: LightStore) -> some View {
+        if let activity = manager.groupCommandActivity {
+            HStack(spacing: 6) {
+                ProgressView().controlSize(.mini).scaleEffect(0.7)
+                Text(String(localized: "分组执行中 · \(activity.groupName)"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
+                Text("\(activity.completed)/\(activity.total)")
+                    .font(.system(size: 10, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+        } else if store.state.delayEnabled {
+            HStack(spacing: 6) {
+                Image(systemName: "timer")
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.orange)
+                Text(String(localized: "延时剩余 \(max(store.state.delayRemainMinutes, 0)) 分钟"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                Spacer(minLength: 4)
             }
         }
     }
 
-    // MARK: - Offline Banner
+    // MARK: - Offline Banner (only when disconnected)
 
     private func offlineBanner(store: LightStore) -> some View {
         HStack(spacing: 8) {
             Image(systemName: "wifi.slash")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(.orange)
-
-            VStack(alignment: .leading, spacing: 1) {
-                Text(String(localized: "台灯离线，可能 IP 已变化"))
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                Text(String(localized: "可在局域网内自动查找并更新 IP"))
-                    .font(.system(size: 9.5))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-            }
-
+            Text(String(localized: "台灯离线，可能 IP 已变化"))
+                .font(.system(size: 10.5, weight: .medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
             Spacer(minLength: 4)
-
             Button {
                 Task { await store.discoverAndUpdateHost() }
             } label: {
                 HStack(spacing: 4) {
                     if store.isDiscovering {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .scaleEffect(0.7)
+                        ProgressView().controlSize(.mini).scaleEffect(0.7)
                     }
                     Text(store.isDiscovering ? String(localized: "查找中…") : String(localized: "查找设备"))
                         .font(.system(size: 10.5, weight: .medium))
-                        .lineLimit(1)
+                        .foregroundStyle(.orange)
                 }
-                .foregroundStyle(.orange)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(Color.orange.opacity(0.14))
-                }
-                .contentShape(Capsule(style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(store.isDiscovering || store.isWorking)
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 8)
-        .background {
-            PanelCardBackground(cornerRadius: 12)
+    }
+
+    // MARK: - Group Power Row (explicit power action, not tabs)
+
+    private var groupPowerRow: some View {
+        HStack(spacing: 6) {
+            Text(String(localized: "分组"))
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(.tertiary)
+
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(manager.groups) { group in
+                        let members = manager.lamps(in: group).filter(\.isConfigured)
+                        let anyOn = members.contains(where: { $0.state.isOn })
+                        let isRunning = manager.groupCommandActivity?.groupID == group.id
+                        let helpText = anyOn
+                            ? String(localized: "关闭 \(group.name) 内全部台灯")
+                            : String(localized: "开启 \(group.name) 内全部台灯")
+                        Button {
+                            Task { await manager.applyGroupCommand(.power(!anyOn), to: group.id) }
+                        } label: {
+                            HStack(spacing: 4) {
+                                if isRunning {
+                                    ProgressView().controlSize(.mini).scaleEffect(0.6)
+                                } else {
+                                    Image(systemName: "power")
+                                        .font(.system(size: 9, weight: .semibold))
+                                        .foregroundStyle(anyOn ? Color.orange : Color.secondary)
+                                }
+                                Text(group.name)
+                                    .font(.system(size: 10.5, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                            }
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .background {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(Color.primary.opacity(0.05))
+                            }
+                            .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(members.isEmpty || isRunning)
+                        .help(helpText)
+                        .accessibilityLabel(helpText)
+                    }
+                    Spacer(minLength: 0)
+                }
+            }
         }
     }
 
-    // MARK: - Lighting Control Bento Card
+    // MARK: - Scene Section (hidden when the lamp has no modes)
 
-    private func lightingControlCard(store: LightStore) -> some View {
-        VStack(spacing: 14) {
+    private func sceneSection(store: LightStore) -> some View {
+        let modes = store.profile.sceneOptions
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "场景"))
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+
+            LazyVGrid(
+                columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+                alignment: .leading,
+                spacing: 8
+            ) {
+                ForEach(modes) { mode in
+                    let isSelected = store.state.isOn && store.state.mode == mode.id
+                    FlatModeTile(
+                        title: mode.title,
+                        icon: mode.icon,
+                        isSelected: isSelected,
+                        isEnabled: store.isConfigured
+                    ) {
+                        store.selectMode(mode.id)
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Sliders Card
+
+    private func slidersCard(store: LightStore) -> some View {
+        VStack(spacing: 12) {
+            if !store.state.isOn {
+                Text(String(localized: "台灯已关闭，开启后可调节"))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.tertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
             brightnessSection(store: store)
+            cardDivider
             temperatureSection(store: store)
+            cardDivider
+            focusModeRow(store: store)
             if store.supportsDelayOff {
-                SettingsDivider()
+                cardDivider
                 LightDelayOffRow(store: store)
             }
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 12)
-        .background {
-            PanelCardBackground(cornerRadius: 16)
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay {
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
         }
     }
-
-    // MARK: - Brightness Section
 
     private func brightnessSection(store: LightStore) -> some View {
         LightControlCapsuleSlider.brightness(
             value: Binding(
-                get: {
-                    Double(store.state.brightness)
-                },
-                set: {
-                    store.state.brightness = min(max(Int($0.rounded()), 1), 100)
-                }
+                get: { Double(store.state.brightness) },
+                set: { store.state.brightness = min(max(Int($0.rounded()), 1), 100) }
             ),
             systemImage: brightnessIcon(store: store),
             isEnabled: store.state.isOn,
-            onChanged: { newValue in
-                store.scheduleBrightness(Int(newValue.rounded()))
-            }
+            onChanged: { store.scheduleBrightness(Int($0.rounded())) }
         )
         .help(String(localized: "调节亮度（↑ / ↓，每次 5%）"))
     }
-
-    // MARK: - Temperature Section
 
     private func temperatureSection(store: LightStore) -> some View {
         let range = store.colorTemperatureRange
@@ -348,26 +526,18 @@ struct LightMenuView: View {
         let presets = [range.lowerBound, middle, range.upperBound]
         let current = store.state.colorTemperature
         let nearest = presets.min { abs(current - $0) < abs(current - $1) } ?? middle
+
         return VStack(spacing: 6) {
             LightControlCapsuleSlider.colorTemperature(
                 value: Binding(
-                    get: {
-                        Double(store.state.colorTemperature)
-                    },
+                    get: { Double(store.state.colorTemperature) },
                     set: {
-                        store.state.colorTemperature = min(
-                            max(Int($0.rounded()), range.lowerBound),
-                            range.upperBound
-                        )
+                        store.state.colorTemperature = min(max(Int($0.rounded()), range.lowerBound), range.upperBound)
                     }
                 ),
                 range: Double(range.lowerBound)...Double(range.upperBound),
                 isEnabled: store.state.isOn,
-                onChanged: { newValue in
-                    store.scheduleColorTemperature(
-                        Int(newValue.rounded())
-                    )
-                }
+                onChanged: { store.scheduleColorTemperature(Int($0.rounded())) }
             )
             .help(String(localized: "调节色温（← / →，每次 250K）"))
 
@@ -378,168 +548,401 @@ struct LightMenuView: View {
                 Spacer()
                 colorTempPresetLabel(store: store, String(localized: "冷 \(range.upperBound)K"), kelvin: range.upperBound, isNearest: nearest == range.upperBound)
             }
-            .font(.system(size: 9.5))
         }
     }
 
-    private func colorTempPresetLabel(
-        store: LightStore,
-        _ title: String,
-        kelvin: Int,
-        isNearest: Bool
-    ) -> some View {
-        // 始终高亮最接近当前色温的档位，避免出现三档全灰；K 值仍保留预设语义。
-        return Button {
+    private func colorTempPresetLabel(store: LightStore, _ title: String, kelvin: Int, isNearest: Bool) -> some View {
+        Button {
             guard store.state.isOn else { return }
             store.scheduleColorTemperature(kelvin)
         } label: {
             Text(title)
-                .foregroundStyle(isNearest ? .primary : .secondary)
-                .fontWeight(isNearest ? .semibold : .regular)
-                .padding(.horizontal, 4)
-                .padding(.vertical, 1)
-                .background {
-                    Capsule(style: .continuous)
-                        .fill(Color.primary.opacity(isNearest ? 0.08 : 0))
-                }
+                .font(.system(size: 10, weight: isNearest ? .semibold : .regular))
+                .foregroundStyle(isNearest ? Color.primary : Color.secondary)
         }
         .buttonStyle(.plain)
         .disabled(!store.state.isOn)
+        .opacity(store.state.isOn ? 1 : 0.55)
         .help(String(localized: "切换到 \(title)"))
     }
 
-    // MARK: - Unified Status Pill
-
-    private enum MenuStatusItem {
-        case group(name: String, completed: Int, total: Int)
-        case busy(String)
-        case delay(Int)
-
-        var tint: Color {
-            switch self {
-            case .group, .busy: return MiBarDesign.Palette.info
-            case .delay: return MiBarDesign.Palette.warning
-            }
-        }
-
-        var icon: String {
-            switch self {
-            case .group: return "square.stack.3d.up"
-            case .busy: return "arrow.triangle.2.circlepath"
-            case .delay: return "timer"
-            }
-        }
-
-        var title: String {
-            switch self {
-            case .group(let name, _, _): return String(localized: "分组执行中 · \(name)")
-            case .busy(let text): return text
-            case .delay(let minutes): return String(localized: "延时剩余 \(minutes) 分钟")
-            }
-        }
-
-        var detail: String? {
-            switch self {
-            case .group(_, let completed, let total):
-                return String(localized: "\(completed)/\(total) 盏")
-            case .busy:
-                return String(localized: "状态正在更新")
-            case .delay:
-                return String(localized: "到时自动关灯")
-            }
-        }
-
-        var showsSpinner: Bool {
-            switch self {
-            case .group, .busy: return true
-            case .delay: return false
-            }
-        }
-    }
-
-    private func currentStatus(store: LightStore) -> MenuStatusItem? {
-        if let activity = manager.groupCommandActivity {
-            return .group(name: activity.groupName, completed: activity.completed, total: activity.total)
-        }
-        if store.isWorking {
-            return .busy(String(localized: "同步中"))
-        }
-        if store.state.delayEnabled {
-            return .delay(max(store.state.delayRemainMinutes, 0))
-        }
-        return nil
-    }
+    // MARK: - Focus Mode Row (local focus/rest timer with light scenes)
 
     @ViewBuilder
-    private func statusPill(store: LightStore) -> some View {
-        if let status = currentStatus(store: store) {
-            HStack(spacing: 8) {
-                ZStack {
-                    if status.showsSpinner {
-                        ProgressView()
-                            .controlSize(.mini)
-                            .scaleEffect(0.7)
-                    } else {
-                        Image(systemName: status.icon)
-                            .font(.system(size: 11, weight: .semibold))
+    private func focusModeRow(store: LightStore) -> some View {
+        let focus = manager.focusMode
+        if focus.isActive {
+            activeFocusRow(focus: focus, store: store)
+        } else {
+            idleFocusRow(store: store)
+        }
+    }
+
+    private func idleFocusRow(store: LightStore) -> some View {
+        let focus = manager.focusMode
+        let plan = focus.selectedPlan
+        let isEnabled = store.isConfigured && !store.isWorking
+        return HStack(spacing: 8) {
+            Image(systemName: "timer")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 16)
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text(String(localized: "专注模式"))
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(.primary)
+                Text(plan.summary)
+                    .font(.system(size: 9.5))
+                    .foregroundStyle(.tertiary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 4)
+
+            Menu {
+                ForEach(FocusModePolicy.plans) { option in
+                    Button {
+                        focus.selectPlan(option)
+                    } label: {
+                        if option.id == plan.id {
+                            Label(option.durationTitle, systemImage: "checkmark")
+                        } else {
+                            Text(option.durationTitle)
+                        }
                     }
                 }
-                .foregroundStyle(status.tint)
-                .frame(width: 18, height: 18)
-                .background(Circle().fill(status.tint.opacity(0.14)))
+            } label: {
+                HStack(spacing: 3) {
+                    Text(plan.durationTitle)
+                        .font(.system(size: 10.5, weight: .medium))
+                    Image(systemName: "chevron.up.chevron.down")
+                        .font(.system(size: 7.5, weight: .semibold))
+                }
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 7)
+                .frame(height: 22)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            }
+            .menuStyle(.borderlessButton)
+            .menuIndicator(.hidden)
+            .fixedSize()
+            .disabled(!isEnabled)
+            .help(String(localized: "选择专注时长"))
+            .accessibilityLabel(String(localized: "专注时长") + "：" + plan.durationTitle)
+
+            Button {
+                focus.start(lamp: store)
+            } label: {
+                Text(String(localized: "开始"))
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 22)
+                    .background(Color.orange, in: Capsule(style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.5)
+            .help(String(localized: "开始专注：切到专注灯光并倒计时"))
+            .accessibilityLabel(String(localized: "开始专注模式"))
+        }
+    }
+
+    private func activeFocusRow(focus: FocusModeStore, store: LightStore) -> some View {
+        let isFocus = focus.phase == .focus
+        let tint: Color = isFocus ? .orange : .teal
+        let isTarget = focus.targetLampID == store.lampID
+        let plan = focus.selectedPlan
+        return VStack(spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: isFocus ? "timer" : "cup.and.saucer.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(tint)
+                    .frame(width: 16)
 
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(status.title)
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(.primary)
-                        .lineLimit(1)
-                    if let detail = status.detail {
-                        Text(detail)
+                    HStack(spacing: 4) {
+                        Text(isFocus ? String(localized: "专注中") : String(localized: "休息中"))
+                            .font(.system(size: 11.5, weight: .semibold))
+                            .foregroundStyle(.primary)
+                        if focus.isPaused {
+                            Text(String(localized: "已暂停"))
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.orange)
+                        }
+                    }
+                    if isTarget {
+                        Text(plan.summary)
                             .font(.system(size: 9.5))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.tertiary)
                             .lineLimit(1)
+                    } else {
+                        Button {
+                            if let id = focus.targetLampID { manager.selectLamp(id) }
+                        } label: {
+                            Text(focus.displayTargetName + " · " + String(localized: "切换"))
+                                .font(.system(size: 9.5, weight: .medium))
+                                .foregroundStyle(.orange)
+                                .lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .help(String(localized: "切换到 \(focus.displayTargetName)"))
                     }
                 }
 
                 Spacer(minLength: 4)
 
-                if case .group(let name, let completed, let total) = status {
-                    Text("\(completed)/\(total)")
-                        .font(.system(size: 10, weight: .semibold, design: .rounded))
-                        .monospacedDigit()
-                        .foregroundStyle(status.tint)
-                        .help(name)
+                Text(focus.formattedRemaining)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .monospacedDigit()
+                    .foregroundStyle(tint)
+
+                focusIconButton(
+                    icon: focus.isPaused ? "play.fill" : "pause.fill",
+                    help: focus.isPaused ? String(localized: "继续专注") : String(localized: "暂停专注")
+                ) {
+                    focus.togglePause()
+                }
+                focusIconButton(icon: "stop.fill", help: String(localized: "停止专注模式")) {
+                    focus.stop()
                 }
             }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 7)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(.ultraThinMaterial)
-                    .overlay {
-                        Capsule(style: .continuous)
-                            .fill(Color.primary.opacity(0.04))
-                    }
+
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule(style: .continuous)
+                        .fill(Color.primary.opacity(0.07))
+                    Capsule(style: .continuous)
+                        .fill(tint.opacity(0.8))
+                        .frame(width: max(0, proxy.size.width * focus.progress))
+                }
             }
-            .overlay {
-                Capsule(style: .continuous)
-                    .strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.75)
-            }
-            .transition(.opacity.combined(with: .move(edge: .top)))
-            .accessibilityElement(children: .combine)
+            .frame(height: 3)
         }
+    }
+
+    private func focusIconButton(icon: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon)
+                .font(.system(size: 9, weight: .semibold))
+                .foregroundStyle(.secondary)
+                .frame(width: 22, height: 22)
+                .background(Color.primary.opacity(0.06), in: Circle())
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .accessibilityLabel(help)
+    }
+
+    // MARK: - Thermometer Card (temperature + humidity + battery + freshness)
+
+    private var thermometerDevice: ThermometerDevice? {
+        thermometerStore.devices.filter(\.isValid).first(where: { $0.isPrimary })
+            ?? thermometerStore.devices.filter(\.isValid).first
+    }
+
+    private var hasThermometerReading: Bool {
+        guard let device = thermometerDevice else { return false }
+        return thermometerStore.reading(for: device) != nil
+    }
+
+    @ViewBuilder
+    private var thermometerCard: some View {
+        if let device = thermometerDevice, let reading = thermometerStore.reading(for: device) {
+            Button {
+                thermometerStore.beginEditing(device: device)
+                SettingsWindowController.shared.show(tab: .thermometers, thermometerMAC: device.normalizedMAC)
+            } label: {
+                HStack(spacing: 6) {
+                    Image(systemName: "thermometer.medium")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(.secondary)
+
+                    Text(reading.temperatureString)
+                        .font(.system(size: 13, weight: .semibold, design: .rounded))
+                        .monospacedDigit()
+                        .foregroundStyle(.primary)
+
+                    Text(String(localized: "湿度 \(reading.humidityString)"))
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Capsule(style: .continuous).fill(Color.primary.opacity(0.06)))
+
+                    if let battery = reading.battery {
+                        Text(String(localized: "电量 \(battery)%"))
+                            .font(.system(size: 10, weight: .medium))
+                            .foregroundStyle(battery <= 20 ? Color.orange : Color.secondary)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(Capsule(style: .continuous).fill(battery <= 20 ? Color.orange.opacity(0.12) : Color.primary.opacity(0.06)))
+                    }
+
+                    Spacer(minLength: 2)
+
+                    Text(reading.relativeTimeString)
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(.tertiary)
+                        .lineLimit(1)
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.tertiary)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(Color.primary.opacity(0.10), lineWidth: 1)
+                }
+                .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .help(device.name + " · " + String(localized: "点击查看历史趋势与详情"))
+        }
+    }
+
+    // MARK: - Footer (four equal rounded buttons)
+
+    private func footerBar(store: LightStore) -> some View {
+        HStack(spacing: 8) {
+            footerButton(title: String(localized: "设置"), icon: "gearshape") {
+                SettingsWindowController.shared.show(tab: .general)
+            }
+
+            footerButton(title: String(localized: "刷新"), icon: "arrow.clockwise") {
+                Task { await store.refresh() }
+            }
+
+            footerButton(title: String(localized: "关于"), icon: "info.circle") {
+                isShowingAbout = true
+            }
+
+            footerButton(title: String(localized: "退出"), icon: "power") {
+                NSApp.terminate(nil)
+            }
+        }
+    }
+
+    private func footerButton(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: icon)
+                    .font(.system(size: 12, weight: .medium))
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+            }
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity)
+            .frame(height: 32)
+            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.8)
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: - Helpers
 
     private func brightnessIcon(store: LightStore) -> String {
         switch store.state.brightness {
-        case 0..<25:
-            return "sun.min"
-        case 25..<70:
-            return "sun.max"
-        default:
-            return "sun.max.fill"
+        case 0..<25: return "sun.min"
+        case 25..<70: return "sun.max"
+        default: return "sun.max.fill"
         }
+    }
+}
+
+// MARK: - Power Toggle (local optimistic state, synced back to store)
+
+private struct LampPowerToggle: View {
+    @Bindable var store: LightStore
+    @State private var isOn = false
+    @State private var hasAppeared = false
+
+    var body: some View {
+        Toggle("", isOn: $isOn)
+            .labelsHidden()
+            .toggleStyle(.switch)
+            .controlSize(.small)
+            .tint(.orange)
+            .disabled(!store.isConfigured || store.isWorking)
+            .accessibilityLabel(isOn ? String(localized: "关闭台灯") : String(localized: "开启台灯"))
+            .onAppear {
+                isOn = store.state.isOn
+                hasAppeared = true
+            }
+            .onChange(of: store.state.isOn) { _, newValue in
+                if !store.isWorking {
+                    isOn = newValue
+                }
+            }
+            .onChange(of: isOn) { _, newValue in
+                guard hasAppeared, newValue != store.state.isOn else { return }
+                Task {
+                    await store.setPower(newValue)
+                    isOn = store.state.isOn
+                }
+            }
+    }
+}
+
+// MARK: - Flat Mode Tile (card with clear selected state)
+
+private struct FlatModeTile: View {
+    let title: String
+    let icon: String
+    let isSelected: Bool
+    let isEnabled: Bool
+    let action: () -> Void
+
+    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon)
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(isSelected ? Color.orange : Color.secondary)
+                    .frame(height: 18)
+                Text(title)
+                    .font(.system(size: 10.5, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? Color.primary : Color.secondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 7)
+            .background {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .fill(isSelected ? Color.orange.opacity(0.12) : Color.primary.opacity(isHovered ? 0.07 : 0.04))
+            }
+            .overlay {
+                RoundedRectangle(cornerRadius: 8, style: .continuous)
+                    .strokeBorder(
+                        isSelected ? Color.orange.opacity(0.55) : Color.primary.opacity(0.08),
+                        lineWidth: isSelected ? 1.2 : 0.8
+                    )
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .disabled(!isEnabled)
+        .onHover { hovering in
+            let update = { isHovered = isEnabled && hovering }
+            if reduceMotion { update() } else { withAnimation(.easeOut(duration: 0.12), update) }
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(isSelected ? String(localized: "已选中") : String(localized: "未选中"))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .help(String(localized: "切换到 \(title)"))
     }
 }

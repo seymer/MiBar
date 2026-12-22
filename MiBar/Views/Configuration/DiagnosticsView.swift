@@ -141,7 +141,7 @@ struct DiagnosticsView: View {
         let power = store.state.isOn ? String(localized: "开灯") : String(localized: "关灯")
         let modeText: String
         if let mode = store.state.mode {
-            modeText = store.profile.modes.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
+            modeText = store.profile.sceneOptions.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
         } else {
             modeText = String(localized: "未知")
         }

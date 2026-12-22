@@ -82,7 +82,7 @@ nonisolated enum LampGroupCommandPlanner {
                 let clamped = min(max(value, range.lowerBound), range.upperBound)
                 return LampGroupPlan(lampID: target.lampID, command: .colorTemperature(clamped))
             case .mode(let modeID):
-                guard target.profile.modes.contains(where: { $0.id == modeID }) else { return nil }
+                guard target.profile.sceneOptions.contains(where: { $0.id == modeID }) else { return nil }
                 return LampGroupPlan(lampID: target.lampID, command: .mode(modeID))
             case .delayOff(let minutes):
                 guard target.profile.supportsDelayOff, target.isOn else { return nil }

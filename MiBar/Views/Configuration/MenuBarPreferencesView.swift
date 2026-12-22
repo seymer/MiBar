@@ -69,16 +69,18 @@ struct MenuBarPreferencesView: View {
 
             SettingsDivider()
 
-            settingRow(title: String(localized: "图标样式")) {
-                MiBarSegmentedPicker(
-                    options: MenuBarIconStyle.allCases,
+            settingRow(
+                title: String(localized: "图标样式"),
+                subtitle: preferences.iconStyle.title
+            ) {
+                MenuBarIconStylePicker(
                     selection: Binding(
                         get: { preferences.iconStyle },
                         set: { newValue in
                             preferencesStore.update { $0.iconStyle = newValue }
                         }
                     ),
-                    title: { $0.title }
+                    activeColor: preferences.activeColor
                 )
             }
 
@@ -175,6 +177,26 @@ struct MenuBarPreferencesView: View {
             }
 
             settingFootnote(String(localized: "延时剩余超过 1 分钟时，会在结束前 1 分钟发送本地通知提醒；取消延时或提前关灯会自动撤销。"))
+
+            SettingsDivider()
+
+            settingRow(
+                title: String(localized: "点击图标直接开关台灯"),
+                subtitle: String(localized: "左键单击开关当前台灯；按住 ⌥ 左键或右键菜单可打开面板"),
+                controlAlignment: .trailing
+            ) {
+                Toggle("", isOn: Binding(
+                    get: { preferences.clickToTogglePower },
+                    set: { newValue in
+                        preferencesStore.update { $0.clickToTogglePower = newValue }
+                    }
+                ))
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .controlSize(.small)
+            }
+
+            settingFootnote(String(localized: "关闭后左键单击仍打开面板（原行为）；右键菜单始终可用。"))
         }
     }
 
@@ -338,6 +360,80 @@ struct MenuBarPreferencesView: View {
             .background {
                 SettingsCardBackground()
             }
+        }
+    }
+}
+
+/// 菜单栏图标样式选择器：直接展示 SF Symbols 图形；选中项用当前开灯配色显示 fill 变体，未选中为空心图标。
+private struct MenuBarIconStylePicker: View {
+    @Binding var selection: MenuBarIconStyle
+    let activeColor: MenuBarActiveColor
+
+    @Namespace private var thumbNamespace
+    @Environment(\.colorScheme) private var colorScheme
+
+    private var trackColor: Color {
+        colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12)
+    }
+
+    private var thumbColor: Color {
+        MiBarDesign.SettingsTheme.controlThumb(colorScheme)
+    }
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(MenuBarIconStyle.allCases) { style in
+                let isSelected = selection == style
+                Button {
+                    guard !isSelected else { return }
+                    withAnimation(.easeOut(duration: 0.16)) {
+                        selection = style
+                    }
+                } label: {
+                    icon(for: style, isSelected: isSelected)
+                        .frame(maxWidth: .infinity)
+                        .frame(height: 24)
+                        .background {
+                            if isSelected {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(thumbColor)
+                                    .shadow(color: Color.black.opacity(0.25), radius: 1, y: 1)
+                                    .matchedGeometryEffect(id: "thumb", in: thumbNamespace)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(style.title)
+                .accessibilityLabel(style.title)
+                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+        }
+        .padding(2)
+        .background {
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(trackColor)
+        }
+    }
+
+    @ViewBuilder
+    private func icon(for style: MenuBarIconStyle, isSelected: Bool) -> some View {
+        let symbol = Image(systemName: isSelected ? style.onSymbolName : style.offSymbolName)
+            .font(.system(size: style.symbolPointSize, weight: .regular))
+        if isSelected {
+            if style == .circleBulb {
+                // 与菜单栏一致：内灯泡实色 + 外圈约 45% 透明度的同色光晕，而不是实心黑/白圆盘。
+                symbol
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(activeColor.swatchColor, activeColor.swatchColor.opacity(0.45))
+            } else {
+                symbol
+                    .symbolRenderingMode(.palette)
+                    .foregroundStyle(activeColor.swatchColor, Color.primary)
+            }
+        } else {
+            symbol
+                .foregroundStyle(Color.secondary)
         }
     }
 }

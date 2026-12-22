@@ -70,7 +70,7 @@
 | 菜单栏显示主温湿度摘要（可开关） | ✅ | `ThermometerStore.configuration.showInMenuBar`、`AppDelegate.updateStatusButton` |
 | 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
 | 菜单栏多灯体验 | ✅ | 右键菜单「当前台灯」子菜单切换当前台灯、「分组控制」子菜单按组开关；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
-| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡/灯条/圆点）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置 |
+| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
 | 延时结束前通知 / 菜单栏倒计时 | ✅ | `LightNotificationCenter` 预约结束前 1 分钟本地通知（按需请求通知权限，前台也展示横幅）；菜单栏可选显示延时剩余分钟（`showDelayCountdown`） |
 | 用灯统计与数据导出 | ✅ | `LightUsageTracker`/`LightUsageStore` 基于约 5 秒后台同步采样估算每日开灯时长与模式时长（保留 90 天，注明近似统计）；`UsageStatisticsView` 展示近 7 天；`ThermometerHistoryExporter` 支持温湿度历史导出 CSV（UTF-8 BOM）/ JSON（系统保存面板，沙盒用户选择文件读写权限） |
 
@@ -255,7 +255,7 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 1. **延时关灯增强**：设置延时 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯时撤销；可选在菜单栏显示剩余分钟。
 2. **右键菜单**：开关、模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、刷新；当前状态打勾。
 3. **诊断面板**：内存环形缓冲记录最近 N 条 miIO 请求（方法、siid/piid、耗时、错误码，自动脱敏 Token）；一键复制诊断信息。
-4. **菜单栏图标定制**：图标样式（灯泡/灯条/圆点）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
+4. **菜单栏图标定制**：图标样式（灯泡/圆环灯泡/LED 灯泡/台灯，SF Symbols，开灯 fill）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
 5. **统计与导出**：本地记录每日开灯时长/常用模式（基于 5 秒同步采样，注明为近似统计）；温湿度历史导出 CSV/JSON。
 
 ### P5 工程与长期（✅ 已完成，M5）

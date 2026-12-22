@@ -185,7 +185,8 @@ struct LightControlCapsuleSlider: View {
                 )
             }
             .frame(height: 28)
-            .opacity(isEnabled ? 1.0 : 0.45)
+            .opacity(isEnabled ? 1.0 : 0.38)
+            .saturation(isEnabled ? 1.0 : 0.2)
             .animation(.easeInOut(duration: 0.18), value: isEnabled)
         }
         .accessibilityElement(children: .ignore)

@@ -11,6 +11,8 @@ final class LightNotificationCenter: NSObject, UNUserNotificationCenterDelegate 
 
     /// 延时关灯提醒通知标识，重复预约会替换同一条待发通知。
     static let delayOffReminderIdentifier = "com.lujinping.MiBar.delay-off-reminder"
+    /// 专注模式阶段提醒通知标识，新阶段提醒会替换上一条。
+    static let focusPhaseNotificationIdentifier = "com.lujinping.MiBar.focus-phase"
 
     private let center = UNUserNotificationCenter.current()
     private var isRequestingAuthorization = false
@@ -57,6 +59,31 @@ final class LightNotificationCenter: NSObject, UNUserNotificationCenterDelegate 
         let identifiers = [Self.delayOffReminderIdentifier]
         center.removePendingNotificationRequests(withIdentifiers: identifiers)
         center.removeDeliveredNotifications(withIdentifiers: identifiers)
+    }
+
+    /// 立即发送专注模式阶段提醒（专注结束 / 休息结束）。
+    func sendFocusNotification(title: String, body: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.body = body
+        content.sound = .default
+        let request = UNNotificationRequest(
+            identifier: Self.focusPhaseNotificationIdentifier,
+            content: content,
+            trigger: nil
+        )
+        Task { @MainActor in
+            guard await self.ensureAuthorization() else {
+                notificationLogger.info("🔔 [Notification] 未获得通知权限，跳过专注模式提醒")
+                return
+            }
+            do {
+                try await self.center.add(request)
+                notificationLogger.info("🔔 [Notification] 已发送专注模式提醒: \(title, privacy: .public)")
+            } catch {
+                notificationLogger.warning("⚠️ [Notification] 发送专注模式提醒失败: \(error.localizedDescription, privacy: .public)")
+            }
+        }
     }
 
     /// 首次预约时按需请求通知权限；用户拒绝后不再重复弹窗。

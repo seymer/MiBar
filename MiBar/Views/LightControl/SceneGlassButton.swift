@@ -178,7 +178,7 @@ struct LightMenuModesSection: View {
     let store: LightStore
 
     var body: some View {
-        let modes = store.profile.modes
+        let modes = store.profile.sceneOptions
         if !modes.isEmpty {
             CenteredLastRowLayout(columns: 4, spacing: 8) {
                 ForEach(Array(modes.enumerated()), id: \.element.id) { index, mode in

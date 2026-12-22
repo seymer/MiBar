@@ -1,27 +1,30 @@
 import Foundation
 
-/// 菜单栏图标样式。
+/// 菜单栏图标样式（均为 SF Symbols，开灯用 fill 变体，关灯用空心变体）。
 nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Identifiable {
     case bulb
-    case bar
-    case dot
+    case circleBulb
+    case led
+    case deskLamp
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .bulb: return String(localized: "灯泡")
-        case .bar: return String(localized: "灯条")
-        case .dot: return String(localized: "圆点")
+        case .circleBulb: return String(localized: "圆环灯泡")
+        case .led: return String(localized: "LED 灯泡")
+        case .deskLamp: return String(localized: "台灯")
         }
     }
 
-    /// 开灯状态使用的 SF Symbol。
+    /// 开灯状态使用的 SF Symbol（fill 变体，按开灯配色烘焙）。
     var onSymbolName: String {
         switch self {
         case .bulb: return "lightbulb.fill"
-        case .bar: return "capsule.fill"
-        case .dot: return "circle.fill"
+        case .circleBulb: return "lightbulb.circle.fill"
+        case .led: return "lightbulb.led.fill"
+        case .deskLamp: return "lamp.desk.fill"
         }
     }
 
@@ -29,9 +32,31 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
     var offSymbolName: String {
         switch self {
         case .bulb: return "lightbulb"
-        case .bar: return "capsule"
-        case .dot: return "circle"
+        case .circleBulb: return "lightbulb.circle"
+        case .led: return "lightbulb.led"
+        case .deskLamp: return "lamp.desk"
         }
+    }
+
+    /// 菜单栏图标字号。SF Symbols 默认 13pt 时圆环符号外径只有 13pt，且细环 + 小灯泡的视觉重量
+    /// 远小于实心灯泡 / 台灯（约 15pt 高）；放大到 19pt 外径，抵消半透明光晕带来的视觉收缩，与其他样式等大。
+    var symbolPointSize: CGFloat {
+        switch self {
+        case .circleBulb: return 19
+        case .bulb, .led, .deskLamp: return 13
+        }
+    }
+
+    /// 兼容旧偏好：已移除的 `bar` / `dot` 等未知样式回退为默认灯泡，避免整份偏好解码失败。
+    init(from decoder: Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let raw = try container.decode(String.self)
+        self = MenuBarIconStyle(rawValue: raw) ?? .bulb
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -78,17 +103,21 @@ nonisolated struct MenuBarPreferences: Codable, Sendable, Equatable {
     var thermometerFormat: ThermometerMenuBarFormat = .both
     /// 延时关灯开启时是否在菜单栏显示剩余分钟。
     var showDelayCountdown = false
+    /// 左键单击菜单栏图标是否直接开关当前台灯；关闭时左键打开面板。
+    var clickToTogglePower = true
 
     init(
         iconStyle: MenuBarIconStyle = .bulb,
         activeColor: MenuBarActiveColor = .warm,
         thermometerFormat: ThermometerMenuBarFormat = .both,
-        showDelayCountdown: Bool = false
+        showDelayCountdown: Bool = false,
+        clickToTogglePower: Bool = true
     ) {
         self.iconStyle = iconStyle
         self.activeColor = activeColor
         self.thermometerFormat = thermometerFormat
         self.showDelayCountdown = showDelayCountdown
+        self.clickToTogglePower = clickToTogglePower
     }
 
     /// 兼容后续新增字段：缺失字段使用默认值，避免旧偏好无法解码。
@@ -98,6 +127,7 @@ nonisolated struct MenuBarPreferences: Codable, Sendable, Equatable {
         activeColor = try container.decodeIfPresent(MenuBarActiveColor.self, forKey: .activeColor) ?? .warm
         thermometerFormat = try container.decodeIfPresent(ThermometerMenuBarFormat.self, forKey: .thermometerFormat) ?? .both
         showDelayCountdown = try container.decodeIfPresent(Bool.self, forKey: .showDelayCountdown) ?? false
+        clickToTogglePower = try container.decodeIfPresent(Bool.self, forKey: .clickToTogglePower) ?? true
     }
 }
 

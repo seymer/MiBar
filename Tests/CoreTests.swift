@@ -163,6 +163,48 @@ struct CoreTests {
         check(lamp1.usesLegacyProtocol && lamp1.legacy?.supportsDelayOff == true, "lamp1 uses legacy protocol with delay off")
         check(lamp1.delay == nil && lamp1.supportsDelayOff, "lamp1 delay off via legacy protocol")
         check(!lamp1.supportsModes && lamp1.modes.isEmpty && lamp1.modePiid == nil, "lamp1 exposes no MIoT modes")
+        let lamp1Scenes = lamp1.sceneOptions
+        check(lamp1Scenes.count == 6 && lamp1Scenes.allSatisfy(\.isPresetScene), "lamp1 exposes preset scenes")
+        check(
+            lamp1Scenes.allSatisfy { scene in
+                guard let brightness = scene.presetBrightness, let temperature = scene.presetColorTemperature else { return false }
+                return (1...100).contains(brightness) && lamp1.colorTemperatureRange.contains(temperature)
+            },
+            "lamp1 preset scenes stay within brightness and color temperature range"
+        )
+        check(
+            Set(lamp1Scenes.map(\.id)).count == 6 && lamp1Scenes.allSatisfy { $0.id < 0 },
+            "lamp1 preset scene ids are unique and negative"
+        )
+        check(
+            lamp1.presetSceneID(brightness: 90, colorTemperature: 4_200) == lamp1Scenes.first?.id,
+            "lamp1 preset scene matches by brightness and color temperature"
+        )
+        check(
+            lamp1.presetSceneID(brightness: 33, colorTemperature: 4_000) == nil,
+            "lamp1 preset scene ignores non-matching values"
+        )
+        check(lamp38.presetScenes.isEmpty, "official mode lamps have no preset scenes")
+        check(
+            lamp38.sceneOptions.map(\.id) == lamp38.modes.map(\.id) && lamp38.sceneOptions.allSatisfy { !$0.isPresetScene },
+            "official modes take precedence over preset scenes"
+        )
+        check(
+            LightProfile.makePresetScenes(for: 2_700...5_100).allSatisfy { ($0.presetColorTemperature ?? 0) <= 5_100 },
+            "preset scenes clamp to narrower color temperature range"
+        )
+        if let data = try? JSONEncoder().encode(lamp1Scenes[0]),
+           let decoded = try? JSONDecoder().decode(LightModeOption.self, from: data) {
+            check(decoded == lamp1Scenes[0], "preset scene Codable roundtrip")
+        } else {
+            check(false, "preset scene Codable roundtrip threw")
+        }
+        if let legacyData = "{\"id\":1,\"title\":\"阅读\"}".data(using: .utf8),
+           let decoded = try? JSONDecoder().decode(LightModeOption.self, from: legacyData) {
+            check(decoded.id == 1 && decoded.presetBrightness == nil && !decoded.isPresetScene, "mode option decodes without preset fields")
+        } else {
+            check(false, "mode option decode without preset fields failed")
+        }
         check(!lamp1.supportsModelSpecificSettings, "lamp1 has no model specific settings")
         check(LightHardwareModel.supportedIdentifiers.contains("yeelink.light.lamp1"), "lamp1 supported identifier")
         check(LightHardwareModel.isBuiltInModel("yeelink.light.lamp1"), "lamp1 built-in model")
@@ -684,20 +726,23 @@ struct CoreTests {
             defaultPrefs.iconStyle == .bulb
                 && defaultPrefs.activeColor == .warm
                 && defaultPrefs.thermometerFormat == .both
-                && !defaultPrefs.showDelayCountdown,
+                && !defaultPrefs.showDelayCountdown
+                && defaultPrefs.clickToTogglePower,
             "menu bar preferences defaults"
         )
         if let data = try? JSONEncoder().encode(MenuBarPreferences(
-            iconStyle: .bar,
+            iconStyle: .deskLamp,
             activeColor: .blue,
             thermometerFormat: .temperature,
-            showDelayCountdown: true
+            showDelayCountdown: true,
+            clickToTogglePower: false
         )), let decoded = try? JSONDecoder().decode(MenuBarPreferences.self, from: data) {
             check(
-                decoded.iconStyle == .bar
+                decoded.iconStyle == .deskLamp
                     && decoded.activeColor == .blue
                     && decoded.thermometerFormat == .temperature
-                    && decoded.showDelayCountdown,
+                    && decoded.showDelayCountdown
+                    && !decoded.clickToTogglePower,
                 "menu bar preferences roundtrip"
             )
         } else {
@@ -712,21 +757,51 @@ struct CoreTests {
         do {
             let decoded = try JSONDecoder().decode(
                 MenuBarPreferences.self,
-                from: Data("{\"iconStyle\":\"dot\",\"showDelayCountdown\":true}".utf8)
+                from: Data("{\"iconStyle\":\"circleBulb\",\"showDelayCountdown\":true}".utf8)
             )
             check(
-                decoded.iconStyle == .dot && decoded.showDelayCountdown && decoded.activeColor == .warm,
+                decoded.iconStyle == .circleBulb
+                    && decoded.showDelayCountdown
+                    && decoded.activeColor == .warm
+                    && decoded.clickToTogglePower,
                 "menu bar preferences partial decode"
             )
         } catch {
             check(false, "menu bar preferences partial decode threw")
         }
-        check(MenuBarIconStyle.allCases.count == 3, "menu bar icon style count")
+        // 旧版本保存的 bar / dot 样式已移除，解码时回退为默认灯泡而不是让整份偏好失败。
+        for legacy in ["bar", "dot", "unknown"] {
+            do {
+                let decoded = try JSONDecoder().decode(
+                    MenuBarPreferences.self,
+                    from: Data("{\"iconStyle\":\"\(legacy)\",\"clickToTogglePower\":false}".utf8)
+                )
+                check(
+                    decoded.iconStyle == .bulb && !decoded.clickToTogglePower,
+                    "menu bar legacy icon style \(legacy) falls back to bulb"
+                )
+            } catch {
+                check(false, "menu bar legacy icon style \(legacy) decode threw")
+            }
+        }
+        check(MenuBarIconStyle.allCases.count == 4, "menu bar icon style count")
         check(
-            MenuBarIconStyle.bulb.onSymbolName != MenuBarIconStyle.bulb.offSymbolName
-                && MenuBarIconStyle.bar.onSymbolName != MenuBarIconStyle.bar.offSymbolName
-                && MenuBarIconStyle.dot.onSymbolName != MenuBarIconStyle.dot.offSymbolName,
-            "menu bar icon on/off symbols differ"
+            MenuBarIconStyle.bulb.offSymbolName == "lightbulb" && MenuBarIconStyle.bulb.onSymbolName == "lightbulb.fill"
+                && MenuBarIconStyle.circleBulb.offSymbolName == "lightbulb.circle" && MenuBarIconStyle.circleBulb.onSymbolName == "lightbulb.circle.fill"
+                && MenuBarIconStyle.led.offSymbolName == "lightbulb.led" && MenuBarIconStyle.led.onSymbolName == "lightbulb.led.fill"
+                && MenuBarIconStyle.deskLamp.offSymbolName == "lamp.desk" && MenuBarIconStyle.deskLamp.onSymbolName == "lamp.desk.fill",
+            "menu bar icon SF Symbols and fill variants"
+        )
+        check(
+            MenuBarIconStyle.allCases.allSatisfy { $0.onSymbolName == $0.offSymbolName + ".fill" },
+            "menu bar icon on state uses fill variant"
+        )
+        check(
+            MenuBarIconStyle.circleBulb.symbolPointSize == 19
+                && MenuBarIconStyle.bulb.symbolPointSize == 13
+                && MenuBarIconStyle.led.symbolPointSize == 13
+                && MenuBarIconStyle.deskLamp.symbolPointSize == 13,
+            "menu bar circle icon enlarged to match visual size"
         )
         check(MenuBarActiveColor.allCases.count == 4 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
 
@@ -1326,6 +1401,31 @@ struct CoreTests {
             invalidSelection.selectedLampID = UUID()
             invalidSelection.ensureValidSelection()
             check(invalidSelection.selectedLampID == roundtrip.lamps.first?.id, "lamp collection repairs invalid selection")
+
+            // 分组规范化：合并历史遗留的重复「全部台灯」默认分组，保留用户自建分组
+            var duplicatedDefault = migrated!
+            let firstLamp = duplicatedDefault.lamps[0]
+            let extraLamp = LampConfiguration(name: "书房", host: "192.168.31.201", model: "yeelink.light.lamp22")
+            duplicatedDefault.addLamp(extraLamp, defaultGroupName: "全部台灯")
+            duplicatedDefault.groups.append(LampGroup(name: "All Lamps", lampIDs: [firstLamp.id, extraLamp.id]))
+            let normalizedDefault = duplicatedDefault.normalizeGroups(defaultGroupName: "全部台灯")
+            check(normalizedDefault, "lamp group normalization reports change for duplicate default groups")
+            check(duplicatedDefault.groups.count == 1, "lamp group normalization merges duplicate default groups")
+            check(duplicatedDefault.groups.first?.name == "全部台灯", "lamp group normalization prefers localized default name")
+            check(Set(duplicatedDefault.groups.first?.lampIDs ?? []) == Set([firstLamp.id, extraLamp.id]), "lamp group normalization keeps all members")
+
+            var sameNameGroups = migrated!
+            let secondLamp = LampConfiguration(name: "卧室", host: "192.168.31.202", model: "yeelink.light.lamp22")
+            sameNameGroups.addLamp(secondLamp, defaultGroupName: "全部台灯")
+            sameNameGroups.groups.append(LampGroup(name: " 全部台灯 ", lampIDs: [secondLamp.id]))
+            check(sameNameGroups.normalizeGroups(defaultGroupName: "全部台灯"), "lamp group normalization reports change for same-name groups")
+            check(sameNameGroups.groups.count == 1, "lamp group normalization merges same-name groups")
+            check(Set(sameNameGroups.groups.first?.lampIDs ?? []) == Set([sameNameGroups.lamps[0].id, secondLamp.id]), "lamp group normalization unions same-name members")
+
+            var customGroups = migrated!
+            let customGroup = customGroups.addGroup(name: "书房", lampIDs: customGroups.lamps.map(\.id))
+            check(!customGroups.normalizeGroups(defaultGroupName: "全部台灯"), "lamp group normalization keeps distinct user groups")
+            check(customGroups.groups.count == 2 && customGroups.groups.contains(where: { $0.id == customGroup?.id }), "lamp group normalization preserves custom group")
         }
 
         // MARK: 分组命令规划与执行汇总
@@ -1389,6 +1489,11 @@ struct CoreTests {
             let lamp1DelayPlan = LampGroupCommandPlanner.plan(command: .delayOff(minutes: 30), targets: lamp1Targets)
             check(lamp1DelayPlan.count == 1 && lamp1DelayPlan.first?.command == .delayOff(minutes: 30), "group plan delay works for legacy lamp1")
             check(LampGroupCommandPlanner.plan(command: .mode(0), targets: lamp1Targets).isEmpty, "group plan skips mode for legacy lamp1")
+            let lamp1PresetPlan = LampGroupCommandPlanner.plan(command: .mode(-1), targets: lamp1Targets)
+            check(
+                lamp1PresetPlan.count == 1 && lamp1PresetPlan.first?.command == .mode(-1),
+                "group plan supports preset scene for legacy lamp1"
+            )
 
             var summary = LampGroupExecutionSummary()
             summary.record(lampID: idA, success: true)
@@ -1400,6 +1505,36 @@ struct CoreTests {
             check(summary.skipped.count == 1 && summary.total == 3, "group summary skipped and total")
             check(summary.hasPartialFailure, "group summary partial failure flag")
         }
+
+        // MARK: 专注模式策略
+        check(FocusModePolicy.plans.count == 5, "focus plans count")
+        check(
+            FocusModePolicy.plans.allSatisfy { $0.id == $0.focusMinutes && $0.focusMinutes > 0 && $0.restMinutes > 0 },
+            "focus plans valid"
+        )
+        check(FocusModePolicy.plan(id: 999).id == FocusModePolicy.defaultPlanID, "focus plan falls back to default")
+        check(FocusModePolicy.plan(id: 45).restMinutes == 10, "focus plan lookup")
+        check(FocusModePolicy.formattedRemaining(seconds: 0) == "00:00", "focus timer formats zero")
+        check(FocusModePolicy.formattedRemaining(seconds: 59) == "00:59", "focus timer formats seconds")
+        check(FocusModePolicy.formattedRemaining(seconds: 1500) == "25:00", "focus timer formats 25 minutes")
+        check(FocusModePolicy.formattedRemaining(seconds: -5) == "00:00", "focus timer clamps negative")
+        check(
+            FocusModePolicy.remainingMinutes(seconds: 0) == 0
+                && FocusModePolicy.remainingMinutes(seconds: 1) == 1
+                && FocusModePolicy.remainingMinutes(seconds: 61) == 2,
+            "focus remaining minutes round up"
+        )
+        let clampedFocusLighting = FocusModePolicy.focusLighting.clamped(colorTemperatureRange: 2_700...5_100)
+        check(
+            clampedFocusLighting.brightness == 90 && clampedFocusLighting.colorTemperature == 5_000,
+            "focus lighting stays within range"
+        )
+        let clampedRestLighting = FocusModeLighting(brightness: 150, colorTemperature: 1_500)
+            .clamped(colorTemperatureRange: 2_700...6_500)
+        check(
+            clampedRestLighting.brightness == 100 && clampedRestLighting.colorTemperature == 2_700,
+            "focus lighting clamps bounds"
+        )
 
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")

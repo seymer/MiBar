@@ -72,10 +72,19 @@ nonisolated struct LightCustomModeState: Identifiable, Sendable, Equatable {
     var temperature: Int
 }
 
-/// 设备支持的灯光模式选项（对应 MIoT 的 mode 属性枚举）。
+/// 设备支持的灯光模式选项（对应 MIoT 的 mode 属性枚举），或内置预设场景。
 nonisolated struct LightModeOption: Identifiable, Codable, Sendable, Equatable {
     let id: Int
     let title: String
+    /// 内置预设场景的目标亮度（1–100）；官方模式为 nil。
+    var presetBrightness: Int? = nil
+    /// 内置预设场景的目标色温（K）；官方模式为 nil。
+    var presetColorTemperature: Int? = nil
+
+    /// 是否为内置预设场景（通过「开灯 + 亮度 + 色温」模拟，而非写入设备 mode 属性）。
+    var isPresetScene: Bool {
+        presetBrightness != nil && presetColorTemperature != nil
+    }
 }
 
 /// 延时关灯相关 MIoT 属性位置（不同型号属性编号不同）。
@@ -258,6 +267,49 @@ nonisolated struct LightProfile: Codable, Sendable, Equatable {
 
     var supportsModes: Bool {
         modePiid != nil && !modes.isEmpty
+    }
+
+    /// 是否使用内置预设场景（没有官方模式的型号，如米家台灯一代）。
+    var usesPresetScenes: Bool {
+        modes.isEmpty
+    }
+
+    /// 没有官方模式时提供的内置预设场景（开灯 + 亮度 + 色温）；有官方模式时为空。
+    var presetScenes: [LightModeOption] {
+        modes.isEmpty ? Self.makePresetScenes(for: colorTemperatureRange) : []
+    }
+
+    /// 面板、菜单与快捷键统一使用的场景列表：有官方模式用官方模式，否则用内置预设场景。
+    var sceneOptions: [LightModeOption] {
+        modes.isEmpty ? presetScenes : modes
+    }
+
+    /// 是否至少有一个可用场景。
+    var supportsScenes: Bool {
+        !sceneOptions.isEmpty
+    }
+
+    /// 预设场景模式下，按当前亮度与色温反查命中的场景 ID；未命中返回 nil。
+    func presetSceneID(brightness: Int, colorTemperature: Int) -> Int? {
+        guard usesPresetScenes else { return nil }
+        return presetScenes.first(where: {
+            $0.presetBrightness == brightness && $0.presetColorTemperature == colorTemperature
+        })?.id
+    }
+
+    /// 内置预设场景定义：ID 使用负数，避免与官方模式枚举值混淆。
+    nonisolated static func makePresetScenes(for range: ClosedRange<Int>) -> [LightModeOption] {
+        func clamped(_ kelvin: Int) -> Int {
+            min(max(kelvin, range.lowerBound), range.upperBound)
+        }
+        return [
+            LightModeOption(id: -1, title: String(localized: "阅读"), presetBrightness: 90, presetColorTemperature: clamped(4_200)),
+            LightModeOption(id: -2, title: String(localized: "电脑"), presetBrightness: 75, presetColorTemperature: clamped(5_200)),
+            LightModeOption(id: -3, title: String(localized: "温馨"), presetBrightness: 40, presetColorTemperature: clamped(2_700)),
+            LightModeOption(id: -4, title: String(localized: "休闲"), presetBrightness: 55, presetColorTemperature: clamped(3_000)),
+            LightModeOption(id: -5, title: String(localized: "办公"), presetBrightness: 100, presetColorTemperature: clamped(5_800)),
+            LightModeOption(id: -6, title: String(localized: "娱乐"), presetBrightness: 65, presetColorTemperature: clamped(3_500)),
+        ]
     }
 
     var supportsDelayOff: Bool {

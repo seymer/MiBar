@@ -89,18 +89,9 @@ struct SettingsRootView: View {
 
     private var sidebar: some View {
         VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 8) {
-                Image(systemName: "lightbulb.fill")
-                    .scaledFont(size: 15, weight: .semibold)
-                    .foregroundStyle(Color(red: 0.96, green: 0.62, blue: 0.04))
-                Text("MiBar")
-                    .scaledFont(size: 15, weight: .semibold)
-                    .foregroundStyle(.primary)
-                Spacer()
-            }
-            .padding(.horizontal, 8)
-            .padding(.top, 48)
-            .padding(.bottom, 12)
+            // 为窗口信号灯留出顶部空间；原来的灯泡 + MiBar 品牌行已移除。
+            Spacer(minLength: 0)
+                .frame(height: 60)
 
             ForEach(Array(SettingsTab.allCases.enumerated()), id: \.element.id) { index, tab in
                 if index == 2 || index == 5 {

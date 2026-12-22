@@ -25,6 +25,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popover: NSPopover?
     private let hotKeyCenter = HotKeyCenter.shared
     private var keyEventMonitor: Any?
+    /// 菜单栏左键开关请求进行中标记，避免快速连点重复下发。
+    private var isTogglingFromStatusItem = false
 
     /// 开灯图标缓存（按样式 + 配色），避免每次状态刷新重复构建带调色板的符号图片。
     private var activeIconCache: [String: NSImage] = [:]
@@ -96,6 +98,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             _ = self.manager.selectedLampID
             _ = self.manager.lamps.count
+            for lamp in self.manager.lamps {
+                _ = lamp.state.isOn
+                _ = lamp.isConnected
+                _ = lamp.isConfigured
+                _ = lamp.displayName
+            }
+            let focus = self.manager.focusMode
+            _ = focus.isActive
+            _ = focus.phase
+            _ = focus.remainingSeconds
+            _ = focus.isPaused
+            _ = focus.targetLampID
+            _ = focus.targetLampName
             if let store = self.manager.selectedLamp {
                 _ = store.state.isOn
                 _ = store.state.brightness
@@ -129,6 +144,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let preferences = menuBarPreferences.preferences
         let store = currentStore
         let isOn = store?.isConfigured == true && (store?.state.isOn ?? false)
+        let otherOnCount = manager.lamps.filter { lamp in
+            lamp.lampID != manager.selectedLampID && lamp.isConfigured && lamp.state.isOn
+        }.count
         if isOn, let activeImage = activeIconImage(style: preferences.iconStyle, color: preferences.activeColor) {
             // 开灯：按样式与配色烘焙颜色（灯泡保留自适应底座），不再用 contentTintColor 着色。
             button.image = activeImage
@@ -137,17 +155,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             // 关灯：空心图标保持 template，由系统按菜单栏明暗自适应为黑/白。
             // 注意必须保持 template，非 template 的 SF Symbol 会固定渲染成黑色且 contentTintColor 不生效。
             let symbolName = isOn ? preferences.iconStyle.onSymbolName : preferences.iconStyle.offSymbolName
-            let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "MiBar")
+            let symbolConfiguration = NSImage.SymbolConfiguration(pointSize: preferences.iconStyle.symbolPointSize, weight: .regular)
+            let image = NSImage(systemSymbolName: symbolName, accessibilityDescription: "MiBar")?
+                .withSymbolConfiguration(symbolConfiguration)
             image?.isTemplate = true
             button.image = image
             button.contentTintColor = isOn ? .systemOrange : nil
         }
 
         var titleParts: [String] = []
+        let focus = manager.focusMode
+        if focus.isActive {
+            let minutes = focus.remainingMinutes
+            if focus.phase == .focus {
+                titleParts.append(String(localized: "专注 \(minutes)分"))
+            } else {
+                titleParts.append(String(localized: "休息 \(minutes)分"))
+            }
+        }
         if preferences.showDelayCountdown,
            let store, store.isConfigured, store.state.delayEnabled {
             let remain = store.state.delayRemainMinutes > 0 ? store.state.delayRemainMinutes : store.state.delayMinutes
             titleParts.append(String(localized: "\(remain)分"))
+        }
+        // 选中灯关闭但其他灯开着时，在图标旁提示数量（图标本身仍只反映选中灯）。
+        if !isOn, otherOnCount > 0 {
+            titleParts.append(String(localized: "另 \(otherOnCount) 盏亮"))
         }
         if thermometerStore.configuration.showInMenuBar, let reading = thermometerStore.reading {
             let summary = reading.menuBarSummary(format: preferences.thermometerFormat)
@@ -164,15 +197,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
 
         let stateText = isOn ? String(localized: "已开启") : String(localized: "已关闭")
+        let otherText = otherOnCount > 0 ? String(localized: "另有 \(otherOnCount) 盏台灯开着") : ""
+        let clickHint = preferences.clickToTogglePower
+            ? String(localized: "左键开关 · ⌥左键打开面板")
+            : String(localized: "左键打开面板")
+        let focusText: String = {
+            guard focus.isActive else { return "" }
+            let phaseText = focus.phase == .focus ? String(localized: "专注中") : String(localized: "休息中")
+            let pausedText = focus.isPaused ? String(localized: "（已暂停）") : ""
+            let minutesText = String(localized: "\(focus.remainingMinutes) 分钟")
+            return phaseText + " " + minutesText + pausedText + " · " + focus.displayTargetName
+        }()
         if let store, store.isConfigured {
-            button.setAccessibilityLabel(String(localized: "MiBar \(store.displayName) \(stateText)"))
+            var extras: [String] = []
+            if !otherText.isEmpty { extras.append(otherText) }
+            if !focusText.isEmpty { extras.append(focusText) }
+            let suffix = extras.isEmpty ? "" : " · " + extras.joined(separator: " · ")
+            button.setAccessibilityLabel(String(localized: "MiBar \(store.displayName) \(stateText)") + suffix)
             let hotKeyHint = hotKeyCenter.isRegistered
                 ? String(localized: "（\(hotKeyCenter.shortcut.displayString) 切换）")
                 : ""
-            button.toolTip = String(localized: "MiBar · \(store.displayName) · \(stateText)\(hotKeyHint)")
+            button.toolTip = String(localized: "MiBar · \(store.displayName) · \(stateText)\(hotKeyHint)") + suffix + " · " + clickHint
         } else {
             button.setAccessibilityLabel("MiBar")
-            button.toolTip = "MiBar"
+            button.toolTip = "MiBar · " + clickHint
         }
         // 状态栏宽度变化后重新定位已打开的弹窗，避免弹窗与图标错位。
         DispatchQueue.main.async { [weak self] in
@@ -186,7 +234,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.positioningRect = button.bounds
     }
 
-    /// 构建开灯状态的菜单栏图标：按样式选择符号，按配色烘焙前景色；灯泡底座随菜单栏明暗自适应。
+    /// 构建开灯状态的菜单栏图标：使用所选 SF Symbol 的 fill 变体并按开灯配色着色；
+    /// 灯泡 / LED / 台灯的底座等次层随菜单栏明暗自适应为黑或白，圆环灯泡外圈则以同色半透明光晕呈现。
     private func activeIconImage(style: MenuBarIconStyle, color: MenuBarActiveColor) -> NSImage? {
         let cacheKey = "\(style.rawValue)-\(color.rawValue)"
         if let cached = activeIconCache[cacheKey] {
@@ -195,10 +244,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let base = NSColor(name: nil) { appearance in
             appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? .white : .black
         }
-        let palette = style == .bulb
-            ? [Self.activeColorNSColor(color), base]
-            : [Self.activeColorNSColor(color)]
-        let configuration = NSImage.SymbolConfiguration(paletteColors: palette)
+        // 灯泡 / LED / 台灯用两层调色板：主层用开灯配色，底座等次层随菜单栏明暗自适应
+        // （单层符号如 lamp.desk.fill 只取第一层颜色）。
+        let activeColor = Self.activeColorNSColor(color)
+        let sizeConfiguration = NSImage.SymbolConfiguration(pointSize: style.symbolPointSize, weight: .regular)
+        let configuration: NSImage.SymbolConfiguration
+        if style == .circleBulb {
+            // 圆环灯泡：内灯泡实色、外圈同色约 45% 透明度的光晕——避免实心黑/白圆盘刺眼或黄灯泡对比不足，
+            // 同时让外圈轮廓清晰，不会因过淡而显得比实际尺寸小。
+            let halo = activeColor.withAlphaComponent(0.45)
+            configuration = sizeConfiguration.applying(NSImage.SymbolConfiguration(paletteColors: [activeColor, halo]))
+        } else {
+            configuration = sizeConfiguration.applying(NSImage.SymbolConfiguration(paletteColors: [activeColor, base]))
+        }
         guard let symbol = NSImage(systemSymbolName: style.onSymbolName, accessibilityDescription: "MiBar"),
               let image = symbol.withSymbolConfiguration(configuration) else {
             return nil
@@ -292,15 +350,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.scheduleColorTemperature(min(store.state.colorTemperature + 250, tempRange.upperBound))
             return nil
         default:
-            let modes = store.profile.modes
-            guard !modes.isEmpty,
+            let scenes = store.profile.sceneOptions
+            guard !scenes.isEmpty,
                   let characters = event.charactersIgnoringModifiers,
                   let number = Int(characters),
-                  (1...min(modes.count, 9)).contains(number) else {
+                  (1...min(scenes.count, 9)).contains(number) else {
                 return event
             }
             guard !event.isARepeat else { return nil }
-            store.selectMode(modes[number - 1].id)
+            store.selectMode(scenes[number - 1].id)
             return nil
         }
     }
@@ -314,8 +372,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if event.type == .rightMouseUp {
             showContextMenu()
-        } else {
+            return
+        }
+        let preferences = menuBarPreferences.preferences
+        guard preferences.clickToTogglePower else {
             togglePopover()
+            return
+        }
+        if event.modifierFlags.contains(.option) {
+            // ⌥ + 左键保留直接打开面板的入口。
+            togglePopover()
+        } else {
+            togglePowerFromStatusItem()
+        }
+    }
+
+    /// 菜单栏左键直接开关当前选中的台灯；未配置或离线时改为打开面板提示。
+    private func togglePowerFromStatusItem() {
+        guard let store = currentStore, store.isConfigured, store.isConnected else {
+            showPopover()
+            return
+        }
+        guard !store.isWorking, !isTogglingFromStatusItem else { return }
+        isTogglingFromStatusItem = true
+        let target = !store.state.isOn
+        Task { @MainActor in
+            await store.setPower(target)
+            self.isTogglingFromStatusItem = false
+            if store.state.isOn != target {
+                // 写入失败（例如刚离线）：打开面板显示离线提示与错误状态。
+                self.showPopover()
+            }
         }
     }
 
@@ -443,15 +530,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(groupItem)
     }
 
-    /// 模式子菜单：当前模式打勾；未连接或忙碌时禁用。
+    /// 场景子菜单：官方模式或内置预设场景，当前场景打勾；未连接或忙碌时禁用。
     private func appendModeItems(to menu: NSMenu, canControl: Bool) {
         guard let store = currentStore else { return }
         let profile = store.profile
-        guard profile.supportsModes else { return }
-        let modeItem = NSMenuItem(title: String(localized: "灯光模式"), action: nil, keyEquivalent: "")
+        let scenes = profile.sceneOptions
+        guard !scenes.isEmpty else { return }
+        let menuTitle = profile.supportsModes ? String(localized: "灯光模式") : String(localized: "场景")
+        let modeItem = NSMenuItem(title: menuTitle, action: nil, keyEquivalent: "")
         let submenu = NSMenu()
         submenu.autoenablesItems = false
-        for option in profile.modes {
+        for option in scenes {
             let item = NSMenuItem(title: option.title, action: #selector(selectModeFromMenu(_:)), keyEquivalent: "")
             item.target = self
             item.tag = option.id
@@ -567,6 +656,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func handleSystemDidWake(_ notification: Notification) {
+        manager.focusMode.tick()
         Task { await manager.refreshAllIfNeeded(minInterval: 2) }
     }
 

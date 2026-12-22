@@ -338,6 +338,13 @@ final class LightStore {
             if hasKnownModel, profile == requestedProfile {
                 fresh.preserveMissingCapabilities(from: state)
             }
+            // 预设场景没有设备端 mode 属性，按实际亮度/色温反查命中的场景，外部调整后自动取消高亮。
+            if requestedProfile.usesPresetScenes {
+                fresh.mode = requestedProfile.presetSceneID(
+                    brightness: fresh.brightness,
+                    colorTemperature: fresh.colorTemperature
+                )
+            }
             state = fresh
             consecutiveSyncFailures = 0
             isConnected = true
@@ -449,6 +456,9 @@ final class LightStore {
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
         }
+        if profile.usesPresetScenes {
+            state.mode = nil
+        }
         brightnessRevision += 1
         let revision = brightnessRevision
         modeTask?.cancel()
@@ -471,6 +481,9 @@ final class LightStore {
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
         }
+        if profile.usesPresetScenes {
+            state.mode = nil
+        }
         temperatureRevision += 1
         let revision = temperatureRevision
         modeTask?.cancel()
@@ -489,8 +502,13 @@ final class LightStore {
         return state.mode != freeMode
     }
 
-    /// 切换官方灯光模式：必要时先开灯，写入 mode 后回读设备实际应用的亮度与色温。
+    /// 切换场景：官方模式写入设备 mode 属性并回读实际亮度/色温；内置预设场景则通过开灯 + 亮度 + 色温模拟。
     func selectMode(_ value: Int) {
+        guard let option = profile.sceneOptions.first(where: { $0.id == value }) else { return }
+        if let brightness = option.presetBrightness, let colorTemperature = option.presetColorTemperature {
+            selectPresetScene(option, brightness: brightness, colorTemperature: colorTemperature)
+            return
+        }
         guard profile.supportsModes else { return }
         cancelPendingControlTasks()
         brightnessRevision += 1
@@ -500,7 +518,7 @@ final class LightStore {
         let needsPowerOn = !state.isOn
         let previousMode = state.mode
         let previousPower = state.isOn
-        let title = profile.modes.first(where: { $0.id == value })?.title ?? String(localized: "灯光模式")
+        let title = option.title
         state.mode = value
         state.isOn = true
 
@@ -547,6 +565,58 @@ final class LightStore {
         }
     }
 
+    /// 应用内置预设场景：必要时先开灯，再依次写入亮度与色温；失败时回滚本地状态。
+    private func selectPresetScene(_ option: LightModeOption, brightness: Int, colorTemperature: Int) {
+        cancelPendingControlTasks()
+        brightnessRevision += 1
+        temperatureRevision += 1
+        let expectedBrightnessRev = brightnessRevision
+        let expectedTempRev = temperatureRevision
+        let needsPowerOn = !state.isOn
+        let previousMode = state.mode
+        let previousPower = state.isOn
+        let previousBrightness = state.brightness
+        let previousTemperature = state.colorTemperature
+        let range = colorTemperatureRange
+        let targetBrightness = min(max(brightness, 1), 100)
+        let targetTemperature = min(max(colorTemperature, range.lowerBound), range.upperBound)
+        state.mode = option.id
+        state.isOn = true
+        state.brightness = targetBrightness
+        state.colorTemperature = targetTemperature
+
+        modeTask = Task { [weak self] in
+            guard let self, let client = self.client else { return }
+            self.markLocalControl()
+            var didTurnOn = false
+            do {
+                if needsPowerOn {
+                    try await client.setPower(true, profile: self.profile)
+                    didTurnOn = true
+                }
+                try await client.setBrightness(targetBrightness, profile: self.profile, resetMode: false)
+                try await client.setColorTemperature(targetTemperature, profile: self.profile, resetMode: false)
+                guard !Task.isCancelled,
+                      expectedBrightnessRev == self.brightnessRevision,
+                      expectedTempRev == self.temperatureRevision else { return }
+                self.isConnected = true
+                self.lastRefreshAt = Date()
+                self.statusText = option.title
+                self.recordUsageSample()
+            } catch is CancellationError {
+                return
+            } catch {
+                guard expectedBrightnessRev == self.brightnessRevision,
+                      expectedTempRev == self.temperatureRevision else { return }
+                self.state.mode = previousMode
+                self.state.isOn = didTurnOn ? true : previousPower
+                self.state.brightness = previousBrightness
+                self.state.colorTemperature = previousTemperature
+                self.show(error)
+            }
+        }
+    }
+
     // MARK: - 分组命令（立即写入并返回是否成功）
 
     /// 立即写入亮度（供分组控制使用），失败时回滚本地状态。
@@ -559,6 +629,9 @@ final class LightStore {
         state.brightness = clamped
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
+        }
+        if profile.usesPresetScenes {
+            state.mode = nil
         }
         guard let client else {
             state.brightness = previousBrightness
@@ -592,6 +665,9 @@ final class LightStore {
         if resetsMode, let freeMode = profile.freeModeValue {
             state.mode = freeMode
         }
+        if profile.usesPresetScenes {
+            state.mode = nil
+        }
         guard let client else {
             state.colorTemperature = previousTemperature
             state.mode = previousMode
@@ -612,11 +688,15 @@ final class LightStore {
         }
     }
 
-    /// 立即切换官方灯光模式（供分组控制使用），失败时回滚。
+    /// 立即切换场景（供分组控制使用）：官方模式写入 mode 属性，内置预设场景写入开灯 + 亮度 + 色温；失败时回滚。
     @discardableResult
     func applyMode(_ value: Int) async -> Bool {
-        guard profile.supportsModes, let client else { return false }
-        guard profile.modes.contains(where: { $0.id == value }) else { return false }
+        guard let client else { return false }
+        guard let option = profile.sceneOptions.first(where: { $0.id == value }) else { return false }
+        if let brightness = option.presetBrightness, let colorTemperature = option.presetColorTemperature {
+            return await applyPresetScene(option, brightness: brightness, colorTemperature: colorTemperature, client: client)
+        }
+        guard profile.supportsModes else { return false }
         let previousMode = state.mode
         let previousPower = state.isOn
         let needsPowerOn = !state.isOn
@@ -636,6 +716,105 @@ final class LightStore {
         } catch {
             state.mode = previousMode
             state.isOn = didTurnOn ? true : previousPower
+            show(error)
+            return false
+        }
+    }
+
+    /// 立即应用内置预设场景（供分组控制使用），失败时回滚本地状态。
+    private func applyPresetScene(
+        _ option: LightModeOption,
+        brightness: Int,
+        colorTemperature: Int,
+        client: MiIOClient
+    ) async -> Bool {
+        let range = colorTemperatureRange
+        let targetBrightness = min(max(brightness, 1), 100)
+        let targetTemperature = min(max(colorTemperature, range.lowerBound), range.upperBound)
+        let previousMode = state.mode
+        let previousPower = state.isOn
+        let previousBrightness = state.brightness
+        let previousTemperature = state.colorTemperature
+        let needsPowerOn = !state.isOn
+        state.mode = option.id
+        state.isOn = true
+        state.brightness = targetBrightness
+        state.colorTemperature = targetTemperature
+        markLocalControl()
+        var didTurnOn = false
+        do {
+            if needsPowerOn {
+                try await client.setPower(true, profile: profile)
+                didTurnOn = true
+            }
+            try await client.setBrightness(targetBrightness, profile: profile, resetMode: false)
+            try await client.setColorTemperature(targetTemperature, profile: profile, resetMode: false)
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = option.title
+            return true
+        } catch {
+            state.mode = previousMode
+            state.isOn = didTurnOn ? true : previousPower
+            state.brightness = previousBrightness
+            state.colorTemperature = previousTemperature
+            show(error)
+            return false
+        }
+    }
+
+    /// 立即应用指定亮度与色温（供专注模式等本地场景联动使用），失败时回滚本地状态。
+    @discardableResult
+    func applyLighting(brightness: Int, colorTemperature: Int) async -> Bool {
+        let clampedBrightness = min(max(brightness, 1), 100)
+        let range = colorTemperatureRange
+        let clampedTemperature = min(max(colorTemperature, range.lowerBound), range.upperBound)
+        let resetsMode = shouldResetModeForManualAdjustment
+        let previousBrightness = state.brightness
+        let previousTemperature = state.colorTemperature
+        let previousMode = state.mode
+        let previousPower = state.isOn
+        let needsPowerOn = !state.isOn
+        cancelPendingControlTasks()
+        brightnessRevision += 1
+        temperatureRevision += 1
+        state.isOn = true
+        state.brightness = clampedBrightness
+        state.colorTemperature = clampedTemperature
+        if resetsMode, let freeMode = profile.freeModeValue {
+            state.mode = freeMode
+        }
+        if profile.usesPresetScenes {
+            state.mode = profile.presetSceneID(
+                brightness: clampedBrightness,
+                colorTemperature: clampedTemperature
+            )
+        }
+        guard let client else {
+            state.isOn = previousPower
+            state.brightness = previousBrightness
+            state.colorTemperature = previousTemperature
+            state.mode = previousMode
+            return false
+        }
+        markLocalControl()
+        var didTurnOn = false
+        do {
+            if needsPowerOn {
+                try await client.setPower(true, profile: profile)
+                didTurnOn = true
+            }
+            try await client.setBrightness(clampedBrightness, profile: profile, resetMode: resetsMode)
+            try await client.setColorTemperature(clampedTemperature, profile: profile, resetMode: false)
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = String(localized: "灯光已调整")
+            return true
+        } catch {
+            state.isOn = didTurnOn ? true : previousPower
+            state.brightness = previousBrightness
+            state.colorTemperature = previousTemperature
+            state.mode = previousMode
             show(error)
             return false
         }
@@ -795,7 +974,7 @@ final class LightStore {
     /// 当前模式名称（用于使用统计）；未读取到模式时返回 nil。
     private var currentModeTitle: String? {
         guard let mode = state.mode else { return nil }
-        return profile.modes.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
+        return profile.sceneOptions.first(where: { $0.id == mode })?.title ?? String(localized: "模式 \(mode)")
     }
 
     /// 记录一次开灯/模式采样（约每 5 秒一次，用于近似使用统计）。

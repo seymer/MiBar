@@ -22,6 +22,7 @@ xcrun swiftc -swift-version 5 \
   MiBar/Models/ThermometerHistoryModels.swift \
   MiBar/Models/MenuBarPreferences.swift \
   MiBar/Models/DelayOffReminderPolicy.swift \
+  MiBar/Models/FocusModeModels.swift \
   MiBar/Models/LightUsageModels.swift \
   MiBar/Models/PreferencesSyncModels.swift \
   MiBar/Models/UpdateModels.swift \
