@@ -25,7 +25,7 @@ struct HotKeyRecorderButton: View {
                         hintMessage = nil
                         center.updateShortcut(.default)
                     }
-                    .font(.system(size: 9.5))
+                    .scaledFont(size: 9.5)
                     .foregroundStyle(.secondary)
                     .buttonStyle(.plain)
                     .help(String(localized: "恢复默认快捷键 \(HotKeyShortcut.default.displayString)"))
@@ -36,9 +36,9 @@ struct HotKeyRecorderButton: View {
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: isRecording ? "record.circle" : "keyboard")
-                            .font(.system(size: 10, weight: .semibold))
+                            .scaledFont(size: 10, weight: .semibold)
                         Text(isRecording ? String(localized: "请按新组合…") : center.shortcut.displayString)
-                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .scaledFont(size: 11, weight: .medium, design: .rounded)
                             .monospacedDigit()
                             .lineLimit(1)
                     }
@@ -75,7 +75,7 @@ struct HotKeyRecorderButton: View {
 
             if let warningMessage {
                 Text(warningMessage)
-                    .font(.system(size: 9))
+                    .scaledFont(size: 9)
                     .foregroundStyle(.orange)
                     .lineLimit(2)
                     .multilineTextAlignment(.trailing)

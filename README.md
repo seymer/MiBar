@@ -1,13 +1,14 @@
 # MiBar 💡
 
 <p align="center">
-  <strong>专为 macOS 设计的米家台灯菜单栏控制工具</strong>
+  <strong>专为 macOS 设计的桌面照明菜单栏控制工具（台灯 / 显示器挂灯）</strong>
 </p>
 
 <p align="center">
   <a href="https://mibar.pages.dev/"><img src="https://img.shields.io/badge/Website-mibar.pages.dev-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
-  <img src="https://img.shields.io/badge/Platform-macOS-blue?style=flat-square&logo=apple" alt="Platform macOS" />
-  <img src="https://img.shields.io/badge/Swift-6.0-orange?style=flat-square&logo=swift" alt="Swift 6.0" />
+  <img src="https://img.shields.io/badge/Platform-macOS%2026%2B-blue?style=flat-square&logo=apple" alt="Platform macOS 26+" />
+  <img src="https://img.shields.io/badge/Version-2.0.0-0A84FF?style=flat-square" alt="Version 2.0.0" />
+  <img src="https://img.shields.io/badge/Swift-5%20language%20mode-orange?style=flat-square&logo=swift" alt="Swift 5 language mode" />
   <img src="https://img.shields.io/badge/Protocol-miIO%20%2F%20MIoT-green?style=flat-square" alt="Protocol miIO / MIoT" />
   <img src="https://img.shields.io/badge/License-MIT-purple?style=flat-square" alt="License MIT" />
 </p>
@@ -18,7 +19,7 @@
 
 ---
 
-**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，让你可以直接在 Mac 菜单栏中无缝调节**米家台灯2 清视版**（型号：`xiaomi.light.lamp38`，也兼容 `yeelink.light.lamp22` 与第一代米家台灯 `yeelink.light.lamp1`）的开关、亮度、色温与延时关灯（官方模式因型号而异），并支持可自定义的全局快捷键（默认 `⌥⌘L`）一键开关台灯。
+**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，专注**桌面照明**：让你直接在 Mac 菜单栏中调节米家台灯与显示器挂灯（内置 `xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1`）的开关、亮度、色温、模式与延时关灯，支持多灯与分组控制、BLE 米家温湿度计、桌面小组件与全局快捷键（默认 `⌥⌘L`）。其他 Wi‑Fi MIoT 灯具只提供通用适配（按 miot-spec.org 规格尝试开关/亮度/色温），不作为核心支持范围。
 
 - 🌐 **官方主页**：[https://mibar.pages.dev/](https://mibar.pages.dev/)
 - 📦 **最新发布**：[GitHub Releases](https://github.com/extrastu/MiBar/releases)
@@ -65,9 +66,10 @@
 - 📡 **IP 自动发现与离线引导**：
   - 通过局域网 miIO Hello 广播发现候选设备，再用已保存 Token 探测确认台灯；IP 变化后自动更新配置并恢复连接。
   - 后台连续同步失败时在面板提示台灯离线，提供「查找设备」入口；找不到时引导检查同一 Wi-Fi / AP 隔离，或重新扫码、手动修改 IP。
-- 🧩 **更多型号自动适配**：
-  - 手动填写 IP + Token 或米家扫码添加非内置灯具型号时，自动从公开的 miot-spec.org 拉取 MIoT 规格（仅公开元数据，控制仍纯局域网），解析基础开关/亮度/色温属性位置、色温范围、官方模式与延时关灯能力。
+- 🧩 **其他 Wi‑Fi MIoT 灯具（通用适配，非核心范围）**：
+  - 手动填写 IP + Token 或米家扫码添加非内置灯具型号时，会尝试从公开的 miot-spec.org 拉取 MIoT 规格（仅公开元数据，控制仍纯局域网），解析基础开关/亮度/色温属性位置、色温范围、官方模式与延时关灯能力；扫码列表中会标注「通用适配」，不保证全部功能可用。
   - 规格按型号缓存到本地（设备索引 7 天、型号配置 30 天），离线时使用缓存或内置能力；解析失败回退基础 light 服务（siid 2 / piid 1-3）并提示「部分功能不可用」，可在「设置 → 台灯与分组 → 编辑台灯」中手动重试。
+  - 不支持 BLE Mesh / 需要网关的灯具（现有通道是局域网 miIO UDP 54321，仅适用于 Wi‑Fi 设备）。
 - 🧷 **桌面小组件**：内置 WidgetKit 扩展（小号 / 中号），展示当前台灯开关、亮度与主温湿度计读数，并可直接在小组件中切换台灯（主应用运行期间执行命令）；另有其他台灯开启时显示提示。
 - 🌐 **语言与外观**：基于 String Catalog 的本地化，支持「跟随系统 / 简体中文 / English」界面语言（手动切换后重启应用生效）与「跟随系统 / 浅色 / 深色」外观设置（立即生效）；应用与小组件均已覆盖中英文案。
 - ☁️ **iCloud 偏好同步（可选）**：登录 iCloud 后可跨设备同步菜单栏显示偏好与全局快捷键；仅同步白名单内的界面偏好，绝不同步 Token、IP、BindKey、历史或统计数据。
@@ -91,7 +93,7 @@
 | 米家台灯（第一代） | `yeelink.light.lamp1` | 2700K–6500K | 不支持本地切换（官方模式需米家云端） | 支持（1–60 分钟，读剩余时间） | 局域网 miIO (UDP 54321，旧版 Yeelight 协议) |
 | 米家 BLE 温湿度计 | 米家 `0xFE95` 广播设备 | — | — | — | BLE 广播 |
 
-> 其他米家灯具型号无需改代码：添加时会自动解析 miot-spec.org 的公开 MIoT 规格，获得开关、亮度、色温范围、模式列表与延时关灯等基础能力（型号专属能力仍以内置 profile 为准）。如需为某型号补充专属能力，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中添加内置 profile。
+> 核心支持范围为**桌面照明**（台灯 / 显示器挂灯）：上表三个内置型号具备完整能力与型号专属设置。其他 Wi‑Fi MIoT 灯具无需改代码即可尝试通用适配：添加时会解析 miot-spec.org 的公开 MIoT 规格，获得开关、亮度、色温范围、模式列表与延时关灯等基础能力（型号专属能力仍以内置 profile 为准），扫码列表中会标注「通用适配」，不保证全部功能可用；BLE Mesh / 需要网关的灯具不支持。如需为某型号补充专属能力，可在 `MiBar/Models/LightModels.swift` 的 `LightHardwareModel.profile(for:)` 中添加内置 profile。
 >
 > **第一代米家台灯（`lamp1`）说明**：该型号固件不响应本地 MIoT `get_properties`，MiBar 改用旧版 Yeelight miIO 命令（`get_prop` / `set_power` / `set_bright` / `set_ct_abx`）控制开关、亮度与色温，并通过 `cron_add` / `cron_get` / `cron_del` 实现延时关灯。米家 App 中的定时开关、儿童模式、收藏模式与专注模式依赖米家云端/插件，lamp1 的本地协议没有对应命令；MiBar 坚持纯局域网直连、不经过云端，因此不提供这些功能，也不展示无法工作的按钮。
 >
@@ -241,9 +243,9 @@ MiBar/Localizable.xcstrings             # 简体中文（源语言）与 English
 
 ### 环境要求
 
-- **macOS**：macOS 14.0 (Sonoma) 及以上
-- **Xcode**：Xcode 15.0+ 或 16.0+
-- **Swift**：Swift 6.0
+- **macOS**：macOS 26.0 (Tahoe) 及以上
+- **Xcode**：Xcode 26.0+（Swift 6 工具链，项目使用 Swift 5 language mode / MainActor 默认隔离）
+- **Swift**：Swift 5 language mode（Xcode 26+ Swift 6 toolchain）
 
 ### 构建步骤
 

@@ -2,12 +2,12 @@
 set -euo pipefail
 
 # ==============================================================================
-# 生成 Sparkle appcast.xml（单个最新版本条目）
+# 生成/更新 Sparkle appcast.xml（保留历史条目，插入/更新当前版本）
 #
 # 用法:
-#   ./scripts/generate-appcast.sh --version 1.5.0 --build 2 \
-#       --url https://github.com/extrastu/MiBar/releases/download/v1.5.0/MiBar-1.5.0.dmg \
-#       [--file dist/MiBar-1.5.0.dmg] \
+#   ./scripts/generate-appcast.sh --version 2.0.0 --build 3 \
+#       --url https://github.com/extrastu/MiBar/releases/download/v2.0.0/MiBar-2.0.0.dmg \
+#       [--file dist/MiBar-2.0.0.dmg] \
 #       [--sign-update /path/to/sign_update | --signature <edSignature>] \
 #       [--notes-url <url>] [--output dist/appcast.xml]
 #
@@ -16,6 +16,7 @@ set -euo pipefail
 #     sign_update 工具生成，或使用 --signature 传入已有签名（测试时可用占位值）。
 #   - 未提供 --version / --build 时从 Xcode 工程读取 MARKETING_VERSION 与
 #     CURRENT_PROJECT_VERSION。
+#   - 若 output 已存在，会保留其中其他版本 <item>，并替换同版本条目。
 # ==============================================================================
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -116,6 +117,37 @@ if [[ -n "${NOTES_URL}" ]]; then
 fi
 
 mkdir -p "$(dirname "${OUTPUT}")"
+
+ITEM_FILE="$(mktemp)"
+{
+    printf '    <item>\n'
+    printf '      <title>%s %s</title>\n' "${APP_NAME}" "${ESCAPED_VERSION}"
+    if [[ -n "${ESCAPED_NOTES_URL}" ]]; then
+        printf '      <sparkle:releaseNotesLink>%s</sparkle:releaseNotesLink>\n' "${ESCAPED_NOTES_URL}"
+    fi
+    printf '      <pubDate>%s</pubDate>\n' "${PUB_DATE}"
+    printf '      <enclosure url="%s" sparkle:version="%s" sparkle:shortVersionString="%s" length="%s" type="application/octet-stream" sparkle:edSignature="%s" />\n' \
+        "${ESCAPED_URL}" "${ESCAPED_BUILD}" "${ESCAPED_VERSION}" "${LENGTH}" "${ESCAPED_SIGNATURE}"
+    printf '    </item>\n'
+} > "${ITEM_FILE}"
+
+EXISTING_ITEMS=""
+if [[ -f "${OUTPUT}" ]]; then
+    # 只提取已有的 <item>…</item> 块（不包含 XML 声明与 <channel> 外壳），并跳过同版本条目。
+    EXISTING_ITEMS=$(awk -v ver="${VERSION}" '
+        /<item>/ { inItem = 1; buf = "" }
+        inItem { buf = buf $0 "\n" }
+        /<\/item>/ {
+            inItem = 0
+            hasAttr = index(buf, "sparkle:shortVersionString=\"" ver "\"") > 0
+            hasElem = index(buf, "<sparkle:shortVersionString>" ver "</sparkle:shortVersionString>") > 0
+            if (!hasAttr && !hasElem) {
+                printf "%s", buf
+            }
+        }
+    ' "${OUTPUT}")
+fi
+
 {
     cat <<EOF
 <?xml version="1.0" encoding="utf-8"?>
@@ -125,20 +157,17 @@ mkdir -p "$(dirname "${OUTPUT}")"
     <link>https://github.com/${REPOSITORY}/releases</link>
     <description>${APP_NAME} 更新日志</description>
     <language>zh-Hans</language>
-    <item>
-      <title>${APP_NAME} ${ESCAPED_VERSION}</title>
 EOF
-    if [[ -n "${ESCAPED_NOTES_URL}" ]]; then
-        echo "      <sparkle:releaseNotesLink>${ESCAPED_NOTES_URL}</sparkle:releaseNotesLink>"
+    cat "${ITEM_FILE}"
+    if [[ -n "${EXISTING_ITEMS}" ]]; then
+        printf '%s\n' "${EXISTING_ITEMS}"
     fi
     cat <<EOF
-      <pubDate>${PUB_DATE}</pubDate>
-      <enclosure url="${ESCAPED_URL}" sparkle:version="${ESCAPED_BUILD}" sparkle:shortVersionString="${ESCAPED_VERSION}" length="${LENGTH}" type="application/octet-stream" sparkle:edSignature="${ESCAPED_SIGNATURE}" />
-    </item>
   </channel>
 </rss>
 EOF
 } > "${OUTPUT}"
+rm -f "${ITEM_FILE}"
 
 echo "已生成 appcast: ${OUTPUT}"
 echo "  版本: ${VERSION} (Build ${BUILD})"

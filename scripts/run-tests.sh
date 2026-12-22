@@ -9,7 +9,8 @@ OUT_DIR="$(mktemp -d)"
 trap 'rm -rf "$OUT_DIR"' EXIT
 BINARY="$OUT_DIR/mibar-core-tests"
 
-xcrun swiftc -swift-version 6 \
+# Use Swift 5 language mode to match the app target (Xcode 26+ Swift 6 toolchain, MainActor default isolation).
+xcrun swiftc -swift-version 5 \
   Shared/WidgetShared.swift \
   MiBar/Utilities/DataExtensions.swift \
   MiBar/Models/LightModels.swift \

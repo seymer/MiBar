@@ -288,6 +288,50 @@ struct CoreTests {
             check(false, "MIoT response decode threw \(error)")
         }
 
+        // MARK: 旧版取消幂等与历史写盘代数
+        check(
+            MiIOClient.isBenignLegacyCancelRejection(MiIOClientError.commandRejected("cron_del")),
+            "legacy cron_del rejection treated as idempotent success"
+        )
+        check(
+            !MiIOClient.isBenignLegacyCancelRejection(DatagramTransportError.timeout),
+            "legacy cron_del transport error still fails"
+        )
+        check(
+            !MiIOClient.isBenignLegacyCancelRejection(MiIOClientError.commandFailed(code: -704, message: nil)),
+            "legacy cron_del other device error still fails"
+        )
+
+        let generationBeforeClear: UInt64 = 3
+        let generationAfterClear: UInt64 = 4
+        check(
+            MiIOClient.shouldWriteHistory(generation: generationBeforeClear, current: generationBeforeClear),
+            "history write with current generation allowed"
+        )
+        check(
+            !MiIOClient.shouldWriteHistory(generation: generationBeforeClear, current: generationAfterClear),
+            "history write scheduled before clear is suppressed"
+        )
+        check(
+            MiIOClient.shouldWriteHistory(generation: generationAfterClear, current: generationAfterClear),
+            "history write scheduled after clear is allowed"
+        )
+        // 按 MAC 隔离：清除 A（代数 +1）不应影响 B 的旧调度快照。
+        var generationsByMAC: [String: UInt64] = ["AABBCCDDEEFF": 3, "112233445566": 7]
+        generationsByMAC["AABBCCDDEEFF", default: 0] &+= 1
+        check(
+            !MiIOClient.shouldWriteHistory(generation: 3, currentByMAC: generationsByMAC, mac: "AABBCCDDEEFF"),
+            "clearing MAC A suppresses its stale write"
+        )
+        check(
+            MiIOClient.shouldWriteHistory(generation: 7, currentByMAC: generationsByMAC, mac: "112233445566"),
+            "clearing MAC A does not suppress MAC B"
+        )
+        check(
+            MiIOClient.shouldWriteHistory(generation: 4, currentByMAC: generationsByMAC, mac: "AABBCCDDEEFF"),
+            "MAC A write after clear is allowed"
+        )
+
         // MARK: 型号专属能力归一化
         if let gradient = lamp38.gradientTime {
             check(gradient.normalized(-1) == 0, "gradient clamps lower bound")

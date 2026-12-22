@@ -5,19 +5,32 @@ on:
     tags:
       - "v*"
 
+permissions:
+  contents: read
+
+concurrency:
+  group: release-check-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    runs-on: macos-latest
+    # Project targets macOS 26.0 (Tahoe). Use macos-26 to match deployment target/SDK.
+    runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
       - name: Show Xcode version
         run: xcodebuild -version
 
+      - name: Check script syntax
+        run: bash -n scripts/*.sh
+
       - name: Run core logic tests
         run: ./scripts/run-tests.sh
 
-      - name: Build app (unsigned)
+      - name: Build app (unsigned, release)
         run: |
           xcodebuild \
             -project MiBar.xcodeproj \

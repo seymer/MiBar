@@ -108,10 +108,10 @@ struct LampsSettingsView: View {
             if let groupNotice {
                 HStack(spacing: 8) {
                     Image(systemName: noticeIsError ? "exclamationmark.triangle.fill" : "checkmark.circle.fill")
-                        .font(.system(size: 11.5))
+                        .scaledFont(size: 11.5)
                         .foregroundStyle(noticeIsError ? .orange : .green)
                     Text(groupNotice)
-                        .font(.system(size: 11.5))
+                        .scaledFont(size: 11.5)
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 0)
                 }
@@ -128,13 +128,13 @@ struct LampsSettingsView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
                             Image(systemName: "lightbulb.slash")
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(size: 13, weight: .semibold)
                                 .foregroundStyle(MiBarDesign.Palette.lamp.opacity(0.75))
                             Text(String(localized: "尚未添加台灯"))
-                                .font(.system(size: 13, weight: .medium))
+                                .scaledFont(size: 13, weight: .medium)
                         }
                         Text(String(localized: "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。"))
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -156,10 +156,10 @@ struct LampsSettingsView: View {
                     if manager.groups.isEmpty {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "square.stack.3d.up")
-                                .font(.system(size: 13, weight: .semibold))
+                                .scaledFont(size: 13, weight: .semibold)
                                 .foregroundStyle(MiBarDesign.Palette.warning.opacity(0.75))
                             Text(String(localized: "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。"))
-                                .font(.system(size: 11.5))
+                                .scaledFont(size: 11.5)
                                 .foregroundStyle(.secondary)
                                 .fixedSize(horizontal: false, vertical: true)
                         }
@@ -176,7 +176,7 @@ struct LampsSettingsView: View {
                         isCreatingGroup = true
                     } label: {
                         Label(String(localized: "新建分组"), systemImage: "plus")
-                            .font(.system(size: 11.5, weight: .medium))
+                            .scaledFont(size: 11.5, weight: .medium)
                     }
                     .buttonStyle(MiBarSecondaryButtonStyle())
                     .controlSize(.small)
@@ -190,14 +190,14 @@ struct LampsSettingsView: View {
         let isSelected = lamp.lampID == manager.selectedLampID
         return HStack(spacing: 12) {
             Image(systemName: lamp.isConfigured ? "lightbulb.2.fill" : "lightbulb")
-                .font(.system(size: 14, weight: .semibold))
+                .scaledFont(size: 14, weight: .semibold)
                 .foregroundStyle(lamp.isConfigured ? (lamp.state.isOn ? Color.orange : Color.secondary) : Color.orange.opacity(0.5))
                 .frame(width: 20)
 
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(lamp.displayName)
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(size: 13, weight: .medium)
                         .lineLimit(1)
                     if isSelected {
                         badge(String(localized: "当前"), color: .accentColor)
@@ -210,7 +210,7 @@ struct LampsSettingsView: View {
                     }
                 }
                 Text(lampSummary(lamp))
-                    .font(.system(size: 11))
+                    .scaledFont(size: 11)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
@@ -230,9 +230,9 @@ struct LampsSettingsView: View {
             } label: {
                 HStack(spacing: 3) {
                     Text(String(localized: "编辑"))
-                        .font(.system(size: 11.5, weight: .medium))
+                        .scaledFont(size: 11.5, weight: .medium)
                     Image(systemName: "chevron.right")
-                        .font(.system(size: 9, weight: .semibold))
+                        .scaledFont(size: 9, weight: .semibold)
                 }
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 9)
@@ -262,7 +262,7 @@ struct LampsSettingsView: View {
 
     private func badge(_ text: String, color: Color) -> some View {
         Text(text)
-            .font(.system(size: 9.5, weight: .semibold))
+            .scaledFont(size: 9.5, weight: .semibold)
             .foregroundStyle(color)
             .padding(.horizontal, 5)
             .padding(.vertical, 1.5)
@@ -286,13 +286,13 @@ struct LampsSettingsView: View {
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 8) {
                 Image(systemName: "square.stack.3d.up.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(.secondary)
                 Text(group.name)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(size: 13, weight: .medium)
                     .lineLimit(1)
                 Text(String(localized: "\(configuredCount)/\(members.count) 盏可用"))
-                    .font(.system(size: 10.5))
+                    .scaledFont(size: 10.5)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 6)
 
@@ -310,7 +310,7 @@ struct LampsSettingsView: View {
                         noticeIsError = false
                     } label: {
                         Text(String(localized: "确认移除?"))
-                            .font(.system(size: 11.5, weight: .medium))
+                            .scaledFont(size: 11.5, weight: .medium)
                     }
                     .buttonStyle(MiBarDestructiveButtonStyle())
                     .controlSize(.small)
@@ -319,7 +319,7 @@ struct LampsSettingsView: View {
                         editingGroup = group
                     } label: {
                         Image(systemName: "pencil")
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(size: 11, weight: .medium)
                             .foregroundStyle(.secondary)
                             .frame(width: 26, height: 26)
                             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
@@ -331,7 +331,7 @@ struct LampsSettingsView: View {
                         beginGroupDeleteConfirmation(group.id)
                     } label: {
                         Image(systemName: "trash")
-                            .font(.system(size: 11, weight: .medium))
+                            .scaledFont(size: 11, weight: .medium)
                             .foregroundStyle(.secondary)
                             .frame(width: 26, height: 26)
                             .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color.primary.opacity(0.045)))
@@ -343,7 +343,7 @@ struct LampsSettingsView: View {
 
             if confirmingDeleteGroupID == group.id {
                 Text(String(localized: "只删除分组，不会删除组内台灯。"))
-                    .font(.system(size: 10.5))
+                    .scaledFont(size: 10.5)
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
@@ -363,8 +363,6 @@ struct LampsSettingsView: View {
                         }
                     }
                 }
-                .disabled(!isEnabled)
-                .opacity(isEnabled ? 1 : 0.45)
 
                 groupMenuButton(String(localized: "色温"), icon: "thermometer.sun") {
                     ForEach([3000, 4000, 5000, 6500], id: \.self) { kelvin in
@@ -373,8 +371,6 @@ struct LampsSettingsView: View {
                         }
                     }
                 }
-                .disabled(!isEnabled)
-                .opacity(isEnabled ? 1 : 0.45)
 
                 groupMenuButton(String(localized: "延时"), icon: "timer") {
                     ForEach([15, 30, 60], id: \.self) { minutes in
@@ -387,11 +383,11 @@ struct LampsSettingsView: View {
                         run(.cancelDelayOff, group: group)
                     }
                 }
-                .disabled(!isEnabled)
-                .opacity(isEnabled ? 1 : 0.45)
 
                 Spacer(minLength: 0)
             }
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.45)
         }
         .padding(.vertical, 2)
     }
@@ -400,7 +396,7 @@ struct LampsSettingsView: View {
         Button(action: action) {
             HStack(spacing: 4) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
+                    .scaledFont(size: 10, weight: .semibold)
                 Text(title)
             }
         }
@@ -459,9 +455,9 @@ private struct GroupMenuButton<Content: View>: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: icon)
-                    .font(.system(size: 10, weight: .semibold))
+                    .scaledFont(size: 10, weight: .semibold)
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
+                    .scaledFont(size: 11.5, weight: .medium)
             }
         }
         .menuStyle(.button)
@@ -518,7 +514,7 @@ struct LampEditorView: View {
                         fieldLabel(String(localized: "名称（可选）"))
                         TextField(String(localized: "例如：书桌台灯"), text: $name)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13))
+                            .scaledFont(size: 13)
                             .padding(.horizontal, 12)
                             .frame(height: 36)
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.045)))
@@ -532,7 +528,7 @@ struct LampEditorView: View {
                         )
                         TextField(String(localized: "台灯 IPv4 地址 (例: 192.168.31.200)"), text: $host)
                             .textFieldStyle(.plain)
-                            .font(.system(size: 13, design: .monospaced))
+                            .scaledFont(size: 13, design: .monospaced)
                             .padding(.horizontal, 12)
                             .frame(height: 36)
                             .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.045)))
@@ -557,10 +553,10 @@ struct LampEditorView: View {
                             Group {
                                 if isTokenVisible {
                                     TextField(String(localized: "32 位 Token (Hex)"), text: $token)
-                                        .font(.system(size: 13, design: .monospaced))
+                                        .scaledFont(size: 13, design: .monospaced)
                                 } else {
                                     SecureField(String(localized: "32 位 Token (Hex)"), text: $token)
-                                        .font(.system(size: 13))
+                                        .scaledFont(size: 13)
                                 }
                             }
                             .textFieldStyle(.plain)
@@ -570,7 +566,7 @@ struct LampEditorView: View {
                                     isTokenVisible.toggle()
                                 } label: {
                                     Image(systemName: isTokenVisible ? "eye.slash.fill" : "eye.fill")
-                                        .font(.system(size: 11.5))
+                                        .scaledFont(size: 11.5)
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
@@ -595,9 +591,9 @@ struct LampEditorView: View {
                 if let errorMessage {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .scaledFont(size: 11)
                         Text(errorMessage)
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 0)
                     }
@@ -646,7 +642,7 @@ struct LampEditorView: View {
 
                 if isConfirmingRemove {
                     Text(String(localized: "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。"))
-                        .font(.system(size: 10.5))
+                        .scaledFont(size: 10.5)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -674,13 +670,13 @@ struct LampEditorView: View {
                         .fill(store.isConnected ? Color.green : Color.orange)
                         .frame(width: 8, height: 8)
                     Text(store.isConnected ? String(localized: "已连接") : (store.isConfigured ? String(localized: "未连接") : String(localized: "待补全配置")))
-                        .font(.system(size: 12.5, weight: .medium))
+                        .scaledFont(size: 12.5, weight: .medium)
                     Text(store.displayName)
-                        .font(.system(size: 11.5))
+                        .scaledFont(size: 11.5)
                         .foregroundStyle(.secondary)
                     if !store.model.isEmpty {
                         Text("(\(store.model))")
-                            .font(.system(size: 10.5, design: .monospaced))
+                            .scaledFont(size: 10.5, design: .monospaced)
                             .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
@@ -691,10 +687,10 @@ struct LampEditorView: View {
                     SettingsDivider()
                     HStack(spacing: 6) {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 11))
+                            .scaledFont(size: 11)
                             .foregroundStyle(.orange)
                         Text(notice)
-                            .font(.system(size: 11.5))
+                            .scaledFont(size: 11.5)
                             .foregroundStyle(.orange)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
@@ -746,7 +742,7 @@ struct LampEditorView: View {
 
     private func fieldLabel(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 11.5, weight: .medium))
+            .scaledFont(size: 11.5, weight: .medium)
             .foregroundStyle(.secondary)
     }
 
@@ -763,7 +759,7 @@ struct LampEditorView: View {
                 copyToPasteboard(value, feedback: String(localized: "已复制"))
             } label: {
                 Image(systemName: "doc.on.doc")
-                    .font(.system(size: 10.5, weight: .medium))
+                    .scaledFont(size: 10.5, weight: .medium)
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -804,9 +800,9 @@ struct LampEditorView: View {
     private func hint(_ text: String, color: Color) -> some View {
         HStack(spacing: 5) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
+                .scaledFont(size: 10)
             Text(text)
-                .font(.system(size: 11))
+                .scaledFont(size: 11)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .foregroundStyle(color)
@@ -879,15 +875,15 @@ struct GroupEditorSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             Text(group == nil ? String(localized: "新建分组") : String(localized: "编辑分组"))
-                .font(.system(size: 16, weight: .semibold))
+                .scaledFont(size: 16, weight: .semibold)
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(String(localized: "分组名称"))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .scaledFont(size: 11.5, weight: .medium)
                     .foregroundStyle(.secondary)
                 TextField(String(localized: "例如：书房 / 客厅"), text: $name)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 13))
+                    .scaledFont(size: 13)
                     .padding(.horizontal, 12)
                     .frame(height: 36)
                     .background(RoundedRectangle(cornerRadius: 8).fill(Color.primary.opacity(0.05)))
@@ -896,11 +892,11 @@ struct GroupEditorSheet: View {
 
             VStack(alignment: .leading, spacing: 7) {
                 Text(String(localized: "包含台灯"))
-                    .font(.system(size: 11.5, weight: .medium))
+                    .scaledFont(size: 11.5, weight: .medium)
                     .foregroundStyle(.secondary)
                 if manager.lamps.isEmpty {
                     Text(String(localized: "还没有台灯，请先添加台灯。"))
-                        .font(.system(size: 11.5))
+                        .scaledFont(size: 11.5)
                         .foregroundStyle(.secondary)
                 } else {
                     ScrollView(.vertical) {
@@ -917,7 +913,7 @@ struct GroupEditorSheet: View {
                                     }
                                 )) {
                                     Text(lamp.displayName)
-                                        .font(.system(size: 12.5))
+                                        .scaledFont(size: 12.5)
                                 }
                                 .toggleStyle(.checkbox)
                             }

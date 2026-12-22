@@ -95,9 +95,9 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors" id="logoText">MiBar</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v1.5.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.0.0</span>
           </div>
-          <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏挂灯控制器</span>
+          <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
         </div>
       </a>
 
@@ -162,7 +162,7 @@
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-amber-500/30 backdrop-blur-2xl shadow-xl hover:border-amber-400/50 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl font-bold text-white">v1.5.0</span>
+              <span class="text-xl font-bold text-white">v2.0.0</span>
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Latest</span>
             </div>
             <time class="text-xs text-slate-400 font-mono">2026-09-03</time>
@@ -177,7 +177,7 @@
               </h3>
               <ul class="space-y-2 list-disc list-inside text-slate-300">
                 <li><strong class="text-white">彻底废除 Tab 分栏</strong>：重构为全流程单流式统一设备中心。</li>
-                <li><strong class="text-white">无设备自适应导入</strong>：未配任何设备时直出米家 App 快速扫码；扫码成功后列出名下所有挂灯与温湿度计卡片，支持用户自主勾选点击「添加」。</li>
+                <li><strong class="text-white">无设备自适应导入</strong>：未配任何设备时直出米家 App 快速扫码；扫码成功后列出名下所有台灯与温湿度计卡片，支持用户自主勾选点击「添加」。</li>
                 <li><strong class="text-white">统一已连接列表与二级详情</strong>：已有设备时直出统一设备列表，点击任一项进入专属二级详情修改 IP / Token / 名称 / 设为主设备或移除；导航与返回文案统一规范为「列表」。</li>
               </ul>
             </div>
@@ -288,7 +288,7 @@
 
       </article>
 
-      <!-- Release v1.0.0 -->
+      <!-- Release v2.0.0 -->
       <article class="relative flex flex-col sm:flex-row items-start group">
         
         <!-- Center Icon Badge -->
@@ -299,8 +299,8 @@
         <!-- Release Content Card -->
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
-            <span class="text-xl font-bold text-white">v1.0.0</span>
-            <time class="text-xs text-slate-400 font-mono">2026-08-30</time>
+            <span class="text-xl font-bold text-white">v2.0.0</span>
+            <time class="text-xs text-slate-400 font-mono">2026-12-21</time>
           </div>
 
           <div class="space-y-4 text-sm text-slate-300">
@@ -308,11 +308,11 @@
               <span class="text-amber-400">🚀</span> 初始版本发布
             </h3>
             <ul class="space-y-2 list-disc list-inside text-slate-300">
-              <li><strong class="text-white">macOS 原生菜单栏常驻</strong>：适配 macOS 14+ / 26+ 原生毛玻璃弹出窗口与自适应收缩。</li>
-              <li><strong class="text-white">局域网 miIO 直连</strong>：基于 UDP 报文与 AES-128-CBC 加密，毫秒级极速调光。</li>
-              <li><strong class="text-white">双维度平滑滑块</strong>：高精度支持 1%~100% 亮度与 2700K~6500K 色温调节，支持触控板与滚轮手势。</li>
-              <li><strong class="text-white">四大快捷情景</strong>：一键切换夜间、休闲、阅读与专注模式。</li>
-              <li><strong class="text-white">米家扫码快速导入</strong>：免抓包自动拉取挂灯 IP 与通信凭据。</li>
+              <li><strong class="text-white">多台灯与分组控制</strong>：多盏台灯独立配置，分组并发下发并汇总成功/失败/跳过。</li>
+              <li><strong class="text-white">米家台灯全系支持</strong>：内置 lamp38 / lamp22 专属能力，lamp1 按旧版 Yeelight 协议，其他型号经 MIoT 规格自动适配。</li>
+              <li><strong class="text-white">温湿度计与历史曲线</strong>：BLE 米家广播读取温湿度，支持多台计与历史 CSV/JSON 导出。</li>
+              <li><strong class="text-white">修复扫码登录</strong>：长轮询不再频繁重连，避免小米票据 403。</li>
+              <li><strong class="text-white">安全存储重构</strong>：台灯 Token 与温湿度计 BindKey 统一存入 macOS 钥匙串，不再明文落盘。</li>
             </ul>
           </div>
         </div>
@@ -330,7 +330,7 @@
       <div class="flex items-center gap-3">
         <img src="assets/32.png" alt="MiBar" class="w-6 h-6 rounded-md">
         <span class="font-bold text-white">MiBar</span>
-        <span>— 专为 macOS 设计的米家智能显示器挂灯 1S 控制器</span>
+        <span>— 专为 macOS 设计的桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）</span>
       </div>
 
       <div class="flex items-center gap-6 text-xs">

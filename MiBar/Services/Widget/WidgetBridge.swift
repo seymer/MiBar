@@ -98,6 +98,11 @@ final class WidgetBridge {
             Self.logger.info("⌛️ [WidgetBridge] 丢弃过期小组件命令: \(command.action.rawValue, privacy: .public)")
             return
         }
+        // 校验来源：仅接受小组件自身写入的命令（临时共享域无跨 App 访问控制）。
+        guard command.sourceBundleID == MiBarWidgetShared.widgetBundleID else {
+            Self.logger.info("⛔ [WidgetBridge] 丢弃来源不明的小组件命令: \(command.sourceBundleID, privacy: .public)")
+            return
+        }
         guard command.action == .togglePower,
               let lightStore = lampManager?.selectedLamp,
               lightStore.isConfigured else { return }

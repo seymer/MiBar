@@ -5,15 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <!-- Primary SEO Meta Tags -->
-    <title>MiBar 💡 - 专为 macOS 设计的米家智能显示器挂灯 1S 菜单栏控制工具</title>
-    <meta name="title" content="MiBar 💡 - 专为 macOS 设计的米家智能显示器挂灯 1S 菜单栏控制工具" />
+    <title>MiBar 💡 - macOS 桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）</title>
+    <meta name="title" content="MiBar 💡 - macOS 桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）" />
     <meta
       name="description"
-      content="MiBar 是一款轻量、优雅的 macOS 菜单栏应用，基于 miIO 局域网协议秒级控制米家智能显示器挂灯 1S。支持无级亮度/色温调节、情景预设、米家扫码快速配对与系统钥匙串安全存储。"
+      content="MiBar 是一款轻量、优雅的 macOS 菜单栏桌面照明控制工具，基于 miIO 局域网协议控制米家台灯与显示器挂灯（内置 lamp38 / lamp22 / lamp1 旧版 Yeelight），支持多灯与分组、无级亮度/色温调节、情景预设、米家扫码快速配对与系统钥匙串安全存储；其他 Wi-Fi MIoT 灯具提供通用适配，另支持 BLE 温湿度计。"
     />
     <meta
       name="keywords"
-      content="MiBar, 米家智能显示器挂灯, 米家挂灯, macOS 菜单栏, miIO, 屏幕挂灯控制, Yeelight, yeelink.light.lamp22, SwiftUI, macOS MenuBar"
+      content="MiBar, 米家台灯, 米家智能台灯, 米家智能显示器挂灯, macOS 菜单栏, miIO, Yeelight, yeelink.light.lamp22, yeelink.light.lamp1, xiaomi.light.lamp38, SwiftUI, macOS MenuBar"
     />
     <meta name="author" content="extrastu" />
     <meta name="robots" content="index, follow" />
@@ -22,10 +22,10 @@
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://mibar.pages.dev/" />
-    <meta property="og:title" content="MiBar 💡 - 专为 macOS 设计的米家智能显示器挂灯 1S 菜单栏控制工具" />
+    <meta property="og:title" content="MiBar 💡 - macOS 桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）" />
     <meta
       property="og:description"
-      content="常驻 macOS 菜单栏，毫秒级局域网直连调光，米家扫码一键配对，享受原生优雅的智能挂灯控制体验。"
+      content="常驻 macOS 菜单栏，毫秒级局域网直连调光，米家扫码一键配对，享受原生优雅的智能台灯控制体验。"
     />
     <meta property="og:image" content="https://mibar.pages.dev/assets/512.png" />
     <meta property="og:site_name" content="MiBar" />
@@ -34,10 +34,10 @@
     <!-- Twitter -->
     <meta property="twitter:card" content="summary_large_image" />
     <meta property="twitter:url" content="https://mibar.pages.dev/" />
-    <meta property="twitter:title" content="MiBar 💡 - 专为 macOS 设计的米家智能显示器挂灯 1S 菜单栏控制工具" />
+    <meta property="twitter:title" content="MiBar 💡 - macOS 桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）" />
     <meta
       property="twitter:description"
-      content="常驻 macOS 菜单栏，毫秒级局域网直连调光，米家扫码一键配对，享受原生优雅的智能挂灯控制体验。"
+      content="常驻 macOS 菜单栏，毫秒级局域网直连调光，米家扫码一键配对，享受原生优雅的智能台灯控制体验。"
     />
     <meta property="twitter:image" content="https://mibar.pages.dev/assets/512.png" />
 
@@ -53,9 +53,9 @@
         "@context": "https://schema.org",
         "@type": "SoftwareApplication",
         "name": "MiBar",
-        "operatingSystem": "macOS 14.0+",
+        "operatingSystem": "macOS 26.0+",
         "applicationCategory": "UtilitiesApplication",
-        "description": "专为 macOS 设计的米家智能显示器挂灯 1S (yeelink.light.lamp22) 菜单栏控制工具，支持局域网 miIO 毫秒直连、米家扫码配对、色温与亮度平滑调节。",
+        "description": "专为 macOS 设计的桌面照明控制工具，支持米家台灯与显示器挂灯（lamp38 / lamp22 / lamp1 旧版 Yeelight）、多灯与分组控制、温湿度计；其他 Wi-Fi MIoT 灯具提供通用适配，支持局域网 miIO 毫秒直连、米家扫码配对、色温与亮度平滑调节。",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -69,7 +69,7 @@
         "url": "https://mibar.pages.dev/",
         "image": "https://mibar.pages.dev/assets/512.png",
         "license": "https://opensource.org/licenses/MIT",
-        "softwareVersion": "1.5.0"
+        "softwareVersion": "2.0.0"
       }
     </script>
 
@@ -162,10 +162,10 @@
               >
               <span
                 class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30"
-                >v1.5.0</span
+                >v2.0.0</span
               >
             </div>
-            <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏挂灯控制器</span>
+            <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
           </div>
         </a>
 
@@ -241,7 +241,7 @@
               class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/5 border border-white/15 text-amber-300 text-xs font-medium mb-6 shadow-inner backdrop-blur-md"
             >
               <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-              <span>适配 macOS Sonoma & Sequoia · Swift 6 原生</span>
+              <span>适配 macOS Tahoe (26.0+) · Swift 5 语言模式</span>
             </div>
 
             <h1 class="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-white mb-6 leading-tight">
@@ -252,7 +252,7 @@
             <p
               class="text-base sm:text-lg lg:text-xl text-slate-300 font-normal leading-relaxed mb-8 max-w-2xl mx-auto"
             >
-              专为 macOS 设计的<strong class="text-white font-semibold">米家智能显示器挂灯 1S</strong> 菜单栏工具。<br
+              专为 macOS 设计的桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）。<br
                 class="hidden sm:inline"
               />
               常驻菜单栏，局域网直连毫秒响应，扫码一秒配对，彻底告别物理旋钮与手机 App。
@@ -415,7 +415,7 @@
                     class="w-72 sm:w-88 h-40 bg-neutral-900 border-2 border-neutral-700 rounded-xl shadow-2xl -mt-36 relative z-15 flex flex-col items-center justify-center overflow-hidden"
                   >
                     <div class="text-[11px] text-slate-400 font-mono flex items-center gap-2 mb-1">
-                      <span class="w-2 h-2 rounded-full bg-emerald-400"></span> 挂灯光照实时渲染
+                      <span class="w-2 h-2 rounded-full bg-emerald-400"></span> 台灯光照实时渲染
                     </div>
                     <div id="lampStatusDisplay" class="text-sm font-semibold text-white tracking-wide">
                       已开启 · 80% 亮度 · 4000K
@@ -439,7 +439,7 @@
                           <img src="assets/64.png" alt="MiBar" class="w-full h-full object-cover" />
                         </div>
                         <div>
-                          <h3 class="text-sm font-bold text-white leading-tight">米家显示器挂灯 1S</h3>
+                          <h3 class="text-sm font-bold text-white leading-tight">多台米家台灯</h3>
                           <div class="flex items-center gap-1.5 text-[11px] text-emerald-400">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping"></span>
                             <span id="connStatusText">局域网直连 (192.168.31.88)</span>
@@ -585,7 +585,7 @@
               不只是控制，更是<span class="text-gradient">原生与极致</span>
             </p>
             <p class="text-slate-400 text-base sm:text-lg mt-4">
-              告别每次打开手机 App 的繁琐操作。MiBar 以纯正的 macOS 设计语言与强悍的底层通信能力，重塑挂灯交互。
+              告别每次打开手机 App 的繁琐操作。MiBar 以纯正的 macOS 设计语言与强悍的底层通信能力，重塑台灯交互。
             </p>
           </div>
 
@@ -607,7 +607,7 @@
               </div>
               <h3 class="text-xl font-bold text-white mb-2">纯正 macOS 原生质感</h3>
               <p class="text-slate-400 text-sm leading-relaxed">
-                针对 macOS Sonoma 与 Sequoia
+                针对 macOS 26 (Tahoe)
                 深度打磨。常驻菜单栏，采用原生毛玻璃材质、自适应弹窗与丝滑弹性阻尼动画，轻巧无感。
               </p>
             </div>
@@ -628,7 +628,7 @@
               </div>
               <h3 class="text-xl font-bold text-white mb-2">局域网 miIO 秒级响应</h3>
               <p class="text-slate-400 text-sm leading-relaxed">
-                基于 local UDP 加密握手直连挂灯（端口
+                基于 local UDP 加密握手直连台灯（端口
                 54321）。毫秒级即时反馈，断网亦可在局域网内稳定控制，无需等待外网云端中转。
               </p>
             </div>
@@ -710,9 +710,9 @@
                   />
                 </svg>
               </div>
-              <h3 class="text-xl font-bold text-white mb-2">现代 Swift 6 架构</h3>
+              <h3 class="text-xl font-bold text-white mb-2">现代 Swift 架构</h3>
               <p class="text-slate-400 text-sm leading-relaxed">
-                纯 SwiftUI + Observation (`@Observable`) 构建，严格遵循 Swift Concurrency 线程安全。内存占用低于
+                纯 SwiftUI + Observation (`@Observable`) 构建，Swift 5 语言模式 + MainActor 默认隔离；内存占用低于
                 15MB，超低能耗。
               </p>
             </div>
@@ -758,7 +758,7 @@
                 </li>
                 <li class="flex items-start gap-2.5">
                   <span class="text-amber-400 font-bold">③</span>
-                  <span>MiBar 将自动解析名下的显示器挂灯 1S，并自动填入 IP 与 Token。</span>
+                  <span>MiBar 将自动解析名下的米家台灯，并自动填入 IP 与 Token。</span>
                 </li>
                 <li class="flex items-start gap-2.5">
                   <span class="text-amber-400 font-bold">④</span>
@@ -830,16 +830,26 @@
                   </thead>
                   <tbody class="divide-y divide-white/5 text-slate-300 font-mono text-xs">
                     <tr>
-                      <td class="py-3.5 font-sans font-medium text-white">米家智能显示器挂灯 1S</td>
+                      <td class="py-3.5 font-sans font-medium text-white">米家台灯（lamp38）</td>
+                      <td class="py-3.5 text-amber-300">xiaomi.light.lamp38</td>
+                      <td class="py-3.5 text-emerald-400 font-sans">局域网 miIO (UDP 54321)</td>
+                    </tr>
+                    <tr>
+                      <td class="py-3.5 font-sans font-medium text-white">米家台灯（lamp22）</td>
                       <td class="py-3.5 text-amber-300">yeelink.light.lamp22</td>
                       <td class="py-3.5 text-emerald-400 font-sans">局域网 miIO (UDP 54321)</td>
+                    </tr>
+                    <tr>
+                      <td class="py-3.5 font-sans font-medium text-white">米家台灯（第一代，旧版 Yeelight 协议）</td>
+                      <td class="py-3.5 text-amber-300">yeelink.light.lamp1</td>
+                      <td class="py-3.5 text-emerald-400 font-sans">旧版 Yeelight miIO</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
 
               <div class="mt-6 p-4 rounded-xl bg-white/5 border border-white/10 text-xs text-slate-400 leading-relaxed">
-                💡 提示：该工具专为米家智能显示器挂灯 1S（支持 Wi-Fi 联入 miIO 协议）定制，暂不支持一代非智能挂灯。
+                💡 提示：内置 lamp38 / lamp22 专属能力，lamp1 使用旧版 Yeelight 协议；其他 Wi-Fi MIoT 灯具仅提供通用适配（按规格尝试开关、亮度与色温，不保证全部功能），BLE Mesh/网关灯不支持；控制始终为局域网直连。
               </div>
             </div>
 
@@ -853,11 +863,11 @@
               <div class="space-y-3.5 text-sm">
                 <div class="flex justify-between items-center py-2 border-b border-white/5">
                   <span class="text-slate-400">操作系统</span>
-                  <span class="font-medium text-white">macOS 14.0 (Sonoma) 及以上 / macOS 15 (Sequoia)</span>
+                  <span class="font-medium text-white">macOS 26.0 (Tahoe) 及以上</span>
                 </div>
                 <div class="flex justify-between items-center py-2 border-b border-white/5">
                   <span class="text-slate-400">开发语言与框架</span>
-                  <span class="font-medium text-white">Swift 6.0 · SwiftUI · Network.framework</span>
+                  <span class="font-medium text-white">Swift 5 语言模式 · SwiftUI · Network.framework</span>
                 </div>
                 <div class="flex justify-between items-center py-2 border-b border-white/5">
                   <span class="text-slate-400">加密算法</span>
@@ -905,7 +915,7 @@
               </button>
               <div class="faq-content px-6 pb-5 text-slate-400 text-sm leading-relaxed hidden">
                 非常安全。MiBar 采用官方 OAuth
-                临时扫码会话，应用不会保存你的任何密码或账号信息。扫码仅用于获取局域网内挂灯设备的 IP 与通信
+                临时扫码会话，应用不会保存你的任何密码或账号信息。扫码仅用于获取局域网内台灯设备的 IP 与通信
                 Token，获取后会话立即销毁，Token 仅保存在你的 macOS 本地 Keychain 中。
               </div>
             </div>
@@ -928,7 +938,7 @@
                 </svg>
               </button>
               <div class="faq-content px-6 pb-5 text-slate-400 text-sm leading-relaxed hidden">
-                建议在路由器后台为挂灯设置「静态 DHCP 绑定」（固定 IP）。若未绑定且 IP 改变，只需重新在 MiBar
+                建议在路由器后台为台灯设置「静态 DHCP 绑定」（固定 IP）。若未绑定且 IP 改变，只需重新在 MiBar
                 中扫码或在设置页面更新 IP 即可。
               </div>
             </div>
@@ -940,7 +950,7 @@
               <button
                 class="faq-trigger w-full px-6 py-5 text-left font-semibold text-white flex justify-between items-center gap-4 hover:text-amber-400 transition-colors"
               >
-                <span>为什么米家挂灯一代无法连接？</span>
+                <span>为什么米家显示器挂灯（非智能版）无法连接？</span>
                 <svg
                   class="faq-arrow w-5 h-5 text-slate-400 transition-transform duration-200"
                   fill="none"
@@ -951,8 +961,8 @@
                 </svg>
               </button>
               <div class="faq-content px-6 pb-5 text-slate-400 text-sm leading-relaxed hidden">
-                米家显示器挂灯一代为非智能无线 2.4GHz 旋钮控制，不具备 Wi-Fi 芯片与 miIO 协议支持。MiBar
-                专门支持米家智能显示器挂灯 1S（型号：yeelink.light.lamp22）。
+米家显示器挂灯（2020 年的一代非智能款，非 1S）只配 2.4GHz 无线旋钮遥控，不支持米家 App、没有 Wi-Fi，因此无法接入。它和 MiBar 支持的「米家台灯（第一代）」（lamp1，带 Wi-Fi）不是同一款产品：MiBar
+                内置 lamp38 / lamp22 / 第一代米家台灯（lamp1，旧版 Yeelight 协议），其他 MIoT 灯具可按规格自动适配。
               </div>
             </div>
 
@@ -974,7 +984,7 @@
                 </svg>
               </button>
               <div class="faq-content px-6 pb-5 text-slate-400 text-sm leading-relaxed hidden">
-                在 macOS 14+ 下使用 Xcode 15/16 打开 <code>MiBar.xcodeproj</code>，设置构建目标为 My Mac，按
+                在 macOS 26.0+ 下使用 Xcode 26+ 打开 <code>MiBar.xcodeproj</code>，设置构建目标为 My Mac，按
                 <code>Cmd + R</code> 即可一键编译运行。
               </div>
             </div>
@@ -1040,7 +1050,7 @@
         <div class="flex items-center gap-3">
           <img src="assets/32.png" alt="MiBar" class="w-6 h-6 rounded-md" />
           <span class="font-bold text-white">MiBar</span>
-          <span>— 专为 macOS 设计的米家智能显示器挂灯 1S 控制器</span>
+          <span>— 专为 macOS 设计的桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）</span>
         </div>
 
         <div class="flex items-center gap-6 text-xs">

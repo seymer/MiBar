@@ -28,6 +28,7 @@ FORMAT="all"
 SKIP_NOTARIZE=false
 CUSTOM_IDENTITY=""
 KEYCHAIN_PROFILE="${NOTARY_PROFILE:-${AC_KEYCHAIN_PROFILE:-""}}"
+ALLOW_SWIFT_MACRO_SANDBOX_BYPASS="${ALLOW_SWIFT_MACRO_SANDBOX_BYPASS:-0}"
 
 # 终端彩色输出
 RED='\033[0;31m'
@@ -66,6 +67,10 @@ while [[ $# -gt 0 ]]; do
             OUTPUT_DIR="$2"
             shift 2
             ;;
+        --allow-swift-macro-sandbox-bypass)
+            ALLOW_SWIFT_MACRO_SANDBOX_BYPASS=1
+            shift
+            ;;
         --help|-h)
             echo "用法: $0 [选项]"
             echo ""
@@ -75,6 +80,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --skip-notarize       跳过公证，仅打包与签名"
             echo "  --format <dmg|zip|all> 输出文件格式 (默认: all)"
             echo "  --output <dir>        产物输出目录 (默认: ./dist)"
+            echo "  --allow-swift-macro-sandbox-bypass"
+            echo "                        显式开启 Swift 宏插件 sandbox 绕过（默认关闭）"
             echo "  --help, -h            显示此帮助信息"
             exit 0
             ;;
@@ -117,19 +124,22 @@ success "使用签名证书: ${SIGNING_IDENTITY}"
 
 # 2. 读取版本号
 info "正在读取应用版本号..."
-VERSION=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/MARKETING_VERSION/ {print $2}' | tr -d '[:space:]' | head -n 1 || true)
-if [[ -z "${VERSION}" ]]; then
-    VERSION=$(grep -m1 'MARKETING_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/' | tr -d '[:space:]' || true)
-fi
-if [[ -z "${VERSION}" ]]; then
-    VERSION="1.0"
-fi
-BUILD_NUMBER=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -showBuildSettings -configuration "${CONFIGURATION}" 2>/dev/null | awk -F ' = ' '/CURRENT_PROJECT_VERSION/ {print $2}' | tr -d '[:space:]' | head -n 1 || true)
-if [[ -z "${BUILD_NUMBER}" ]]; then
-    BUILD_NUMBER=$(grep -m1 'CURRENT_PROJECT_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*CURRENT_PROJECT_VERSION = ([^;]+);/\1/' | tr -d '[:space:]' || true)
-fi
-if [[ -z "${BUILD_NUMBER}" ]]; then
-    BUILD_NUMBER="1"
+VERSION=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -scheme "${SCHEME}" -configuration "${CONFIGURATION}" -destination "generic/platform=macOS" -showBuildSettings 2>/dev/null | awk -F ' = ' '$1 ~ /^[[:space:]]*MARKETING_VERSION$/ {print $2; exit}' | tr -d '[:space:]' || true)
+BUILD_NUMBER=$(xcodebuild -project "${PROJECT_DIR}/MiBar.xcodeproj" -scheme "${SCHEME}" -configuration "${CONFIGURATION}" -destination "generic/platform=macOS" -showBuildSettings 2>/dev/null | awk -F ' = ' '$1 ~ /^[[:space:]]*CURRENT_PROJECT_VERSION$/ {print $2; exit}' | tr -d '[:space:]' || true)
+
+# Guarded fallback: only when xcodebuild is unavailable; fail if project values are inconsistent.
+if [[ -z "${VERSION}" || -z "${BUILD_NUMBER}" ]]; then
+    warn "xcodebuild -showBuildSettings 未返回版本信息，回退到 project.pbxproj（仅在值一致时允许）..."
+    VERSION_CANDIDATES=$(grep -E 'MARKETING_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*MARKETING_VERSION = ([^;]+);.*/\1/' | tr -d '[:space:]' | sort -u || true)
+    BUILD_CANDIDATES=$(grep -E 'CURRENT_PROJECT_VERSION = ' "${PROJECT_DIR}/MiBar.xcodeproj/project.pbxproj" | sed -E 's/.*CURRENT_PROJECT_VERSION = ([^;]+);.*/\1/' | tr -d '[:space:]' | sort -u || true)
+    if [[ "$(printf '%s\n' "${VERSION_CANDIDATES}" | sed '/^$/d' | wc -l | tr -d ' ')" != "1" || "$(printf '%s\n' "${BUILD_CANDIDATES}" | sed '/^$/d' | wc -l | tr -d ' ')" != "1" ]]; then
+        error "无法可靠读取版本号：xcodebuild 不可用且 project.pbxproj 中版本/构建号不一致。"
+        error "MARKETING_VERSION candidates: ${VERSION_CANDIDATES}"
+        error "CURRENT_PROJECT_VERSION candidates: ${BUILD_CANDIDATES}"
+        exit 1
+    fi
+    VERSION="${VERSION:-$(printf '%s\n' "${VERSION_CANDIDATES}" | sed -n '1p')}"
+    BUILD_NUMBER="${BUILD_NUMBER:-$(printf '%s\n' "${BUILD_CANDIDATES}" | sed -n '1p')}"
 fi
 
 PACKAGE_BASENAME="${APP_NAME}-${VERSION}"
@@ -145,30 +155,27 @@ mkdir -p "${BUILD_DIR}" "${APP_EXPORT_DIR}" "${OUTPUT_DIR}"
 # 4. 编译 Archive
 info "正在编译并生成 Archive..."
 BUILD_LOG="${BUILD_DIR}/archive.log"
+XCODEBUILD_ARGS=(
+    clean archive
+    -project "${PROJECT_DIR}/MiBar.xcodeproj"
+    -scheme "${SCHEME}"
+    -configuration "${CONFIGURATION}"
+    -destination "generic/platform=macOS"
+    -archivePath "${ARCHIVE_PATH}"
+    CODE_SIGNING_REQUIRED=NO
+    CODE_SIGN_IDENTITY=""
+)
+if [[ "${ALLOW_SWIFT_MACRO_SANDBOX_BYPASS}" == "1" ]]; then
+    warn "已显式开启 Swift 宏插件 sandbox 绕过（-disable-sandbox）。仅在受信任的本地构建环境使用。"
+    XCODEBUILD_ARGS+=(OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox')
+fi
+
 set +e
 if command -v xcbeautify >/dev/null 2>&1; then
-    xcodebuild clean archive \
-        -project "${PROJECT_DIR}/MiBar.xcodeproj" \
-        -scheme "${SCHEME}" \
-        -configuration "${CONFIGURATION}" \
-        -destination "generic/platform=macOS" \
-        -archivePath "${ARCHIVE_PATH}" \
-        CODE_SIGNING_REQUIRED=NO \
-        CODE_SIGN_IDENTITY="" \
-        OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
-        2>&1 | tee "${BUILD_LOG}" | xcbeautify
+    xcodebuild "${XCODEBUILD_ARGS[@]}" 2>&1 | tee "${BUILD_LOG}" | xcbeautify
     BUILD_STATUS=${PIPESTATUS[0]}
 else
-    xcodebuild clean archive \
-        -project "${PROJECT_DIR}/MiBar.xcodeproj" \
-        -scheme "${SCHEME}" \
-        -configuration "${CONFIGURATION}" \
-        -destination "generic/platform=macOS" \
-        -archivePath "${ARCHIVE_PATH}" \
-        CODE_SIGNING_REQUIRED=NO \
-        CODE_SIGN_IDENTITY="" \
-        OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
-        2>&1 | tee "${BUILD_LOG}"
+    xcodebuild "${XCODEBUILD_ARGS[@]}" 2>&1 | tee "${BUILD_LOG}"
     BUILD_STATUS=${PIPESTATUS[0]}
 fi
 set -e
@@ -272,7 +279,10 @@ if [[ "${FORMAT}" == "dmg" || "${FORMAT}" == "all" ]]; then
     create_dmg "${DMG_FILE}" "${APP_PATH}"
     if [[ "${SKIP_NOTARIZE}" == false ]]; then
         info "正在为 DMG 装订公证票据..."
-        xcrun stapler staple "${DMG_FILE}" || true
+        if ! xcrun stapler staple "${DMG_FILE}"; then
+            error "DMG 票据装订失败（已公证流程不应产出未装订 DMG）。"
+            exit 1
+        fi
     fi
 fi
 

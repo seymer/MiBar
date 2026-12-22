@@ -7,6 +7,7 @@ struct LightMenuView: View {
     @Bindable var thermometerStore: ThermometerStore
     @State private var isShowingAbout = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 构建菜单栏弹窗：macOS 26+ 用系统原生毛玻璃窗口承载内容。
     var body: some View {
@@ -44,11 +45,11 @@ struct LightMenuView: View {
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: isShowingAbout)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLampID)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.lamps.count)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLamp?.state.isOn)
-        .animation(.spring(response: 0.28, dampingFraction: 0.84), value: manager.groupCommandActivity?.id)
+        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: isShowingAbout)
+        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLampID)
+        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.lamps.count)
+        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.selectedLamp?.state.isOn)
+        .animation(reduceMotion ? .none : .spring(response: 0.28, dampingFraction: 0.84), value: manager.groupCommandActivity?.id)
         .background {
             GeometryReader { proxy in
                 Color.clear

@@ -42,7 +42,7 @@ struct SettingsRootView: View {
                         .controlSize(.small)
                         .scaleEffect(0.85)
                     Text(activity)
-                        .font(.system(size: 11.5, weight: .medium))
+                        .scaledFont(size: 11.5, weight: .medium)
                         .foregroundStyle(.primary)
                         .lineLimit(1)
                 }
@@ -91,10 +91,10 @@ struct SettingsRootView: View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(spacing: 8) {
                 Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(Color(red: 0.96, green: 0.62, blue: 0.04))
                 Text("MiBar")
-                    .font(.system(size: 15, weight: .semibold))
+                    .scaledFont(size: 15, weight: .semibold)
                     .foregroundStyle(.primary)
                 Spacer()
             }
@@ -122,7 +122,7 @@ struct SettingsRootView: View {
             Spacer()
 
             Text(String(localized: "版本 \(appVersion)"))
-                .font(.system(size: 12))
+                .scaledFont(size: 12)
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 10)
                 .padding(.bottom, 14)
@@ -189,12 +189,12 @@ private struct SettingsSidebarItem: View {
         Button(action: action) {
             HStack(spacing: 9) {
                 Image(systemName: tab.icon)
-                    .font(.system(size: 13, weight: .medium))
+                    .scaledFont(size: 13, weight: .medium)
                     .frame(width: 18)
                     .foregroundStyle(isSelected ? Color.white : Color.secondary)
 
                 Text(tab.title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
+                    .scaledFont(size: 13, weight: isSelected ? .semibold : .regular)
                     .foregroundStyle(isSelected ? Color.white : Color.primary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
@@ -250,7 +250,7 @@ struct SettingsCard<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(size: 12, weight: .semibold)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 4)
 
@@ -282,9 +282,9 @@ struct SettingsPageHeader<Actions: View>: View {
                 } label: {
                     HStack(spacing: 3) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 11, weight: .semibold))
+                            .scaledFont(size: 11, weight: .semibold)
                         Text(String(localized: "返回"))
-                            .font(.system(size: 12, weight: .medium))
+                            .scaledFont(size: 12, weight: .medium)
                     }
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 9)
@@ -299,11 +299,11 @@ struct SettingsPageHeader<Actions: View>: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
-                    .font(.system(size: 22, weight: .bold))
+                    .scaledFont(size: 22, weight: .bold)
                     .foregroundStyle(.primary)
                 if let subtitle {
                     Text(subtitle)
-                        .font(.system(size: 13))
+                        .scaledFont(size: 13)
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

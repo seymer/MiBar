@@ -360,7 +360,14 @@ actor MiIOClient {
                 throw MiIOClientError.unsupportedFeature(String(localized: "延时关灯"))
             }
             logger.info("⏱️ [MiIOClient] 取消延时关灯（旧版 cron_del）")
-            try await sendLegacyWrite(method: "cron_del", params: [.int(0)])
+            do {
+                try await sendLegacyWrite(method: "cron_del", params: [.int(0)])
+            } catch {
+                // 设备没有 cron 任务时会拒绝 cron_del，与 set_power(false) 一样按幂等成功处理；
+                // 只吞掉设备拒绝，网络/超时等真实故障仍抛给调用方。
+                guard Self.isBenignLegacyCancelRejection(error) else { throw error }
+                logger.warning("⚠️ [MiIOClient] 旧版 cron_del 无定时任务，按已取消处理: \(error.localizedDescription)")
+            }
             return
         }
         guard let delay = profile.delay else {
@@ -368,6 +375,27 @@ actor MiIOClient {
         }
         logger.info("⏱️ [MiIOClient] 取消延时关灯")
         try await setProperty(did: "cancel-delay", siid: delay.enableSiid, piid: delay.enablePiid, value: .bool(false))
+    }
+
+    /// 纯逻辑：旧版 cron_del 的设备拒绝（“无任务”）视为幂等成功，其余错误保持失败。
+    /// 抽成静态函数便于不依赖网络直接测试。
+    nonisolated static func isBenignLegacyCancelRejection(_ error: Error) -> Bool {
+        if case MiIOClientError.commandRejected = error { return true }
+        return false
+    }
+
+    /// 纯逻辑：写盘调度时捕获的代数与当前代数一致才允许写入，避免清除历史后被旧任务复活。
+    nonisolated static func shouldWriteHistory(generation: UInt64, current: UInt64) -> Bool {
+        generation == current
+    }
+
+    /// 按 MAC 查询当前代数的版本，MAC 不存在时当前代数视为 0；用于验证设备间隔离。
+    nonisolated static func shouldWriteHistory(
+        generation: UInt64,
+        currentByMAC: [String: UInt64],
+        mac: String
+    ) -> Bool {
+        shouldWriteHistory(generation: generation, current: currentByMAC[mac, default: 0])
     }
 
     // MARK: - 旧版 Yeelight miIO 协议（米家台灯）

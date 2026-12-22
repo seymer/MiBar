@@ -132,8 +132,12 @@ struct MiBarStatusWidgetView: View {
                     Button(intent: ToggleLampIntent()) {
                         Image(systemName: "power")
                             .font(.system(size: 10, weight: .bold))
+                            .frame(minWidth: 30, minHeight: 30)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .padding(6)
+                    .contentShape(Rectangle())
                     .accessibilityLabel(toggleAccessibilityLabel)
                 }
             }

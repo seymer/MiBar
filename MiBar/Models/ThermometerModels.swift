@@ -125,6 +125,8 @@ nonisolated enum ThermometerModelType: String, Codable, Sendable, CaseIterable {
 }
 
 /// 单个米家温湿度计设备定义。
+/// 注意：`bindKey` 为敏感凭据，Codable 持久化时刻意不编码 bindKey；
+/// BindKey 由 `LocalConfigStore` 单独写入/读取钥匙串。
 nonisolated struct ThermometerDevice: Identifiable, Codable, Sendable, Equatable {
     var id: String { normalizedMAC }
     var name: String
@@ -132,6 +134,14 @@ nonisolated struct ThermometerDevice: Identifiable, Codable, Sendable, Equatable
     var bindKey: String
     var modelType: ThermometerModelType
     var isPrimary: Bool
+
+    private enum CodingKeys: String, CodingKey {
+        case name
+        case mac
+        case modelType
+        case isPrimary
+        // bindKey 故意不参与持久化；旧版明文由 LocalConfigStore 迁移读取。
+    }
 
     init(
         name: String = String(localized: "米家温湿度计"),
@@ -145,6 +155,25 @@ nonisolated struct ThermometerDevice: Identifiable, Codable, Sendable, Equatable
         self.bindKey = bindKey
         self.modelType = modelType
         self.isPrimary = isPrimary
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? String(localized: "米家温湿度计")
+        mac = try container.decodeIfPresent(String.self, forKey: .mac) ?? ""
+        modelType = try container.decodeIfPresent(ThermometerModelType.self, forKey: .modelType) ?? .v3Mini
+        isPrimary = try container.decodeIfPresent(Bool.self, forKey: .isPrimary) ?? false
+        // bindKey 不从常规持久化解码；由 LocalConfigStore 从钥匙串补全（或通过 legacy 迁移路径读取）。
+        bindKey = ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(name, forKey: .name)
+        try container.encode(mac, forKey: .mac)
+        try container.encode(modelType, forKey: .modelType)
+        try container.encode(isPrimary, forKey: .isPrimary)
+        // bindKey 故意不编码，防止明文落入 UserDefaults/plist。
     }
 
     /// 规范化后的 12 字符大写 MAC 地址。
@@ -280,13 +309,49 @@ nonisolated struct DiscoveredBLEDevice: Identifiable, Sendable, Equatable {
 }
 
 /// 米家云端扫码提取并缓存的温湿度计设备凭据。
+/// 注意：`bindKey` 为敏感凭据，Codable 持久化时刻意不编码 bindKey；
+/// BindKey 由 `LocalConfigStore` 单独写入/读取钥匙串。
 nonisolated struct CloudThermometerRecord: Codable, Sendable, Identifiable, Equatable {
     var id: String { did }
     let did: String
     let name: String
     let model: String
-    let mac: String?
-    let bindKey: String
+    var mac: String?
+    var bindKey: String
+
+    private enum CodingKeys: String, CodingKey {
+        case did
+        case name
+        case model
+        case mac
+        // bindKey 故意不参与持久化；旧版明文由 LocalConfigStore 迁移读取。
+    }
+
+    init(did: String, name: String, model: String, mac: String?, bindKey: String) {
+        self.did = did
+        self.name = name
+        self.model = model
+        self.mac = mac
+        self.bindKey = bindKey
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        did = try container.decodeIfPresent(String.self, forKey: .did) ?? ""
+        name = try container.decodeIfPresent(String.self, forKey: .name) ?? ""
+        model = try container.decodeIfPresent(String.self, forKey: .model) ?? ""
+        mac = try container.decodeIfPresent(String.self, forKey: .mac)
+        bindKey = ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(did, forKey: .did)
+        try container.encode(name, forKey: .name)
+        try container.encode(model, forKey: .model)
+        try container.encodeIfPresent(mac, forKey: .mac)
+        // bindKey 故意不编码，防止明文落入 UserDefaults/plist。
+    }
 
     var normalizedMAC: String {
         (mac ?? "").normalizedMACAddress

@@ -708,6 +708,7 @@ final class LightStore {
         let revision = delayRevision
         markLocalControl()
         do {
+            // 旧版 cron_del 的“无定时任务”拒绝已在客户端内按幂等成功处理，这里照常清除本地延时状态。
             try await client.cancelDelayOff(profile: profile)
             guard revision == delayRevision else { return }
             state.delayEnabled = false

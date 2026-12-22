@@ -100,6 +100,8 @@ struct ThermometerHistoryChartView: View {
             // MARK: - Chart Content
             chartContainer(validRecords: validRecords, hoveredRecord: hoveredRecord)
         }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(chartAccessibilityLabel(records: validRecords, stats: currentStats))
         .padding(10)
         .background {
             RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -138,6 +140,37 @@ struct ThermometerHistoryChartView: View {
             case .humidity: return record.humidity != nil
             }
         }
+    }
+
+    private func chartAccessibilityLabel(
+        records: [ThermometerHistoryRecord],
+        stats: ThermometerHistoryStats
+    ) -> String {
+        guard !records.isEmpty else {
+            return String(localized: "环境历史趋势，暂无数据")
+        }
+        // 最新值取该指标的所有记录中最后一个非空值；极值/均值来自 stats。
+        let latest: String
+        let minText: String
+        let maxText: String
+        let avgText: String
+        switch selectedMetric {
+        case .temperature:
+            let values = records.compactMap { $0.temperature }
+            latest = values.last.map { String(format: "%.1f°C", $0) } ?? "--"
+            minText = stats.minTemperature.map { String(format: "%.1f°C", $0) } ?? "--"
+            maxText = stats.maxTemperature.map { String(format: "%.1f°C", $0) } ?? "--"
+            avgText = stats.avgTemperature.map { String(format: "%.1f°C", $0) } ?? "--"
+        case .humidity:
+            let values = records.compactMap { $0.humidity }
+            latest = values.last.map { String(format: "%.0f%%", $0) } ?? "--"
+            minText = stats.minHumidity.map { String(format: "%.0f%%", $0) } ?? "--"
+            maxText = stats.maxHumidity.map { String(format: "%.0f%%", $0) } ?? "--"
+            avgText = stats.avgHumidity.map { String(format: "%.0f%%", $0) } ?? "--"
+        }
+        return String(
+            localized: "环境历史趋势：\(selectedMetric.title)，\(selectedRange.title)。最新 \(latest)，最低 \(minText)，平均 \(avgText)，最高 \(maxText)"
+        )
     }
 
     // MARK: - Header Controls

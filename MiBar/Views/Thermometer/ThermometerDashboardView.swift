@@ -9,6 +9,7 @@ struct ThermometerDashboardView: View {
     @Bindable var thermometerStore: ThermometerStore
 
     @State private var hoveredTileID: String? = nil
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var validDevices: [ThermometerDevice] {
         thermometerStore.devices.filter { $0.isValid }
@@ -101,10 +102,13 @@ struct ThermometerDashboardView: View {
                                 .monospacedDigit()
                                 .foregroundStyle(.secondary)
                         }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(battery > 20 ? String(localized: "电量 \(battery)%") : String(localized: "电量 \(battery)%，偏低"))
                     } else {
                         Circle()
                             .fill(reading != nil ? Color.green : Color.orange)
                             .frame(width: 6, height: 6)
+                            .accessibilityLabel(reading != nil ? String(localized: "已在线") : String(localized: "已离线"))
                     }
                 }
 
@@ -133,6 +137,7 @@ struct ThermometerDashboardView: View {
                     Circle()
                         .fill(reading != nil ? Color.green : Color.orange)
                         .frame(width: 5, height: 5)
+                        .accessibilityLabel(reading != nil ? String(localized: "已在线") : String(localized: "已离线"))
 
                     Text(device.name)
                         .font(.system(size: 10.5, weight: .medium))
@@ -170,9 +175,10 @@ struct ThermometerDashboardView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
+            let update = {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
+            if reduceMotion { update() } else { withAnimation(.easeOut(duration: 0.14), update) }
         }
         .help(String(localized: "\(device.name) · 点击查看历史趋势与详情"))
     }
@@ -257,9 +263,10 @@ struct ThermometerDashboardView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
+            let update = {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
+            if reduceMotion { update() } else { withAnimation(.easeOut(duration: 0.14), update) }
         }
         .help(isOn ? String(localized: "点击关闭\(store.displayName) (空格\(hotKeyHint))") : String(localized: "点击开启\(store.displayName) (空格\(hotKeyHint))"))
     }
@@ -331,9 +338,10 @@ struct ThermometerDashboardView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
+            let update = {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
+            if reduceMotion { update() } else { withAnimation(.easeOut(duration: 0.14), update) }
         }
         .help(isOn ? String(localized: "点击关闭\(store.displayName) (空格\(hotKeyHint))") : String(localized: "点击开启\(store.displayName) (空格\(hotKeyHint))"))
     }
@@ -392,9 +400,10 @@ struct ThermometerDashboardView: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.14)) {
+            let update = {
                 hoveredTileID = hovering ? tileID : (hoveredTileID == tileID ? nil : hoveredTileID)
             }
+            if reduceMotion { update() } else { withAnimation(.easeOut(duration: 0.14), update) }
         }
         .help(String(localized: "\(device.name) · 点击查看详情与历史"))
     }

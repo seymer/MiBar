@@ -288,6 +288,7 @@ final class ThermometerStore {
         sessionLiveMACs.remove(clean)
         historyStore.clearHistory(for: clean)
         historyRevision += 1
+        LocalConfigStore.deleteThermometerBindKey(for: clean)
 
         if configuration.primaryDevice == nil, let first = configuration.devices.first {
             setPrimaryDevice(mac: first.normalizedMAC)

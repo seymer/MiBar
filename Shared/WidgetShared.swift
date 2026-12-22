@@ -2,6 +2,9 @@ import Foundation
 
 /// 主应用与小组件扩展共享的 App Group 常量。
 nonisolated enum MiBarWidgetShared {
+    /// 小组件扩展的 bundle identifier（用于校验待办命令来源）。
+    static let widgetBundleID = "com.lujinping.MiBar.Widget"
+
     /// 主应用与小组件共用的偏好域标识。
     /// 本地自签名构建无法使用需要描述文件的 App Groups，因此两端通过
     /// `temporary-exception.shared-preference` 临时例外读写同一个偏好域。
@@ -80,11 +83,43 @@ nonisolated struct WidgetPendingCommand: Codable, Equatable, Sendable {
     let id: UUID
     let action: Action
     let createdAt: Date
+    /// 写入命令的小组件 bundle identifier，用于校验命令来源
+    /// （临时 shared-preference 域无跨 App 访问控制，需通过来源校验降低风险）。
+    var sourceBundleID: String
 
-    init(id: UUID = UUID(), action: Action, createdAt: Date = Date()) {
+    init(
+        id: UUID = UUID(),
+        action: Action,
+        createdAt: Date = Date(),
+        sourceBundleID: String = Bundle.main.bundleIdentifier ?? MiBarWidgetShared.widgetBundleID
+    ) {
         self.id = id
         self.action = action
         self.createdAt = createdAt
+        self.sourceBundleID = sourceBundleID
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case action
+        case createdAt
+        case sourceBundleID
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        action = try container.decodeIfPresent(Action.self, forKey: .action) ?? .togglePower
+        createdAt = try container.decodeIfPresent(Date.self, forKey: .createdAt) ?? Date()
+        sourceBundleID = try container.decodeIfPresent(String.self, forKey: .sourceBundleID) ?? ""
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(action, forKey: .action)
+        try container.encode(createdAt, forKey: .createdAt)
+        try container.encode(sourceBundleID, forKey: .sourceBundleID)
     }
 }
 

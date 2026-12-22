@@ -1,7 +1,7 @@
 # MiBar 需求文档与开发路线图
 
-> 版本：v1.13（2026-12-20）
-> 适用范围：MiBar macOS 菜单栏应用（本地 miIO 台灯控制 + BLE 温湿度计）
+> 文档版本：v1.15（2026-12-21，文档修订版本；产品版本 2.0.0）
+> 适用范围：MiBar macOS 菜单栏应用（桌面照明：台灯/显示器挂灯多灯与分组控制 + BLE 温湿度计）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
 > 审计基线：[docs/AUDIT-2026-12-20.md](AUDIT-2026-12-20.md) 记录设计 / 交互 / 逻辑 / 性能静态线索及本轮修复。
@@ -10,7 +10,7 @@
 
 ## 1. 产品定位与约束
 
-- **定位**：轻量、常驻 macOS 菜单栏的米家台灯本地控制工具，顺带展示米家 BLE 温湿度计。
+- **定位**：轻量、常驻 macOS 菜单栏的桌面照明控制工具（米家台灯 / 显示器挂灯），支持多灯与分组，顺带展示米家 BLE 温湿度计。其他 Wi‑Fi MIoT 灯具仅提供通用适配（按公开规格尝试开关/亮度/色温，不保证全部功能），不作为核心支持范围；BLE Mesh / 需要网关的灯具与非照明设备不做。
 - **核心约束（长期遵守）**：
   1. **本地优先**：台灯控制只走局域网 miIO（UDP 54321），不提供云端控制回退，避免账号风控与隐私暴露；云端仅用于扫码登录阶段获取设备列表与温湿度计 BeaconKey。
   2. **多台灯与分组（M6 起支持）**：支持多台台灯与分组控制；每盏灯独立配置与独立 Token，控制仍只走局域网 miIO，不做云端控制回退。
@@ -36,7 +36,7 @@
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
 | 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配；`lamp1` 走旧版 Yeelight 本地协议 |
 | IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设置窗口「IP 自动发现」；后台失败 3 次自动限频查找 |
-| 更多型号自动适配 | ✅ | `MiIOSpecService` / `MiIOSpecParser`：在线解析 miot-spec.org 规格生成通用 `LightProfile`（基础属性位置、色温范围、模式、延时、toggle 动作），本地缓存 + 离线回退；失败回退基础 light 服务并提示 |
+| 其他 Wi‑Fi MIoT 灯具（通用适配，非核心范围） | ✅ | `MiIOSpecService` / `MiIOSpecParser`：在线解析 miot-spec.org 规格生成通用 `LightProfile`（基础属性位置、色温范围、模式、延时、toggle 动作），本地缓存 + 离线回退；失败回退基础 light 服务并提示；扫码候选列表对非内置型号标注「通用适配」 |
 
 ### 2.2 台灯控制
 
@@ -104,7 +104,7 @@
 | MIoT 规格解析与缓存 | ✅ | `MiIOSpecService`（instances 索引 7 天 / 型号 profile 30 天缓存于 Application Support）、`MiIOSpecCache`（线程安全、过期缓存离线回退）、`MiIOSpecParser`（纯逻辑解析，容错跳过坏条目） |
 | 审计修复：分组动作可见性 | ✅ | `LampsSettingsView.GroupMenuButton` 统一图标底 + 文本 + chevron，补 hover 反馈与帮助文案 |
 | 审计修复：7 模式网格尾行 | ✅ | `LightMenuModesSection` 四列分组，不足 4 个的尾行居中，不新增无意义模式 |
-| 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，绘制点降采样至约 320 点，去掉切换 spring 重算；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
+| 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，并按 revision 预缓存全部 range × metric 组合、保留全量采样点（不降采样）；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
 | 审计修复：设置窗口动态字体 | ✅ | `scaledFont(size:weight:design:)` 基于 `@ScaledMetric`，设置页适配系统文字大小；主面板与 widget 维持固定紧凑排版 |
 | 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（314 项，含多灯集合/迁移、分组命令裁剪与结果汇总）、`scripts/run-tests.sh`、`.github/workflows/ci.yml` |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
@@ -347,3 +347,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-20 | v1.11 | 剩余审计项收尾：电源卡色点化、色温最近档高亮、7 模式末行居中、历史图表全组合预缓存 |
 | 2026-12-20 | v1.12 | 设置窗口参考 HTML 重设计：210pt 半透明侧边栏、系统 SF Symbol 图标、实心蓝色选中态、中性分组列表、白色滑块分段控件；菜单栏与外观拆为四组 |
 | 2026-12-20 | v1.13 | 设置窗口配色对齐 macOS 27 系统设置：系统语义窗口底色、半透明侧边栏、中性卡片、蓝色圆角方块选中态，右侧卡片行间增加系统分割线 |
+| 2026-12-21 | v1.14 | 发布/文档审计修复：项目最低系统统一为 macOS 26.0、Swift 5 language mode（Xcode 26+ Swift 6 toolchain）口径统一；修正历史图表“降采样”描述为实际“全量预缓存”；冻结 2.0.0 变更日志；发布脚本增加 changelog 预检与 appcast 增量更新；官网重写为 2.0.0 多灯/分组定位 |
+| 2026-12-21 | v1.15 | 产品定位收紧为「桌面照明控制工具（台灯 / 显示器挂灯）+ 温湿度计」：其他 Wi‑Fi MIoT 灯具仅保留通用适配兜底，不做 BLE Mesh/网关灯；扫码候选列表对非内置型号标注「通用适配」；官网与 README 同步措辞 |

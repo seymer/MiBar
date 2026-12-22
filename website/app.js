@@ -1,4 +1,4 @@
-// MiBar Official Website Interactive Controller
+// MiBar Official Website Interactive Controller (v2.0)
 
 document.addEventListener('DOMContentLoaded', () => {
   // --- Theme Management ---
@@ -92,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
       lampTube.style.backgroundColor = '#333333';
       lampTube.style.boxShadow = 'none';
       lightCone.style.opacity = '0';
-      lampStatus.textContent = '挂灯已关闭';
+      lampStatus.textContent = '台灯已关闭';
       lampStatus.className = 'text-sm font-semibold text-slate-500 tracking-wide';
       brightnessFill.style.opacity = '0.3';
       return;

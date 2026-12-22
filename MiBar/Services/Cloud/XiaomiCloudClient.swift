@@ -8,6 +8,7 @@ nonisolated enum XiaomiCloudError: LocalizedError, Sendable {
     case loginCancelled
     case missingServiceToken
     case deviceNotFound
+    case untrustedServerURL
 
     /// 返回适合界面展示的小米云错误说明。
     var errorDescription: String? {
@@ -24,6 +25,8 @@ nonisolated enum XiaomiCloudError: LocalizedError, Sendable {
             return String(localized: "小米云没有返回登录凭据")
         case .deviceNotFound:
             return String(localized: "账号中没有找到灯具或温湿度计设备")
+        case .untrustedServerURL:
+            return String(localized: "服务器返回了不受信任的地址，已拒绝继续")
         }
     }
 }
@@ -103,15 +106,19 @@ actor XiaomiCloudClient {
         Self.logger.info("二维码申请开始，URL=\(Self.redactedURL(url), privacy: .public)")
 
         let payload: XiaomiQRPayload = try await guardedJSON(from: url)
-        let (imageData, response) = try await session.data(from: payload.qr)
+        let qrURL = try Self.validatedTrustedURL(payload.qr, context: "qr")
+        let loginURL = try Self.validatedTrustedURL(payload.loginURL, context: "login")
+        let pollingURL = try Self.validatedTrustedURL(payload.pollingURL, context: "lp")
+        let (imageData, response) = try await session.data(from: qrURL)
         try validate(response)
-        Self.logger.info("二维码图片获取成功，host=\(payload.qr.host ?? "-", privacy: .public)，bytes=\(imageData.count, privacy: .public)")
-        Self.logger.info("登录地址 host=\(payload.loginURL.host ?? "-", privacy: .public)，轮询地址 host=\(payload.pollingURL.host ?? "-", privacy: .public)，timeout=\(payload.timeout ?? 300, privacy: .public)")
+        let timeout = Self.clampedTimeout(payload.timeout)
+        Self.logger.info("二维码图片获取成功，host=\(qrURL.host ?? "-", privacy: .public)，bytes=\(imageData.count, privacy: .public)")
+        Self.logger.info("登录地址 host=\(loginURL.host ?? "-", privacy: .public)，轮询地址 host=\(pollingURL.host ?? "-", privacy: .public)，timeout=\(Int(timeout), privacy: .public)s")
         return XiaomiQRChallenge(
             imageData: imageData,
-            loginURL: payload.loginURL,
-            pollingURL: payload.pollingURL,
-            timeout: payload.timeout ?? 300
+            loginURL: loginURL,
+            pollingURL: pollingURL,
+            timeout: timeout
         )
     }
 
@@ -280,30 +287,45 @@ actor XiaomiCloudClient {
 
     /// 从 STS 跳转结果的临时 Cookie 中读取 serviceToken。
     private func fetchServiceToken(from location: URL) async throws -> String {
-        Self.logger.info("STS 请求开始，URL=\(Self.redactedURL(location), privacy: .public)")
-        var request = URLRequest(url: location)
+        let trustedLocation = try Self.validatedTrustedURL(location, context: "sts-location")
+        Self.logger.info("STS 请求开始，URL=\(Self.redactedURL(trustedLocation), privacy: .public)")
+        var request = URLRequest(url: trustedLocation)
         request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
         let (data, response) = try await session.data(for: request)
         let cookieStorage = session.configuration.httpCookieStorage
-        let responseURL = response.url ?? location
+        let responseURL = response.url ?? trustedLocation
+        // 防御：若服务端重定向到非信任域，不从该域读取凭据。
+        if let responseHost = responseURL.host, !Self.isTrustedHost(responseHost) {
+            Self.logger.error("❌ [XiaomiCloud] STS 最终跳转到了不受信任主机，已拒绝读取凭据")
+            throw XiaomiCloudError.untrustedServerURL
+        }
         let scopedCookies = (cookieStorage?.cookies(for: responseURL) ?? [])
-            + (responseURL == location ? [] : (cookieStorage?.cookies(for: location) ?? []))
+            + (responseURL == trustedLocation ? [] : (cookieStorage?.cookies(for: trustedLocation) ?? []))
         if let httpResponse = response as? HTTPURLResponse {
             let cookieNames = scopedCookies.map(\.name).joined(separator: ",")
             Self.logger.info("STS 响应，HTTP=\(httpResponse.statusCode, privacy: .public)，最终 URL=\(Self.redactedURL(responseURL), privacy: .public)，Cookie names=\(cookieNames.isEmpty ? "<none>" : cookieNames, privacy: .public)，body=\(Self.bodyPreview(data), privacy: .public)")
         }
-        if let token = scopedCookies
-            .first(where: { $0.name == "serviceToken" && !$0.value.isEmpty })?
-            .value {
+        // 仅接受来自小米可信域的 serviceToken Cookie，避免宽松域名 Cookie 被误用。
+        let trustedScopedToken = scopedCookies.first(where: { cookie in
+            cookie.name == "serviceToken" && !cookie.value.isEmpty && Self.isTrustedCookieDomain(cookie.domain)
+        })?.value
+        if let token = trustedScopedToken {
             return token
         }
-        if let token = cookieStorage?.cookies?
-            .first(where: { $0.name == "serviceToken" && !$0.value.isEmpty })?
-            .value {
+        let trustedGlobalToken = cookieStorage?.cookies?.first(where: { cookie in
+            cookie.name == "serviceToken" && !cookie.value.isEmpty && Self.isTrustedCookieDomain(cookie.domain)
+        })?.value
+        if let token = trustedGlobalToken {
             return token
         }
         try validate(response)
         throw XiaomiCloudError.missingServiceToken
+    }
+
+    /// 校验 Cookie 域是否属于小米可信域（支持前导点的域名写法）。
+    private static func isTrustedCookieDomain(_ domain: String) -> Bool {
+        let normalized = domain.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        return isTrustedHost(normalized)
     }
 
     /// 请求并解析带有小米 JSON 防劫持前缀的响应。
@@ -344,15 +366,54 @@ actor XiaomiCloudClient {
         }
     }
 
-    /// 删除 URL 查询参数中的票据，保留主机和路径用于定位问题。
+    /// 仅允许 https 且主机属于小米可信域：
+    /// - account.xiaomi.com 及其子域（登录接口实际返回 `c3.account.xiaomi.com` 登录页与 `c3.lp.account.xiaomi.com` 轮询地址）
+    /// - mi.com 及其子域（覆盖 sts.api.io.mi.com / api.io.mi.com 等）
+    private static func isTrustedHost(_ host: String) -> Bool {
+        let lower = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "."))
+        guard !lower.isEmpty else { return false }
+        // 允许 account.xiaomi.com 及其多级子域（必须满足后缀边界）。
+        if lower == "account.xiaomi.com" || lower.hasSuffix(".account.xiaomi.com") { return true }
+        // 允许 mi.com 及其多级子域。
+        if lower == "mi.com" || lower.hasSuffix(".mi.com") { return true }
+        return false
+    }
+
+    /// UI 侧使用的轻量校验：URL 必须 https 且主机在白名单内。
+    static func isTrustedXiaomiURL(_ url: URL) -> Bool {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" else { return false }
+        guard let host = url.host, isTrustedHost(host) else { return false }
+        return true
+    }
+
+    /// 校验服务端返回的 URL：必须 https 且主机在白名单内。
+    private static func validatedTrustedURL(_ url: URL, context: String) throws -> URL {
+        guard let scheme = url.scheme?.lowercased(), scheme == "https" else {
+            Self.logger.error("❌ [XiaomiCloud] 拒绝非 HTTPS \(context, privacy: .public) URL")
+            throw XiaomiCloudError.untrustedServerURL
+        }
+        guard let host = url.host, isTrustedHost(host) else {
+            Self.logger.error("❌ [XiaomiCloud] 拒绝不受信任主机的 \(context, privacy: .public) URL host=\(url.host ?? "<nil>", privacy: .public)")
+            throw XiaomiCloudError.untrustedServerURL
+        }
+        return url
+    }
+
+    /// 将服务端 timeout 钳制到安全范围，防止恶意服务端让登录无限挂起。
+    private static func clampedTimeout(_ raw: TimeInterval?) -> TimeInterval {
+        let value = raw ?? 300
+        guard value.isFinite else { return 300 }
+        return min(600, max(30, value))
+    }
+
+    /// 删除 URL 中的查询/片段，仅保留 scheme+host+path，避免票据/签名泄露到日志。
     private static func redactedURL(_ url: URL?) -> String {
         guard let url else { return "<nil>" }
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url.host ?? "<invalid-url>"
         }
-        components.queryItems = components.queryItems?.map {
-            URLQueryItem(name: $0.name, value: "<redacted>")
-        }
+        components.query = nil
+        components.fragment = nil
         return components.url?.absoluteString ?? (url.host ?? "<invalid-url>")
     }
 
@@ -362,19 +423,42 @@ actor XiaomiCloudClient {
             return data.isEmpty ? "<empty>" : "<non-utf8 bytes=\(data.count)>"
         }
         text = text.replacingOccurrences(of: "[\\r\\n\\t]+", with: " ", options: .regularExpression)
-        let patterns = [
-            "(\\\"(?:psecurity|passToken|ssecurity|serviceToken|yetAnotherServiceToken|token|userId)\\\"\\s*:\\s*)\\\"[^\\\"]*\\\"",
-            "(\\\"nonce\\\"\\s*:\\s*)[0-9]+",
-            "((?:ticket|sign|k|followup)=)[^&\\\" ]+",
-        ]
-        let replacements = [
-            "$1\"<redacted>\"",
-            "$1<redacted>",
-            "$1<redacted>",
-        ]
-        for (pattern, replacement) in zip(patterns, replacements) {
-            text = text.replacingOccurrences(of: pattern, with: replacement, options: .regularExpression)
+
+        // 1) 脱敏 URL：仅保留 scheme+host+path，移除 query/fragment。
+        let urlPattern = "https?://[^\\s\\\"'<>]+"
+        if let regex = try? NSRegularExpression(pattern: urlPattern, options: [.caseInsensitive]) {
+            let nsText = text as NSString
+            let matches = regex.matches(in: text, range: NSRange(location: 0, length: nsText.length))
+            for match in matches.reversed() {
+                let raw = nsText.substring(with: match.range)
+                if let url = URL(string: raw) {
+                    let redacted = redactedURL(url)
+                    text = (text as NSString).replacingCharacters(in: match.range, with: redacted)
+                }
+            }
         }
+
+        // 2) 脱敏 JSON 字段值（大小写不敏感的敏感 key）。
+        let sensitiveJSONKeys = "(?:psecurity|passToken|ssecurity|serviceToken|yetAnotherServiceToken|token|userId|accessToken|refreshToken|authToken|ticket|sign|nonce|code|key|secret|session|security|pwd|password)"
+        let jsonPattern = "(\\\"(?:" + sensitiveJSONKeys + ")\\\"\\s*:\\s*)\\\"[^\\\"]*\\\""
+        if let regex = try? NSRegularExpression(pattern: jsonPattern, options: [.caseInsensitive]) {
+            let range = NSRange(location: 0, length: (text as NSString).length)
+            text = regex.stringByReplacingMatches(in: text, range: range, withTemplate: "$1\"<redacted>\"")
+        }
+        // 数字型 nonce/code 等。
+        let jsonNumberPattern = "(\\\"(?:" + sensitiveJSONKeys + ")\\\"\\s*:\\s*)-?[0-9]+"
+        if let regex = try? NSRegularExpression(pattern: jsonNumberPattern, options: [.caseInsensitive]) {
+            let range = NSRange(location: 0, length: (text as NSString).length)
+            text = regex.stringByReplacingMatches(in: text, range: range, withTemplate: "$1<redacted>")
+        }
+
+        // 3) 脱敏 query/form 参数（key=value），大小写不敏感。
+        let queryPattern = "((?:^|[?&\\s])(?:" + sensitiveJSONKeys + ")=)[^&\\\"'\\s]+"
+        if let regex = try? NSRegularExpression(pattern: queryPattern, options: [.caseInsensitive]) {
+            let range = NSRange(location: 0, length: (text as NSString).length)
+            text = regex.stringByReplacingMatches(in: text, range: range, withTemplate: "$1<redacted>")
+        }
+
         let limit = 1_200
         if text.count > limit {
             return String(text.prefix(limit)) + "…"

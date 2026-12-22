@@ -197,14 +197,29 @@ struct CloudImportView: View {
                     .foregroundStyle(.secondary)
                 ForEach(cloud.cloudDevices) { light in
                     let existing = manager.lamps.first(where: { $0.host == light.localIP && $0.isConfigured })
+                    let isBuiltIn = LightHardwareModel.isBuiltInModel(light.model)
                     HStack(spacing: 10) {
                         Image(systemName: "lightbulb.2.fill")
                             .font(.system(size: 13))
                             .foregroundStyle(.yellow)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(light.name)
-                                .font(.system(size: 12.5, weight: .medium))
-                                .lineLimit(1)
+                            HStack(spacing: 5) {
+                                Text(light.name)
+                                    .font(.system(size: 12.5, weight: .medium))
+                                    .lineLimit(1)
+                                if !isBuiltIn {
+                                    Text(String(localized: "通用适配"))
+                                        .font(.system(size: 9, weight: .medium))
+                                        .foregroundStyle(.secondary)
+                                        .padding(.horizontal, 5)
+                                        .padding(.vertical, 1)
+                                        .background(
+                                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                                .fill(Color.primary.opacity(0.07))
+                                        )
+                                        .help(String(localized: "非内置型号：按 MIoT 规格尝试开关、亮度与色温，部分功能可能不可用"))
+                                }
+                            }
                             Text(light.localIP.isEmpty ? String(localized: "由米家云端提供") : light.localIP)
                                 .font(.system(size: 10.5))
                                 .foregroundStyle(.secondary)
@@ -286,6 +301,10 @@ struct CloudImportView: View {
                 HStack(spacing: 10) {
                     if let loginURL = cloud.qrLoginURL, cloud.qrImageData != nil {
                         Button {
+                            guard XiaomiCloudClient.isTrustedXiaomiURL(loginURL) else {
+                                cloud.cloudLoginStatus = String(localized: "服务器返回了不受信任的登录地址，已拒绝打开")
+                                return
+                            }
                             cloud.markExternalBrowserLoginOpened()
                             NSWorkspace.shared.open(loginURL)
                         } label: {

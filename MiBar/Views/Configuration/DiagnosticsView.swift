@@ -46,9 +46,9 @@ struct DiagnosticsView: View {
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
-                        .font(.system(size: 12, weight: .semibold))
+                        .scaledFont(size: 12, weight: .semibold)
                     Text(String(localized: "列表"))
-                        .font(.system(size: 13, weight: .medium))
+                        .scaledFont(size: 13, weight: .medium)
                 }
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 8)
@@ -64,7 +64,7 @@ struct DiagnosticsView: View {
             Spacer(minLength: 4)
 
             Text(String(localized: "诊断信息"))
-                .font(.system(size: 14.5, weight: .semibold))
+                .scaledFont(size: 14.5, weight: .semibold)
                 .foregroundStyle(.primary)
                 .lineLimit(1)
 
@@ -74,7 +74,7 @@ struct DiagnosticsView: View {
                 reloadEntries()
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(.secondary)
                     .frame(width: 28, height: 28)
                     .background {
@@ -92,7 +92,7 @@ struct DiagnosticsView: View {
     private var deviceCard: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(String(localized: "当前设备"))
-                .font(.system(size: 12, weight: .semibold))
+                .scaledFont(size: 12, weight: .semibold)
                 .foregroundStyle(.secondary)
                 .padding(.leading, 4)
 
@@ -119,11 +119,11 @@ struct DiagnosticsView: View {
     private func infoRow(title: String, value: String, isWarning: Bool = false) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title)
-                .font(.system(size: 11))
+                .scaledFont(size: 11)
                 .foregroundStyle(.secondary)
                 .frame(width: 60, alignment: .leading)
             Text(value)
-                .font(.system(size: 11.5))
+                .scaledFont(size: 11.5)
                 .foregroundStyle(isWarning ? Color.orange : Color.primary)
                 .lineLimit(2)
                 .fixedSize(horizontal: false, vertical: true)
@@ -158,9 +158,9 @@ struct DiagnosticsView: View {
             } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "doc.on.doc")
-                        .font(.system(size: 11.5, weight: .semibold))
+                        .scaledFont(size: 11.5, weight: .semibold)
                     Text(String(localized: "复制诊断信息"))
-                        .font(.system(size: 12, weight: .medium))
+                        .scaledFont(size: 12, weight: .medium)
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -175,7 +175,7 @@ struct DiagnosticsView: View {
                 reloadEntries()
             } label: {
                 Text(String(localized: "清空记录"))
-                    .font(.system(size: 12, weight: .medium))
+                    .scaledFont(size: 12, weight: .medium)
                     .padding(.horizontal, 8)
             }
             .buttonStyle(MiBarSecondaryButtonStyle())
@@ -189,11 +189,11 @@ struct DiagnosticsView: View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(String(localized: "最近 miIO 请求"))
-                    .font(.system(size: 12, weight: .semibold))
+                    .scaledFont(size: 12, weight: .semibold)
                     .foregroundStyle(.secondary)
                 Spacer()
                 Text(String(localized: "\(entries.count) 条"))
-                    .font(.system(size: 11))
+                    .scaledFont(size: 11)
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 4)
@@ -201,7 +201,7 @@ struct DiagnosticsView: View {
             VStack(alignment: .leading, spacing: 10) {
                 if entries.isEmpty {
                     Text(String(localized: "暂无请求记录"))
-                        .font(.system(size: 12))
+                        .scaledFont(size: 12)
                         .foregroundStyle(.secondary)
                         .padding(.vertical, 6)
                 } else {
@@ -213,7 +213,7 @@ struct DiagnosticsView: View {
                     }
                     SettingsDivider()
                     Text(String(localized: "仅记录方法、siid/piid、耗时与错误码，不包含 Token。"))
-                        .font(.system(size: 10.5))
+                        .scaledFont(size: 10.5)
                         .foregroundStyle(.secondary)
                         .padding(.top, 2)
                 }
@@ -230,23 +230,23 @@ struct DiagnosticsView: View {
     private func entryRow(_ entry: MiIODiagnosticEntry) -> some View {
         HStack(alignment: .top, spacing: 6) {
             Text(entry.timestamp, format: .dateTime.hour().minute().second())
-                .font(.system(size: 10, design: .monospaced))
+                .scaledFont(size: 10, design: .monospaced)
                 .foregroundStyle(.tertiary)
                 .frame(width: 60, alignment: .leading)
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
                     Text(entry.method)
-                        .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                        .scaledFont(size: 10.5, weight: .semibold, design: .monospaced)
                         .foregroundStyle(.primary)
                     Text(entry.detail)
-                        .font(.system(size: 10, design: .monospaced))
+                        .scaledFont(size: 10, design: .monospaced)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
                 Text("\(entry.durationMilliseconds)ms · \(entry.outcomeText)")
-                    .font(.system(size: 10, design: .rounded))
+                    .scaledFont(size: 10, design: .rounded)
                     .foregroundStyle(entry.isFailure ? Color.orange : Color.secondary)
                     .lineLimit(1)
             }

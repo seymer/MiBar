@@ -43,18 +43,17 @@ struct MenuBarPreferencesView: View {
 
     private var sections: some View {
         VStack(alignment: .leading, spacing: 16) {
-            appearanceSection
-            menuBarIconSection
+            appearanceAndIconSection
             menuBarInfoSection
             syncPreferencesSection
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    // MARK: - 外观
+    // MARK: - 主题与菜单栏图标（合并为一个卡片）
 
-    private var appearanceSection: some View {
-        sectionCard(title: String(localized: "主题"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
+    private var appearanceAndIconSection: some View {
+        sectionCard(title: String(localized: "主题与菜单栏图标"), icon: "circle.lefthalf.filled", accent: MiBarDesign.Palette.preference) {
             settingRow(title: String(localized: "深浅色")) {
                 MiBarSegmentedPicker(
                     options: AppAppearance.allCases,
@@ -67,13 +66,9 @@ struct MenuBarPreferencesView: View {
             }
 
             settingFootnote(String(localized: "覆盖系统深浅色设置，立即作用于菜单栏面板与设置窗口。"))
-        }
-    }
 
-    // MARK: - 菜单栏图标
+            SettingsDivider()
 
-    private var menuBarIconSection: some View {
-        sectionCard(title: String(localized: "菜单栏图标"), icon: "menubar.rectangle", accent: MiBarDesign.Palette.lamp) {
             settingRow(title: String(localized: "图标样式")) {
                 MiBarSegmentedPicker(
                     options: MenuBarIconStyle.allCases,

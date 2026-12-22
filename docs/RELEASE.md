@@ -2,14 +2,23 @@
 
 本文档说明 MiBar 的版本号管理、签名/公证打包、GitHub Release、Sparkle appcast 与 Homebrew Cask 发布流程。
 
-## 1. 版本号
+## 1. 版本号与前置条件
 
 版本号位于 `MiBar.xcodeproj/project.pbxproj`，主应用与小组件扩展各自有两份配置（Debug / Release）：
 
-- `MARKETING_VERSION`：对外版本号（如 `1.5.0`），决定发布标签 `v1.5.0` 与安装包名 `MiBar-1.5.0.dmg`。
-- `CURRENT_PROJECT_VERSION`：构建号（如 `2`），对应 Sparkle 的 `sparkle:version`。
+- `MARKETING_VERSION`：对外版本号（如 `2.0.0`），决定发布标签 `v2.0.0` 与安装包名 `MiBar-2.0.0.dmg`。
+- `CURRENT_PROJECT_VERSION`：构建号（如 `3`），对应 Sparkle 的 `sparkle:version`。
+- `MACOSX_DEPLOYMENT_TARGET`：最低系统版本，项目与目标统一为 `26.0`（macOS Tahoe）。
 
-发布前同时修改主应用与 `MiBarWidget` 的四处值，并更新 `CHANGELOG.md`。
+发布前置条件：
+
+- Xcode 26+（Swift 6 toolchain，项目使用 Swift 5 language mode / MainActor 默认隔离）。
+- 本地开发证书：`MiBar Local Dev`（`scripts/setup-dev-signing.sh`）。
+- 正式发布需 Developer ID Application 证书 + Apple 公证凭据（`xcrun notarytool store-credentials ...`）。
+- 已安装并登录 GitHub CLI（`gh auth login`），且工作区已推送到远程。
+- `CHANGELOG.md` 中存在本次发布版本的章节（例如 `## [2.0.0] - 2026-12-21`），`scripts/release.sh` 会强制检查。
+
+发布前同时修改主应用与 `MiBarWidget` 的四处版本/构建号值，并更新 `CHANGELOG.md`。
 
 ## 2. 本地打包与公证
 
@@ -53,22 +62,25 @@ git push origin main
 
 # 跳过公证（仅自用/测试分发）
 ./scripts/release.sh --skip-notarize
+
+# 需要 Swift 宏沙盒绕过时显式开启（默认关闭）
+ALLOW_SWIFT_MACRO_SANDBOX_BYPASS=1 ./scripts/release.sh --skip-notarize
 ```
 
 执行内容：
 
-1. 校验工作区干净、当前提交已推送到上游分支、标签 `v<version>` 在本地与远程均不存在。
+1. 校验工作区干净、当前提交已推送到上游分支、标签 `v<version>` 在本地与远程均不存在，并校验 `CHANGELOG.md` 包含 `## [<version>]` 章节。
 2. 运行 `scripts/run-tests.sh`（可用 `--skip-tests` 跳过）。
-3. 调用 `scripts/package.sh` 生成 DMG/ZIP 与校验文件。
-4. 若检测到 Sparkle 的 `sign_update`（`PATH` 或 `SPARKLE_SIGN_UPDATE`），调用 `scripts/generate-appcast.sh` 生成 `dist/appcast.xml`；否则给出警告并跳过（`--no-appcast` 可显式关闭）。
-5. 通过 GitHub CLI `gh release create` 创建 Release 并上传 DMG、ZIP、`.sha256` 与 appcast（需先 `gh auth login`）。
+3. 调用 `scripts/package.sh` 生成 DMG/ZIP 与校验文件（默认不注入 Swift 宏 sandbox 绕过；仅当 `ALLOW_SWIFT_MACRO_SANDBOX_BYPASS=1` 时启用）。
+4. 若检测到 Sparkle 的 `sign_update`（`PATH` 或 `SPARKLE_SIGN_UPDATE`），调用 `scripts/generate-appcast.sh` 生成/更新 `dist/appcast.xml`（保留已有版本条目并更新当前版本）；否则给出警告并跳过（`--no-appcast` 可显式关闭）。
+5. 通过 GitHub CLI `gh release create` 创建 Release，优先使用 `CHANGELOG.md` 对应版本章节作为 `--notes-file`（可用 `--notes-file` 覆盖），并上传 DMG、ZIP、`.sha256` 与 appcast（需先 `gh auth login`）。
 
 ## 4. CI
 
-- `.github/workflows/ci.yml`：`main` 推送与 PR 时运行核心逻辑测试 + 无签名构建。
-- `.github/workflows/release.yml`：推送 `v*` 标签时运行核心逻辑测试 + Release 无签名构建校验。
+- `.github/workflows/ci.yml`：`main` 推送与 PR 时运行脚本语法检查、核心逻辑测试、`xcodebuild analyze` 与无签名 Debug 构建（设置了 `permissions: contents: read` 与并发取消）。
+- `.github/workflows/release.yml`：推送 `v*` 标签时运行脚本语法检查、核心逻辑测试与无签名 Release 构建校验（不执行签名/公证）。
 
-CI 不持有签名证书，正式签名/公证产物由本机 `scripts/release.sh` 生成并上传。
+CI 不持有签名证书，正式签名/公证产物由本机 `scripts/release.sh` 生成并上传。当前 workflow 固定为 `macos-26` 以匹配项目 `MACOSX_DEPLOYMENT_TARGET=26.0`；若 runner 不可用需同步调整工程目标与 workflow。
 
 ## 5. Sparkle 自动更新
 

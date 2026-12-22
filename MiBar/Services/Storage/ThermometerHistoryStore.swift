@@ -9,6 +9,39 @@ final class ThermometerHistoryStore: Sendable {
 
     private nonisolated static let logger = Logger(subsystem: "com.mibar.app", category: "ThermometerHistoryStore")
 
+    /// 按设备保存的写盘代数：清除历史时递增，旧的后台快照因此失效。
+    /// 用锁保护，使 MainActor 的 clear/schedule 与 detached 写盘任务能安全共享。
+    private final class SaveGenerationTracker: @unchecked Sendable {
+        private let lock = NSLock()
+        private var generations: [String: UInt64] = [:]
+
+        func bump(for mac: String) {
+            lock.lock()
+            defer { lock.unlock() }
+            generations[mac, default: 0] &+= 1
+        }
+
+        func current(for mac: String) -> UInt64 {
+            lock.lock()
+            defer { lock.unlock() }
+            return generations[mac, default: 0]
+        }
+
+        /// 在同一个锁临界区内复核代数并完成写盘，避免 clear 与写盘交错导致历史复活。
+        /// JSON 编码在调用方（后台任务）完成，锁内只做文件写入。
+        func writeIfCurrent(for mac: String, generation: UInt64, write: () throws -> Void) rethrows -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard MiIOClient.shouldWriteHistory(
+                generation: generation,
+                currentByMAC: generations,
+                mac: mac
+            ) else { return false }
+            try write()
+            return true
+        }
+    }
+
     /// 最小记录节流间隔（默认 60 秒，避免高频广播导致文件膨胀）
     private let throttleInterval: TimeInterval = 60
     /// 单设备保留的最大采样点数（默认 5000 点，约可保存 1~2 个月的细粒度历史）
@@ -22,6 +55,8 @@ final class ThermometerHistoryStore: Sendable {
     private var lastRecordedTime: [String: Date] = [:]
     /// 各设备正在执行的后台落盘任务（用于串行化与取消旧写入，防止乱序覆盖或删除后复活）
     private var saveTasks: [String: Task<Void, Never>] = [:]
+    /// 各设备的写盘代数；clearHistory 递增后，此前调度的写入会被丢弃。
+    private let saveGenerations = SaveGenerationTracker()
 
     /// 存储根目录
     private let historyDirectory: URL
@@ -206,6 +241,8 @@ final class ThermometerHistoryStore: Sendable {
         let cleanMAC = mac.normalizedMACAddress
         saveTasks[cleanMAC]?.cancel()
         saveTasks.removeValue(forKey: cleanMAC)
+        // 递增代数：已调度但仍在编码/等待的旧任务会在写盘前被识别为过期，不能重建刚删除的文件。
+        saveGenerations.bump(for: cleanMAC)
         memoryCache.removeValue(forKey: cleanMAC)
         lastRecordedTime.removeValue(forKey: cleanMAC)
 
@@ -241,13 +278,22 @@ final class ThermometerHistoryStore: Sendable {
         let file = fileURL(for: mac)
         let previousTask = saveTasks[mac]
         previousTask?.cancel()
+        // 在 MainActor 上捕获当前代数；detached 任务写盘前再在同一把锁内复核。
+        let generation = saveGenerations.current(for: mac)
+        let generations = saveGenerations
         saveTasks[mac] = Task.detached(priority: .background) {
             await previousTask?.value
             guard !Task.isCancelled else { return }
             do {
+                // 大块 JSON 编码保持在后台任务中，不占用 MainActor。
                 let data = try JSONEncoder().encode(records)
                 guard !Task.isCancelled else { return }
-                try data.write(to: file, options: .atomic)
+                let wrote = try generations.writeIfCurrent(for: mac, generation: generation) {
+                    try data.write(to: file, options: .atomic)
+                }
+                if !wrote {
+                    Self.logger.info("⏭️ [HistoryStore] 跳过过期保存任务 [\(mac)]：历史已被清除")
+                }
             } catch {
                 Self.logger.error("❌ [HistoryStore] 保存历史数据失败: \(error.localizedDescription, privacy: .public)")
             }

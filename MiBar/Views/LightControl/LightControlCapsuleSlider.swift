@@ -188,6 +188,12 @@ struct LightControlCapsuleSlider: View {
             .opacity(isEnabled ? 1.0 : 0.45)
             .animation(.easeInOut(duration: 0.18), value: isEnabled)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(title)
+        .accessibilityValue(valueText)
+        .accessibilityAdjustableAction { direction in
+            adjustByAccessibility(direction)
+        }
     }
 
     /// 处理鼠标滚轮与触控板双指滚动手势
@@ -217,6 +223,26 @@ struct LightControlCapsuleSlider: View {
                 onChanged(clamped)
             }
         }
+    }
+
+    /// VoiceOver 可调节动作：亮度按 5% 步进，色温按 250K 步进。
+    private func adjustByAccessibility(_ direction: AccessibilityAdjustmentDirection) {
+        guard isEnabled else { return }
+        let delta: Double
+        if title == String(localized: "亮度") {
+            delta = 5
+        } else {
+            delta = 250
+        }
+        let signedDelta = direction == .increment ? delta : -delta
+        var targetValue = value + signedDelta
+        if step > 0 {
+            targetValue = (targetValue / step).rounded() * step
+        }
+        let clamped = min(max(targetValue, range.lowerBound), range.upperBound)
+        guard clamped != value else { return }
+        value = clamped
+        onChanged(clamped)
     }
 }
 

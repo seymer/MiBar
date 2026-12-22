@@ -53,7 +53,18 @@ APPCAST_FILE="dist/appcast.xml"
 
 echo "==> 准备发布 ${APP_NAME} ${VERSION} (Build ${BUILD_NUMBER})，标签 ${TAG}"
 
-# 1. 校验工作区与远程同步
+extract_changelog_section() {
+    local version="$1"
+    local changelog="$2"
+    awk -v ver="$version" '
+        BEGIN { found=0 }
+        $0 ~ "^## \[" ver "\]" { found=1; print; next }
+        found && /^## \[/ { exit }
+        found { print }
+    ' "$changelog"
+}
+
+# 1. 校验工作区、远程同步与 changelog
 if [[ -n "$(git status --porcelain --untracked-files=no)" ]]; then
     echo "✖ 工作区存在未提交改动，请先提交后再发布。" >&2
     git status --short --untracked-files=no >&2
@@ -75,6 +86,22 @@ fi
 if git ls-remote --exit-code --tags origin "refs/tags/${TAG}" >/dev/null 2>&1; then
     echo "✖ 远程已存在标签 ${TAG}，请先更新版本号。" >&2
     exit 1
+fi
+
+CHANGELOG_SECTION=""
+if ! grep -Eq "^## \[${VERSION}\]" CHANGELOG.md; then
+    echo "✖ CHANGELOG.md 缺少当前版本章节：## [${VERSION}] - YYYY-MM-DD" >&2
+    echo "  请先将 [Unreleased] 冻结为 ${VERSION} 再发布。" >&2
+    exit 1
+fi
+CHANGELOG_SECTION="$(extract_changelog_section "${VERSION}" CHANGELOG.md")"
+if [[ -z "${CHANGELOG_SECTION}" ]]; then
+    echo "✖ 未能从 CHANGELOG.md 提取版本 ${VERSION} 的发布说明。" >&2
+    exit 1
+fi
+RELEASE_NOTES_FILE=""
+if [[ -z "${NOTES_FILE}" ]]; then
+    RELEASE_NOTES_FILE="${PROJECT_DIR}/dist/release-notes-${VERSION}.md"
 fi
 
 # 2. 核心测试
@@ -137,7 +164,11 @@ RELEASE_ARGS=(release create "${TAG}" "${ASSETS[@]}" --title "${APP_NAME} ${VERS
 if [[ -n "${NOTES_FILE}" ]]; then
     RELEASE_ARGS+=(--notes-file "${NOTES_FILE}")
 else
-    RELEASE_ARGS+=(--generate-notes)
+    mkdir -p "${PROJECT_DIR}/dist"
+    printf '%s
+' "${CHANGELOG_SECTION}" > "${RELEASE_NOTES_FILE}"
+    echo "==> 使用 CHANGELOG.md 中的 ${VERSION} 章节作为 Release notes: ${RELEASE_NOTES_FILE}"
+    RELEASE_ARGS+=(--notes-file "${RELEASE_NOTES_FILE}")
 fi
 
 if [[ "${DRY_RUN}" == true ]]; then

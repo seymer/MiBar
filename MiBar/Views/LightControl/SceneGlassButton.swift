@@ -58,6 +58,8 @@ struct SceneGlassButton: View {
 
     @State private var isHovered = false
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Button(action: action) {
             VStack(spacing: 5) {
@@ -104,11 +106,19 @@ struct SceneGlassButton: View {
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
-            .animation(.easeOut(duration: 0.14), value: isHovered)
-            .animation(.easeOut(duration: 0.18), value: isSelected)
+            .animation(reduceMotion ? .none : .easeOut(duration: 0.14), value: isHovered)
+            .animation(reduceMotion ? .none : .easeOut(duration: 0.18), value: isSelected)
         }
         .buttonStyle(.plain)
         .disabled(!isEnabled)
+        .accessibilityLabel(title)
+        .accessibilityValue(isSelected ? String(localized: "已选中") : String(localized: "未选中"))
+        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+        .accessibilityHint(
+            isSelected
+                ? String(localized: "当前模式，点击以取消当前模式")
+                : String(localized: "点击以应用此模式")
+        )
         .onHover { hovering in
             isHovered = isEnabled && hovering
         }
