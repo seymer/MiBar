@@ -46,8 +46,8 @@ cd "${PROJECT_DIR}"
 
 if [[ -z "${REPOSITORY}" ]]; then
     REMOTE_URL=$(git config --get remote.origin.url 2>/dev/null || true)
-    if [[ "${REMOTE_URL}" =~ github\.com[:/]([^/]+/[^/]+?)(\.git)?$ ]]; then
-        REPOSITORY="${BASH_REMATCH[1]}"
+    if [[ "${REMOTE_URL}" =~ github\.com[:/]([^/]+/[^/]+)$ ]]; then
+        REPOSITORY="${BASH_REMATCH[1]%.git}"
     fi
 fi
 if [[ -z "${REPOSITORY}" ]]; then
