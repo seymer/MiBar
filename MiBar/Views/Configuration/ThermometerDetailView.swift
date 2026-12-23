@@ -11,6 +11,7 @@ struct ThermometerDetailView: View {
     @State private var isKeyVisible = false
     @State private var isBackHovered = false
     @State private var isConfirmingRemove = false
+    @State private var saveErrorMessage: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var cleanMAC: String {
@@ -236,12 +237,26 @@ struct ThermometerDetailView: View {
             }
             .frame(maxHeight: .infinity)
 
+            if let saveErrorMessage {
+                HStack(spacing: 5) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .scaledFont(size: 10)
+                    Text(saveErrorMessage)
+                        .scaledFont(size: 11)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .foregroundStyle(.orange)
+            }
+
             // 操作按钮 (固定在底栏)
             HStack(spacing: 8) {
                 Button {
                     isConfirmingRemove = false
                     if store.saveDraftConfiguration() {
+                        saveErrorMessage = nil
                         withAnimation(reduceMotion ? nil : .default) { onBack() }
+                    } else {
+                        saveErrorMessage = LocalConfigStore.StorageWarning.keychainSaveFailed.message
                     }
                 } label: {
                     Text(String(localized: "保存修改"))

@@ -113,7 +113,7 @@ CI 不持有签名证书，正式签名/公证产物由本机 `scripts/release.s
 
 1. 使用 Sparkle 2 的 `generate_keys` 生成 EdDSA 密钥对（私钥存入登录钥匙串）。
 2. 在应用 Info.plist 增加：
-   - `SUFeedURL`：`https://github.com/extrastu/MiBar/releases/latest/download/appcast.xml`
+   - `SUFeedURL`：`https://github.com/seymer/MiBar/releases/latest/download/appcast.xml`
    - `SUPublicEDKey`：生成的公钥
    - `SUEnableAutomaticChecks`：`YES`（可选）
 3. 通过 Swift Package Manager 添加 `https://github.com/sparkle-project/Sparkle`（2.x），链接 `Sparkle` 产品并在启动时创建 `SPUStandardUpdaterController(startingUpdater: true)`。
@@ -126,9 +126,9 @@ CI 不持有签名证书，正式签名/公证产物由本机 `scripts/release.s
 
 模板位于 `packaging/homebrew/mibar.rb`。首次发布：
 
-1. 在 GitHub 创建 tap 仓库（如 `extrastu/homebrew-tap`），目录结构 `Casks/mibar.rb`。
+1. 在 GitHub 创建 tap 仓库（如 `seymer/homebrew-tap`），目录结构 `Casks/mibar.rb`。
 2. 将模板复制过去，填写 `version` 与 `sha256`（来自 `dist/MiBar-<version>.dmg.sha256` 或 `scripts/release.sh` 输出）。
-3. 用户安装：`brew install --cask extrastu/tap/mibar`。
+3. 用户安装：`brew install --cask seymer/tap/mibar`。
 
 每次新版本只需更新 `version` 与 `sha256`，`livecheck` 会跟踪 GitHub Releases 最新版本。
 

@@ -9,6 +9,38 @@ nonisolated enum LocalConfigStore {
     private static let tokenAccount = "device-token"
     private static let legacyTokenKey = "deviceToken"
     private static let modelKey = "deviceModel"
+    private static let storageWarningKey = "pendingStorageWarning"
+    static let storageWarningDidChange = Notification.Name("MiBar.StorageWarningDidChange")
+
+    /// 钥匙串迁移或写入失败时展示给用户的提示类型。
+    enum StorageWarning: String, Sendable {
+        case keychainMigrationFailed
+        case keychainSaveFailed
+
+        var message: String {
+            switch self {
+            case .keychainMigrationFailed:
+                return String(localized: "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。")
+            case .keychainSaveFailed:
+                return String(localized: "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。")
+            }
+        }
+    }
+
+    private static func reportStorageWarning(_ warning: StorageWarning) {
+        UserDefaults.standard.set(warning.rawValue, forKey: storageWarningKey)
+        NotificationCenter.default.post(name: storageWarningDidChange, object: warning.rawValue)
+    }
+
+    static func currentStorageWarning() -> StorageWarning? {
+        guard let raw = UserDefaults.standard.string(forKey: storageWarningKey) else { return nil }
+        return StorageWarning(rawValue: raw)
+    }
+
+    static func clearStorageWarning() {
+        UserDefaults.standard.removeObject(forKey: storageWarningKey)
+        NotificationCenter.default.post(name: storageWarningDidChange, object: nil)
+    }
 
     private enum KeychainError: Error {
         case unexpectedStatus(OSStatus)
@@ -23,7 +55,10 @@ nonisolated enum LocalConfigStore {
                 UserDefaults.standard.removeObject(forKey: legacyTokenKey)
                 Self.logger.info("🔐 [Storage] 已将旧版 UserDefaults Token 迁移到钥匙串")
             } else {
-                Self.logger.error("❌ [Storage] 钥匙串写入失败，暂保留旧版本地 Token 仅供本次读取（不会再次写入明文）")
+                // 迁移失败时保留本次会话可用，同时清除旧版明文并提示用户重启后重新配置。
+                UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+                reportStorageWarning(.keychainMigrationFailed)
+                Self.logger.error("❌ [Storage] 钥匙串写入失败，已清除旧版明文 Token；本次会话保留内存值")
             }
             return legacyToken
         }
@@ -50,6 +85,7 @@ nonisolated enum LocalConfigStore {
             UserDefaults.standard.removeObject(forKey: legacyTokenKey)
             return true
         }
+        reportStorageWarning(.keychainSaveFailed)
         Self.logger.error("❌ [Storage] 钥匙串写入失败，已拒绝明文回退存储 Token")
         return false
     }
@@ -148,7 +184,9 @@ nonisolated enum LocalConfigStore {
                 UserDefaults.standard.removeObject(forKey: fallbackKey)
                 Self.logger.info("🔐 [Storage] 已将台灯旧版明文 Token 迁移到钥匙串")
             } else {
-                Self.logger.error("❌ [Storage] 台灯旧版明文 Token 迁移钥匙串失败，暂保留仅供本次读取（不会再次写入明文）")
+                UserDefaults.standard.removeObject(forKey: fallbackKey)
+                reportStorageWarning(.keychainMigrationFailed)
+                Self.logger.error("❌ [Storage] 台灯旧版明文 Token 迁移钥匙串失败，已清除旧版明文；本次会话保留内存值")
             }
             return fallback
         }
@@ -169,6 +207,7 @@ nonisolated enum LocalConfigStore {
             UserDefaults.standard.removeObject(forKey: fallbackKey)
             return true
         }
+        reportStorageWarning(.keychainSaveFailed)
         Self.logger.error("❌ [Storage] 台灯 Token 钥匙串写入失败，已拒绝明文回退存储")
         return false
     }
@@ -257,7 +296,9 @@ nonisolated enum LocalConfigStore {
                 UserDefaults.standard.removeObject(forKey: legacyFallbackKey)
                 Self.logger.info("🔐 [Storage] 已将温湿度计旧版明文 BindKey 迁移到钥匙串 [MAC: \(normalizedMAC, privacy: .public)]")
             } else {
-                Self.logger.error("❌ [Storage] 温湿度计旧版明文 BindKey 迁移钥匙串失败，暂保留仅供本次读取（不会再次写入明文） [MAC: \(normalizedMAC, privacy: .public)]")
+                UserDefaults.standard.removeObject(forKey: legacyFallbackKey)
+                reportStorageWarning(.keychainMigrationFailed)
+                Self.logger.error("❌ [Storage] 温湿度计旧版明文 BindKey 迁移钥匙串失败，已清除旧版明文；本次会话保留内存值 [MAC: \(normalizedMAC, privacy: .public)]")
             }
             return fallback
         }
@@ -280,6 +321,7 @@ nonisolated enum LocalConfigStore {
             UserDefaults.standard.removeObject(forKey: legacyFallbackKey)
             return true
         }
+        reportStorageWarning(.keychainSaveFailed)
         Self.logger.error("❌ [Storage] 温湿度计 BindKey 钥匙串写入失败，已拒绝明文回退存储 [MAC: \(normalizedMAC, privacy: .public)]")
         return false
     }
@@ -412,6 +454,7 @@ nonisolated enum LocalConfigStore {
                         Self.logger.info("🔐 [Storage] 已将旧版温湿度计 BindKey 迁移到钥匙串并清除明文")
                     } else {
                         // 钥匙串写入失败：保留内存值供本次会话使用，但绝不重写旧 plist（避免再次写入/破坏明文）。
+                        reportStorageWarning(.keychainMigrationFailed)
                         Self.logger.error("❌ [Storage] 部分温湿度计 BindKey 迁移到钥匙串失败；本次会话保留内存值，旧版明文文件暂不改写以便下次重试")
                     }
                     return hydrated
@@ -437,6 +480,7 @@ nonisolated enum LocalConfigStore {
             } else {
                 // 钥匙串写入失败：保留内存中的 bindKey 供本次会话使用。
                 // 不重写旧版 plist（避免任何明文再次写入的风险），下次启动可重试迁移。
+                reportStorageWarning(.keychainMigrationFailed)
                 Self.logger.error("❌ [Storage] 部分温湿度计 BindKey 迁移到钥匙串失败；本次会话保留内存值，旧版明文文件暂不改写以便下次重试")
                 return migrated
             }
@@ -446,16 +490,21 @@ nonisolated enum LocalConfigStore {
         return ThermometerConfiguration()
     }
 
-    /// 保存温湿度计配置（BindKey 仅写入钥匙串，plist 不含 bindKey）。
-    static func saveThermometerConfig(_ config: ThermometerConfiguration) {
+    /// 保存温湿度计配置（BindKey 仅写入钥匙串，plist 不含 bindKey）。返回 BindKey 是否全部落盘成功。
+    @discardableResult
+    static func saveThermometerConfig(_ config: ThermometerConfiguration) -> Bool {
         // 先把 bindKey 落钥匙串；失败时仍保存无密钥配置骨架，避免明文落盘。
         let bindKeyPersisted = persistThermometerBindKeys(from: config)
         if !bindKeyPersisted {
+            reportStorageWarning(.keychainSaveFailed)
             Self.logger.error("❌ [Storage] 保存温湿度计配置时部分 BindKey 未能写入钥匙串；配置骨架将以无明文形式保存")
         }
-        if let data = try? JSONEncoder().encode(config) {
-            UserDefaults.standard.set(data, forKey: thermometerConfigKey)
+        guard let data = try? JSONEncoder().encode(config) else {
+            reportStorageWarning(.keychainSaveFailed)
+            return false
         }
+        UserDefaults.standard.set(data, forKey: thermometerConfigKey)
+        return bindKeyPersisted
     }
 
     /// 删除温湿度计配置及其对应的钥匙串 BindKey。

@@ -357,15 +357,17 @@ final class ThermometerStore {
         }
 
         configuration.devices = updatedDevices
-        LocalConfigStore.saveThermometerConfig(configuration)
+        let persisted = LocalConfigStore.saveThermometerConfig(configuration)
         bluetoothService.updateConfiguration(configuration)
 
-        isEditingConfiguration = false
-        editingDeviceID = nil
+        if persisted {
+            isEditingConfiguration = false
+            editingDeviceID = nil
+        }
         updateStatusText()
 
-        Self.logger.info("💾 [ThermometerStore] 已保存温湿度计: MAC=\(cleanMAC, privacy: .public), 当前设备总数=\(self.configuration.devices.count)")
-        return true
+        Self.logger.info("💾 [ThermometerStore] 已保存温湿度计: MAC=\(cleanMAC, privacy: .public), 当前设备总数=\(self.configuration.devices.count), 密钥落盘=\(persisted, privacy: .public)")
+        return persisted
     }
 
     /// 开始添加新设备（切换至扫描/添加视图）。

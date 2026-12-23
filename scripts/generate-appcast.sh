@@ -6,7 +6,7 @@ set -euo pipefail
 #
 # 用法:
 #   ./scripts/generate-appcast.sh --version 2.0.0 --build 3 \
-#       --url https://github.com/extrastu/MiBar/releases/download/v2.0.0/MiBar-2.0.0.dmg \
+#       --url https://github.com/seymer/MiBar/releases/download/v2.0.0/MiBar-2.0.0.dmg \
 #       [--file dist/MiBar-2.0.0.dmg] \
 #       [--sign-update /path/to/sign_update | --signature <edSignature>] \
 #       [--notes-url <url>] [--output dist/appcast.xml]

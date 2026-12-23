@@ -84,7 +84,7 @@ nonisolated enum UpdateCheckResult: Equatable, Sendable {
 /// 更新检查纯逻辑：版本号比较、发布信息解析与结果判定。
 nonisolated enum UpdateChecker {
     /// 与 README / 关于弹窗保持一致的发布仓库。
-    static let repository = "extrastu/MiBar"
+    static let repository = "seymer/MiBar"
     static let latestReleaseURL = URL(string: "https://api.github.com/repos/\(repository)/releases/latest")!
     static let releasesPageURL = URL(string: "https://github.com/\(repository)/releases")!
 

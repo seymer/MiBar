@@ -127,7 +127,7 @@ actor XiaomiCloudClient {
         let deadline = Date().addingTimeInterval(challenge.timeout)
         var pollCount = 0
         Self.logger.info("二维码授权轮询开始，URL=\(Self.redactedURL(challenge.pollingURL), privacy: .public)")
-        while Date() < deadline {
+        polling: while Date() < deadline {
             try Task.checkCancellation()
             let remaining = deadline.timeIntervalSinceNow
             guard remaining > 0 else { break }
@@ -145,7 +145,8 @@ actor XiaomiCloudClient {
                 pollCount += 1
                 let status = httpResponse.statusCode
                 let elapsed = Date().timeIntervalSince(requestStartedAt)
-                Self.logger.info("授权轮询第 \(pollCount, privacy: .public) 次，HTTP=\(status, privacy: .public)，耗时=\(String(format: "%.1f", elapsed), privacy: .public)s，body=\(Self.bodyPreview(data), privacy: .public)")
+                Self.logger.info("授权轮询第 \(pollCount, privacy: .public) 次，HTTP=\(status, privacy: .public)，耗时=\(String(format: "%.1f", elapsed), privacy: .public)s")
+                Self.logger.debug("授权轮询响应 body=\(Self.bodyPreview(data), privacy: .public)")
                 switch XiaomiQRLoginPolicy.decision(forHTTPStatus: status) {
                 case .authorize:
                     let authorization: XiaomiAuthorizationPayload = try decodeGuardedJSON(data)
@@ -164,7 +165,7 @@ actor XiaomiCloudClient {
                     guard let wait = XiaomiQRLoginPolicy.clampedRetryDelay(
                         delaySeconds,
                         remaining: deadline.timeIntervalSinceNow
-                    ) else { break }
+                    ) else { break polling }
                     try await Task.sleep(for: .seconds(wait))
                     continue
                 case let .fail(failStatus):
@@ -179,7 +180,7 @@ actor XiaomiCloudClient {
                 case .expired:
                     // 单次长轮询覆盖整个有效期，超时即视为二维码过期。
                     Self.logger.info("授权轮询超时，二维码已过期")
-                    break
+                    break polling
                 case .cancelled:
                     throw XiaomiCloudError.loginCancelled
                 case let .retry(delaySeconds):
@@ -188,7 +189,7 @@ actor XiaomiCloudClient {
                     guard let wait = XiaomiQRLoginPolicy.clampedRetryDelay(
                         delaySeconds,
                         remaining: deadline.timeIntervalSinceNow
-                    ) else { break }
+                    ) else { break polling }
                     try await Task.sleep(for: .seconds(wait))
                 default:
                     throw error
@@ -313,7 +314,8 @@ actor XiaomiCloudClient {
             + (responseURL == trustedLocation ? [] : (cookieStorage?.cookies(for: trustedLocation) ?? []))
         if let httpResponse = response as? HTTPURLResponse {
             let cookieNames = scopedCookies.map(\.name).joined(separator: ",")
-            Self.logger.info("STS 响应，HTTP=\(httpResponse.statusCode, privacy: .public)，最终 URL=\(Self.redactedURL(responseURL), privacy: .public)，Cookie names=\(cookieNames.isEmpty ? "<none>" : cookieNames, privacy: .public)，body=\(Self.bodyPreview(data), privacy: .public)")
+            Self.logger.info("STS 响应，HTTP=\(httpResponse.statusCode, privacy: .public)，最终 URL=\(Self.redactedURL(responseURL), privacy: .public)，Cookie names=\(cookieNames.isEmpty ? "<none>" : cookieNames, privacy: .public)")
+            Self.logger.debug("STS 响应 body=\(Self.bodyPreview(data), privacy: .public)")
         }
         // 仅接受来自小米可信域的 serviceToken Cookie，避免宽松域名 Cookie 被误用。
         let trustedScopedToken = scopedCookies.first(where: { cookie in
@@ -342,7 +344,8 @@ actor XiaomiCloudClient {
     private func guardedJSON<T: Decodable & Sendable>(from url: URL) async throws -> T {
         let (data, response) = try await session.data(from: url)
         if let httpResponse = response as? HTTPURLResponse {
-            Self.logger.info("JSON 响应，URL=\(Self.redactedURL(url), privacy: .public)，HTTP=\(httpResponse.statusCode, privacy: .public)，body=\(Self.bodyPreview(data), privacy: .public)")
+            Self.logger.info("JSON 响应，URL=\(Self.redactedURL(url), privacy: .public)，HTTP=\(httpResponse.statusCode, privacy: .public)")
+            Self.logger.debug("JSON 响应 body=\(Self.bodyPreview(data), privacy: .public)")
         }
         try validate(response)
         return try decodeGuardedJSON(data)
@@ -360,7 +363,8 @@ actor XiaomiCloudClient {
         do {
             return try JSONDecoder().decode(T.self, from: cleaned)
         } catch {
-            Self.logger.error("JSON 解码失败，body=\(Self.bodyPreview(data), privacy: .public)，error=\(error.localizedDescription, privacy: .public)")
+            Self.logger.error("JSON 解码失败，error=\(error.localizedDescription, privacy: .public)")
+            Self.logger.debug("JSON 解码失败 body=\(Self.bodyPreview(data), privacy: .public)")
             throw XiaomiCloudError.invalidResponse(String(localized: "登录字段缺失"))
         }
     }

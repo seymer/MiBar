@@ -115,7 +115,7 @@ struct AboutModal: View {
                         .buttonStyle(.plain)
 
                         Button {
-                            if let url = URL(string: "https://github.com/extrastu/MiBar") {
+                            if let url = URL(string: "https://github.com/seymer/MiBar") {
                                 NSWorkspace.shared.open(url)
                             }
                         } label: {

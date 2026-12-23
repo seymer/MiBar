@@ -3,6 +3,36 @@ import Carbon.HIToolbox
 import Darwin
 import Foundation
 
+/// 模拟长轮询立即 URL 超时，用于验证二维码轮询不会在超时后继续重试。
+final class QRTimeoutURLProtocol: URLProtocol, @unchecked Sendable {
+    private static let lock = NSLock()
+    private static var count = 0
+
+    static func reset() {
+        lock.lock()
+        count = 0
+        lock.unlock()
+    }
+
+    static var requestCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return count
+    }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+
+    override func startLoading() {
+        Self.lock.lock()
+        Self.count += 1
+        Self.lock.unlock()
+        client?.urlProtocol(self, didFailWithError: URLError(.timedOut))
+    }
+
+    override func stopLoading() {}
+}
+
 /// 纯逻辑核心测试（不依赖 SwiftUI / Observation 宏，可在命令行直接编译运行）。
 @main
 struct CoreTests {
@@ -497,6 +527,35 @@ struct CoreTests {
                 && XiaomiQRLoginPolicy.clampedRetryDelay(3, remaining: 1) == 1,
             "qr retry delay clamps to remaining time"
         )
+
+        // MARK: 扫码长轮询循环回归
+        do {
+            QRTimeoutURLProtocol.reset()
+            let config = URLSessionConfiguration.ephemeral
+            config.protocolClasses = [QRTimeoutURLProtocol.self]
+            let session = URLSession(configuration: config)
+            let client = XiaomiCloudClient(session: session)
+            let challenge = XiaomiQRChallenge(
+                imageData: Data(),
+                loginURL: URL(string: "https://account.xiaomi.com/login")!,
+                pollingURL: URL(string: "https://api.io.mi.com/poll")!,
+                timeout: 5
+            )
+            do {
+                _ = try await client.waitForAuthorization(challenge)
+                check(false, "qr timedOut throws qrExpired")
+            } catch let error as XiaomiCloudError {
+                if case .qrExpired = error {
+                    check(true, "qr timedOut throws qrExpired")
+                } else {
+                    check(false, "qr timedOut throws qrExpired (got \(error))")
+                }
+            } catch {
+                check(false, "qr timedOut throws qrExpired (unexpected \(error))")
+            }
+            check(QRTimeoutURLProtocol.requestCount == 1, "qr timedOut exits polling after one request")
+            session.invalidateAndCancel()
+        }
 
         // MARK: 型号专属能力归一化
         if let gradient = lamp38.gradientTime {
@@ -1431,7 +1490,7 @@ struct CoreTests {
             {
               "tag_name": "v1.6.0",
               "name": "MiBar 1.6.0",
-              "html_url": "https://github.com/extrastu/MiBar/releases/tag/v1.6.0",
+              "html_url": "https://github.com/seymer/MiBar/releases/tag/v1.6.0",
               "body": "  - 新功能  \\n- 修复  ",
               "published_at": "2026-12-20T00:00:00Z",
               "prerelease": false,
@@ -1498,11 +1557,11 @@ struct CoreTests {
                 check(false, "update invalid tag version")
             }
             check(
-                UpdateChecker.latestReleaseURL.absoluteString == "https://api.github.com/repos/extrastu/MiBar/releases/latest",
+                UpdateChecker.latestReleaseURL.absoluteString == "https://api.github.com/repos/seymer/MiBar/releases/latest",
                 "update latest release url"
             )
             check(
-                UpdateChecker.releasesPageURL.absoluteString == "https://github.com/extrastu/MiBar/releases",
+                UpdateChecker.releasesPageURL.absoluteString == "https://github.com/seymer/MiBar/releases",
                 "update releases page url"
             )
             do {

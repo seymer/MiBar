@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 /// 设置窗口统一的间距与尺寸规范。
@@ -16,6 +17,7 @@ struct SettingsRootView: View {
     @Bindable var manager: LampManager
     @Bindable var thermometerStore: ThermometerStore
     @State private var router = SettingsRouter.shared
+    @State private var storageWarning: LocalConfigStore.StorageWarning?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -66,6 +68,50 @@ struct SettingsRootView: View {
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .accessibilityAddTraits(.isSummaryElement)
             }
+        }
+        .overlay(alignment: .top) {
+            if let storageWarning {
+                HStack(spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .scaledFont(size: 12)
+                        .foregroundStyle(.orange)
+                    Text(storageWarning.message)
+                        .scaledFont(size: 11.5, weight: .medium)
+                        .foregroundStyle(.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 8)
+                    Button {
+                        LocalConfigStore.clearStorageWarning()
+                        self.storageWarning = nil
+                    } label: {
+                        Image(systemName: "xmark")
+                            .scaledFont(size: 10, weight: .semibold)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20, height: 20)
+                    }
+                    .buttonStyle(.plain)
+                    .help(String(localized: "关闭"))
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 9)
+                .frame(maxWidth: 600)
+                .background {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(.ultraThinMaterial)
+                }
+                .overlay {
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .strokeBorder(Color.orange.opacity(0.35), lineWidth: 0.8)
+                }
+                .padding(.top, 10)
+                .padding(.horizontal, 16)
+            }
+        }
+        .onAppear {
+            storageWarning = LocalConfigStore.currentStorageWarning()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: LocalConfigStore.storageWarningDidChange)) { _ in
+            storageWarning = LocalConfigStore.currentStorageWarning()
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: bottomActivityText)
     }

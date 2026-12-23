@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.22（2026-12-23，文档修订版本；产品版本 2.1.0）
+> 文档版本：v1.23（2026-12-23，文档修订版本；产品版本 2.1.0）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块冻结）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -10,10 +10,10 @@
 
 ## 1. 产品定位与约束
 
-- **定位**：轻量、常驻 macOS 菜单栏的桌面照明控制工具（米家台灯 / 显示器挂灯）。当前产品主线（2026-12-23）：**灯具 App 收敛为单灯主线**——多灯与分组保留为兼容能力，仅在检测到多于一盏已配置台灯时显示相关入口，不再新增多灯功能；**温湿度计模块冻结维护**，不再新增功能，后续评估拆分为独立产品（监测 + 阈值联动等）。其他 Wi‑Fi MIoT 灯具仅提供通用适配（按公开规格尝试开关/亮度/色温，不保证全部功能），不作为核心支持范围；BLE Mesh / 需要网关的灯具与非照明设备不做。
+- **定位**：轻量、常驻 macOS 菜单栏的桌面照明控制工具（米家台灯 / 显示器挂灯）。当前产品主线（2026-12-23）：**灯具 App 收敛为单灯主线**——多灯与分组保留为兼容能力，保存多盏台灯（含未配置）时提供切换入口、多于 1 盏已配置台灯时显示分组入口，不再新增多灯功能；**温湿度计模块冻结维护**，不再新增功能，后续评估拆分为独立产品（监测 + 阈值联动等）。其他 Wi‑Fi MIoT 灯具仅提供通用适配（按公开规格尝试开关/亮度/色温，不保证全部功能），不作为核心支持范围；BLE Mesh / 需要网关的灯具与非照明设备不做。
 - **核心约束（长期遵守）**：
   1. **本地优先**：台灯控制只走局域网 miIO（UDP 54321），不提供云端控制回退，避免账号风控与隐私暴露；云端仅用于扫码登录阶段获取设备列表与温湿度计 BeaconKey。
-  2. **多台灯与分组（M6 起支持，2026-12-23 起降为兼容能力）**：保留多台台灯与分组的数据兼容与控制能力，但产品主线和主面板按单灯体验优先；仅在多于 1 盏已配置台灯时才呈现多灯切换条与分组入口，不再新增多灯功能。
+  2. **多台灯与分组（M6 起支持，2026-12-23 起降为兼容能力）**：保留多台台灯与分组的数据兼容与控制能力，但产品主线和主面板按单灯体验优先；保存多于 1 盏台灯时呈现切换条，多于 1 盏已配置台灯时呈现分组入口，不再新增多灯功能。
   3. **Token 安全**：设备 Token 只存 macOS 钥匙串，不写日志、不参与偏好同步。
   4. **UI 信息架构（2026-12-20 调整）**：主面板保持轻量、聚焦高频快捷控制，不再锁死 360pt；复杂设置、多灯/分组管理、诊断与统计等迁移到独立设置窗口；允许自适应弹窗定位与必要的结构重构，不再为了「克制」把所有功能塞进同一个弹窗。
   5. **型号能力数据化**：新型号/新属性通过 `LightProfile` 能力描述扩展，可选属性读取失败不能影响基础控制。
@@ -60,7 +60,7 @@
 | lamp22 设备端番茄钟 | ✅ | 开关 + 工作/休息时长（`LightStore.setPomodoro`） |
 | lamp22 `save-state` | ✅ | 断电记忆开关（`LightStore.setSaveState`） |
 | 台灯预设场景 | ✅ | 无官方模式列表的台灯（如 lamp1）提供 6 个内置预设场景（阅读/电脑/温馨/休闲/办公/娱乐），按「开灯 + 亮度 + 色温」下发；手动调光取消高亮，刷新时按当前亮度/色温反查匹配（`LightProfile.presetScenes`、`LightStore.selectMode`） |
-| 多灯交互（兼容能力） | ✅ | 仅在多于 1 盏已配置台灯时显示：主面板顶部横向灯名分段条（状态点 + 选中高亮）与分组行；整张设备卡可点击切换开关；其他台灯状态由分段条状态点与菜单栏标题「另 N 盏亮」呈现，不再显示独立整行提示（`LightMenuView`、`LampManager`） |
+| 多灯交互（兼容能力） | ✅ | 保存多于 1 盏台灯时显示主面板顶部横向灯名分段条（状态点 + 选中高亮，含未配置台灯也可切换）；多于 1 盏已配置台灯时显示分组行；整张设备卡可点击切换开关；其他台灯状态由分段条状态点与菜单栏标题「另 N 盏亮」呈现，不再显示独立整行提示（`LightMenuView`、`LampManager`） |
 | 本地专注模式 | ✅ | 面板内置 15/25/45/60/90 分钟专注 + 3/5/10/15/20 分钟休息方案；开始时切到专注灯光（90% / 5000K）并倒计时，休息切柔光（35% / 3000K），支持暂停/继续/停止、阶段切换本地通知、菜单栏显示阶段与剩余分钟、结束或手动停止时恢复开始前灯光（`FocusModeModels`、`FocusModeStore`） |
 | 菜单栏左键直接开关 | ✅ | 左键单击菜单栏图标直接开关当前选中台灯（未配置/离线/失败时打开面板提示），右键或 ⌥+左键打开主面板（可在面板内调光与切换场景）；「设置 → 菜单栏与外观」可切回旧行为（`AppDelegate.handleStatusItemClick`、`MenuBarPreferences.clickToTogglePower`） |
 | 自定义场景（用户自建亮度/色温/延时组合） | ❌ | 原硬编码四预设已删除，暂未提供自建能力 |
@@ -110,10 +110,10 @@
 | 审计修复：7 模式网格尾行 | ✅ | `LightMenuView` 场景区四列等宽 LazyVGrid（`FlatModeTile`），不新增无意义模式 |
 | 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，并按 revision 预缓存全部 range × metric 组合、保留全量采样点（不降采样）；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
 | 审计修复：设置窗口动态字体 | ✅ | `scaledFont(size:weight:design:)` 基于 `@ScaledMetric`，设置页适配系统文字大小；主面板与 widget 维持固定紧凑排版 |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（435 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（含打包演练 job） |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（437 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（含打包演练 job） |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
-| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（656 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
+| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（658 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
 | 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
 | 自动更新 / Homebrew Cask | ✅ 轻量检查 / 模板就绪 | 关于弹窗手动检查 GitHub Releases（`UpdateChecker` + `UpdateStore`，无自动下载）；`scripts/release.sh`、`scripts/generate-appcast.sh`、`packaging/homebrew/mibar.rb`、`.github/workflows/release.yml`、`docs/RELEASE.md`；Sparkle 自动更新与公证仍需正式 Developer ID |
 
@@ -372,3 +372,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-23 | v1.20 | 补充「温湿度计拆分评估（冻结期）」：边界、数据迁移、自动化最小验证与 Go/No-Go 门槛；`generate-appcast.sh` 仓库改为环境变量/remote 推断；忽略本地辅助目录 |
 | 2026-12-23 | v1.21 | 补齐关键纯逻辑测试：扫码轮询状态机策略、MiIO 超时/重试控制流、小组件命令幂等/过期/来源校验、延时关灯轮询决策；CI 新增 ad-hoc 打包演练 job；核心测试扩至 435 项 |
 | 2026-12-23 | v1.22 | 新增独立无公证发布脚本 `scripts/release-local.sh`（默认 ad-hoc 签名、跳过公证、自动附加首次打开说明），不修改原有 `scripts/release.sh`；同步 RELEASE/README 说明 |
+| 2026-12-23 | v1.23 | 全面审计修复：工程 objectVersion 110→77 恢复 CI；扫码长轮询超时立即结束并补循环测试；钥匙串迁移/写入失败清理旧明文并显示警告；仓库链接统一为 seymer/MiBar；更新 Homebrew Cask；多灯切换边界与废弃右键菜单清理；本地化补齐英文（658 键，0 缺失）；云端 body 日志降为 debug；核心测试 437 项 |

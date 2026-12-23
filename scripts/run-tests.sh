@@ -18,6 +18,8 @@ xcrun swiftc -swift-version 5 \
   MiBar/Models/LampGroupCommands.swift \
   MiBar/Models/HotKeyShortcut.swift \
   MiBar/Models/XiaomiCloudModels.swift \
+  MiBar/Services/Cloud/XiaomiCloudCrypto.swift \
+  MiBar/Services/Cloud/XiaomiCloudClient.swift \
   MiBar/Models/ThermometerModels.swift \
   MiBar/Models/ThermometerHistoryModels.swift \
   MiBar/Models/MenuBarPreferences.swift \

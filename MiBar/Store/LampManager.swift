@@ -177,11 +177,11 @@ final class LampManager {
             model: model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased(),
             did: did
         )
+        guard LocalConfigStore.saveToken(token, for: config.id) else { return nil }
         var updated = collection
         updated.addLamp(config, defaultGroupName: defaultGroupName)
         updated.selectedLampID = config.id
         collection = updated
-        LocalConfigStore.saveToken(token, for: config.id)
         persistCollection()
 
         let store = LightStore(lamp: config, token: token)
@@ -215,16 +215,19 @@ final class LampManager {
             )
             cloudImport.cloudLoginStatus = store != nil
                 ? String(localized: "已添加 \(device.name)")
-                : String(localized: "添加失败，请检查 IP 与 Token")
+                : String(localized: "添加失败：无法将 Token 保存到系统钥匙串")
             return store
         }
 
         let config = LampConfiguration(name: device.name, host: "", model: device.model, did: device.did)
+        guard LocalConfigStore.saveToken(token, for: config.id) else {
+            cloudImport.cloudLoginStatus = String(localized: "导入失败：无法将 Token 保存到系统钥匙串")
+            return nil
+        }
         var updated = collection
         updated.addLamp(config, defaultGroupName: defaultGroupName)
         updated.selectedLampID = config.id
         collection = updated
-        LocalConfigStore.saveToken(token, for: config.id)
         persistCollection()
         let store = LightStore(lamp: config, token: token)
         wire(store)

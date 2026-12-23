@@ -25,6 +25,12 @@ struct LightMenuView: View {
 
     private var menuBase: some View {
         VStack(spacing: 0) {
+            // 单灯主线：只要保存了多盏台灯（含未配置），都提供切换/配置入口，避免停在未配置台灯时空状态无法切换。
+            if manager.lamps.count > 1 {
+                lampSwitcherBar
+                    .padding(.bottom, 8)
+            }
+
             if let store = manager.selectedLamp, store.isConfigured {
                 mainControlView(store: store)
             } else {
@@ -111,12 +117,6 @@ struct LightMenuView: View {
 
     private func mainControlView(store: LightStore) -> some View {
         VStack(spacing: 0) {
-            // 单灯主线：仅在多于 1 盏已配置台灯时显示多灯切换条与分组入口，多灯/分组作为兼容能力保留。
-            if configuredLampCount > 1 {
-                lampSwitcherBar
-                    .padding(.bottom, 8)
-            }
-
             deviceCard(store: store)
 
             if hasActiveStatus(store: store) {

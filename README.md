@@ -19,12 +19,12 @@
 
 ---
 
-**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，专注**桌面照明**：让你直接在 Mac 菜单栏中调节米家台灯与显示器挂灯（内置 `xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1`）的开关、亮度、色温、模式与延时关灯，以**单灯**为主线；多灯与分组作为兼容能力（仅在多于 1 盏已配置台灯时显示切换条与分组入口），另有 BLE 米家温湿度计、桌面小组件与全局快捷键（默认 `⌥⌘L`）。其他 Wi‑Fi MIoT 灯具只提供通用适配（按 miot-spec.org 规格尝试开关/亮度/色温），不作为核心支持范围。
+**MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，专注**桌面照明**：让你直接在 Mac 菜单栏中调节米家台灯与显示器挂灯（内置 `xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1`）的开关、亮度、色温、模式与延时关灯，以**单灯**为主线；多灯与分组作为兼容能力（保存多盏台灯时显示切换条，多于 1 盏已配置台灯时显示分组入口），另有 BLE 米家温湿度计、桌面小组件与全局快捷键（默认 `⌥⌘L`）。其他 Wi‑Fi MIoT 灯具只提供通用适配（按 miot-spec.org 规格尝试开关/亮度/色温），不作为核心支持范围。
 
 > **产品方向（2026-12-23）**：灯具 App 收敛为单灯主线，多灯/分组保留兼容、不再新增功能；温湿度计模块冻结维护、不再扩展，后续评估拆分为独立产品（监测 + 阈值联动等）。详见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
 
 - 🌐 **官方主页**：[https://mibar.pages.dev/](https://mibar.pages.dev/)
-- 📦 **最新发布**：[GitHub Releases](https://github.com/extrastu/MiBar/releases)
+- 📦 **最新发布**：[GitHub Releases](https://github.com/seymer/MiBar/releases)
 - 📋 **需求与路线图**：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - 🎨 **设计护栏**：[docs/DESIGN.md](docs/DESIGN.md)
 - 🔍 **综合审计**：[docs/AUDIT-2026-12-21.md](docs/AUDIT-2026-12-21.md)（最新一轮综合审计；历史见 [AUDIT-2026-12-20.md](docs/AUDIT-2026-12-20.md)）
@@ -248,14 +248,14 @@ MiBar/Localizable.xcstrings             # 简体中文（源语言）与 English
 
 ```bash
 # 克隆仓库
-git clone https://github.com/extrastu/MiBar.git
+git clone https://github.com/seymer/MiBar.git
 cd MiBar
 
 # 使用 Xcode 打开工程
 open MiBar.xcodeproj
 ```
 
-在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 435 项）。
+在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 437 项）。
 
 命令行完整构建（含小组件扩展）可执行：
 
@@ -330,7 +330,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - **使用统计和实际用电时长有偏差？** 统计基于后台约 5 秒一次的状态采样估算，仅记录 MiBar 运行期间且连续采样间隔不超过 15 秒的开灯时段，属于近似值，仅供参考。
 - **温湿度历史导出失败？** 导出使用系统保存面板，需要选择有写入权限的目录（如「下载」或「桌面」）；CSV 带 UTF-8 BOM，可直接用 Excel 打开。
 - **下载后提示「无法验证开发者」？** 无 Apple Developer 账号的版本未经过公证：请在「应用程序」中右键 MiBar → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/MiBar.app`。
-- **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
+- **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/seymer/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
 
 ---
 
