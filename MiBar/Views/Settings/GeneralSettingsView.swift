@@ -270,7 +270,7 @@ struct AboutSettingsView: View {
 
             SettingsCard(title: String(localized: "链接"), icon: "link", accent: MiBarDesign.Palette.info) {
                 HStack(spacing: 20) {
-                    linkButton(String(localized: "官方网站"), icon: "safari", url: "https://mibar.pages.dev/")
+                    linkButton(String(localized: "官方网站"), icon: "safari", url: "https://seymer.github.io/MiBar/")
                     linkButton(String(localized: "GitHub 仓库"), icon: "link", url: "https://github.com/seymer/MiBar")
                     linkButton(String(localized: "需求与路线图"), icon: "map", url: "https://github.com/seymer/MiBar/blob/main/docs/REQUIREMENTS.md")
                     Spacer(minLength: 0)

@@ -14,6 +14,7 @@
 - 逻辑：修复扫码登录长轮询中 `break` 只跳出 `switch` 的问题，`URLError.timedOut` 现在立即结束轮询并抛出 `qrExpired`；新增扫码长轮询循环回归测试。
 - 安全：钥匙串迁移失败时清除旧版明文并提示用户；Token / BindKey 写入失败统一在设置页顶部显示警告，添加或导入台灯时不再静默提示成功；温湿度计保存失败不再返回成功。
 - 发布与文档：应用内更新检查、README、官网、RELEASE 文档和 Homebrew Cask 的仓库链接统一为 `seymer/MiBar`；Cask 更新到 2.1.0 与对应 DMG SHA256。
+- 官网迁移：新增 `.github/workflows/pages.yml` 将 `website/` 自动部署到 GitHub Pages（`https://seymer.github.io/MiBar/`），同步 README、应用内官网链接、Cask 主页、canonical/OG/sitemap/robots。
 - 交互与清理：保存多盏台灯（含未配置）时面板始终提供切换入口；移除约 230 行废弃右键菜单代码；清理空本地化键并补齐英文；云端响应体预览日志降为 debug。
 - 核心测试扩至 437 项。
 

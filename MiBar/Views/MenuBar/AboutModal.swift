@@ -98,7 +98,7 @@ struct AboutModal: View {
                 VStack(spacing: 8) {
                     HStack(spacing: 16) {
                         Button {
-                            if let url = URL(string: "https://mibar.pages.dev/") {
+                            if let url = URL(string: "https://seymer.github.io/MiBar/") {
                                 NSWorkspace.shared.open(url)
                             }
                         } label: {

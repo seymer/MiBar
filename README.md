@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://mibar.pages.dev/"><img src="https://img.shields.io/badge/Website-mibar.pages.dev-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
+  <a href="https://seymer.github.io/MiBar/"><img src="https://img.shields.io/badge/Website-seymer.github.io%2FMiBar-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%2026%2B-blue?style=flat-square&logo=apple" alt="Platform macOS 26+" />
   <img src="https://img.shields.io/badge/Version-2.1.0-0A84FF?style=flat-square" alt="Version 2.1.0" />
   <img src="https://img.shields.io/badge/Swift-5%20language%20mode-orange?style=flat-square&logo=swift" alt="Swift 5 language mode" />
@@ -23,7 +23,7 @@
 
 > **产品方向（2026-12-23）**：灯具 App 收敛为单灯主线，多灯/分组保留兼容、不再新增功能；温湿度计模块冻结维护、不再扩展，后续评估拆分为独立产品（监测 + 阈值联动等）。详见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
 
-- 🌐 **官方主页**：[https://mibar.pages.dev/](https://mibar.pages.dev/)
+- 🌐 **官方主页**：[https://seymer.github.io/MiBar/](https://seymer.github.io/MiBar/)
 - 📦 **最新发布**：[GitHub Releases](https://github.com/seymer/MiBar/releases)
 - 📋 **需求与路线图**：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - 🎨 **设计护栏**：[docs/DESIGN.md](docs/DESIGN.md)
@@ -330,13 +330,13 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - **使用统计和实际用电时长有偏差？** 统计基于后台约 5 秒一次的状态采样估算，仅记录 MiBar 运行期间且连续采样间隔不超过 15 秒的开灯时段，属于近似值，仅供参考。
 - **温湿度历史导出失败？** 导出使用系统保存面板，需要选择有写入权限的目录（如「下载」或「桌面」）；CSV 带 UTF-8 BOM，可直接用 Excel 打开。
 - **下载后提示「无法验证开发者」？** 无 Apple Developer 账号的版本未经过公证：请在「应用程序」中右键 MiBar → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/MiBar.app`。
-- **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/seymer/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
+- **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/seymer/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://seymer.github.io/MiBar/)。
 
 ---
 
 ## 🌐 官方网站
 
-欢迎访问 MiBar 官方主页：**[https://mibar.pages.dev/](https://mibar.pages.dev/)**
+欢迎访问 MiBar 官方主页：**[https://seymer.github.io/MiBar/](https://seymer.github.io/MiBar/)**
 
 - 💡 **在线功能特性演示**：直观了解 UI 设计、滑动微调动效、官方灯光模式与延时关灯。
 - 📖 **配对与常见问题（FAQ）**：详细的扫码配对排查指引与 miIO 协议说明。

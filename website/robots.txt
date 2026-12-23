@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://mibar.pages.dev/sitemap.xml
+Sitemap: https://seymer.github.io/MiBar/sitemap.xml

@@ -7,7 +7,7 @@ cask "mibar" do
   url "https://github.com/seymer/MiBar/releases/download/v#{version}/MiBar-#{version}.dmg"
   name "MiBar"
   desc "Menu bar controller for Xiaomi desk lamps"
-  homepage "https://mibar.pages.dev/"
+  homepage "https://seymer.github.io/MiBar/"
 
   livecheck do
     url :url
