@@ -75,17 +75,14 @@ struct LightMenuView: View {
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
 
-            HStack(spacing: 8) {
-                Button(String(localized: "打开设置")) {
+            Button(manager.lamps.isEmpty ? String(localized: "添加设备") : String(localized: "打开设置")) {
+                if manager.lamps.isEmpty {
+                    SettingsWindowController.shared.show(tab: .lamps, cloudImport: true)
+                } else {
                     SettingsWindowController.shared.show(tab: .lamps)
                 }
-                .buttonStyle(MiBarPrimaryButtonStyle())
-
-                Button(String(localized: "添加设备")) {
-                    SettingsWindowController.shared.show(tab: .lamps, cloudImport: true)
-                }
-                .buttonStyle(MiBarSecondaryButtonStyle())
             }
+            .buttonStyle(MiBarPrimaryButtonStyle())
             .padding(.top, 4)
         }
         .padding(.horizontal, 2)
@@ -114,17 +111,13 @@ struct LightMenuView: View {
 
     private func mainControlView(store: LightStore) -> some View {
         VStack(spacing: 0) {
-            if manager.lamps.count > 1 {
+            // 单灯主线：仅在多于 1 盏已配置台灯时显示多灯切换条与分组入口，多灯/分组作为兼容能力保留。
+            if configuredLampCount > 1 {
                 lampSwitcherBar
                     .padding(.bottom, 8)
             }
 
             deviceCard(store: store)
-
-            if !otherLampsOn.isEmpty {
-                otherLampsHint
-                    .padding(.top, 6)
-            }
 
             if hasActiveStatus(store: store) {
                 activeStatusLine(store: store)
@@ -136,7 +129,7 @@ struct LightMenuView: View {
                     .padding(.top, 8)
             }
 
-            if !manager.groups.isEmpty {
+            if configuredLampCount > 1, !manager.groups.isEmpty {
                 groupPowerRow
                     .padding(.top, 8)
             }
@@ -293,59 +286,8 @@ struct LightMenuView: View {
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
-    // MARK: - Other Lamps On Hint
-
-    private var otherLampsOn: [LightStore] {
-        manager.lamps.filter { lamp in
-            lamp.lampID != manager.selectedLampID && lamp.isConfigured && lamp.state.isOn
-        }
-    }
-
-    private var otherLampsHint: some View {
-        let others = otherLampsOn
-        let next = others.first
-        let summary = otherLampsSummary(others)
-        return Button {
-            if let next { manager.selectLamp(next.lampID) }
-        } label: {
-            HStack(spacing: 6) {
-                Image(systemName: "lightbulb.fill")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(.orange)
-                Text(summary)
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(String(localized: "切换"))
-                    .font(.system(size: 10, weight: .medium))
-                    .foregroundStyle(.orange)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 8, weight: .semibold))
-                    .foregroundStyle(.orange.opacity(0.8))
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 26)
-            .background(Color.orange.opacity(0.08), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.orange.opacity(0.22), lineWidth: 0.8)
-            }
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .help(next.map { String(localized: "切换到 \($0.displayName)") } ?? summary)
-        .accessibilityLabel(summary)
-        .accessibilityHint(String(localized: "切换到下一盏开着的台灯"))
-    }
-
-    private func otherLampsSummary(_ others: [LightStore]) -> String {
-        let countText = String(localized: "还有 \(others.count) 盏灯开着")
-        let names = others.prefix(2).map(\.displayName).joined(separator: "、")
-        if others.count <= 2 {
-            return countText + " · " + names
-        }
-        return countText + " · " + names + "…"
+    private var configuredLampCount: Int {
+        manager.lamps.filter(\.isConfigured).count
     }
 
     private func statusSummary(store: LightStore) -> String {

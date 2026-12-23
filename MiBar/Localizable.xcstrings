@@ -1,6 +1,9 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "" : {
+
+    },
     " · 关" : {
       "localizations" : {
         "en" : {
@@ -129,6 +132,22 @@
         }
       }
     },
+    "（已暂停）" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : " (Paused)"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "（已暂停）"
+          }
+        }
+      }
+    },
     "(无)" : {
       "localizations" : {
         "en" : {
@@ -226,6 +245,7 @@
       }
     },
     "%@ · 点击查看历史趋势与详情" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -242,6 +262,7 @@
       }
     },
     "%@ · 点击查看详情与历史" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -274,6 +295,7 @@
       }
     },
     "%@（快捷键 %@）" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -483,6 +505,16 @@
         }
       }
     },
+    "%lld/%lld" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld/%2$lld"
+          }
+        }
+      }
+    },
     "%lld/%lld 盏" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -581,6 +613,7 @@
       }
     },
     "°C" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -896,6 +929,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "IP 自动发现"
+          }
+        }
+      }
+    },
+    "LED 灯泡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LED Bulb"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "LED 灯泡"
           }
         }
       }
@@ -1444,6 +1493,54 @@
         }
       }
     },
+    "专注 %lld 分钟 · 休息 %lld 分钟" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus %lld min · Break %lld min"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注 %lld 分钟 · 休息 %lld 分钟"
+          }
+        }
+      }
+    },
+    "专注 %lld分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus %lldm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注 %lld分"
+          }
+        }
+      }
+    },
+    "专注中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focusing"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注中"
+          }
+        }
+      }
+    },
     "专注时长" : {
       "localizations" : {
         "en" : {
@@ -1492,6 +1589,22 @@
         }
       }
     },
+    "专注模式已完成，灯光已恢复" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus session complete. Lighting restored."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注模式已完成，灯光已恢复"
+          }
+        }
+      }
+    },
     "专注模式已开启" : {
       "localizations" : {
         "en" : {
@@ -1520,6 +1633,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "专注模式由台灯固件执行，本应用仅同步配置。"
+          }
+        }
+      }
+    },
+    "专注结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus complete"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "专注结束"
           }
         }
       }
@@ -1687,6 +1816,7 @@
       }
     },
     "亮度 %lld%% · 色温 %lldK" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -1815,6 +1945,54 @@
         }
       }
     },
+    "休息 %lld分" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break %lldm"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "休息 %lld分"
+          }
+        }
+      }
+    },
+    "休息一下，灯光已切换到柔光" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take a break. Lighting switched to soft light."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "休息一下，灯光已切换到柔光"
+          }
+        }
+      }
+    },
+    "休息中" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On break"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "休息中"
+          }
+        }
+      }
+    },
     "休息时长" : {
       "localizations" : {
         "en" : {
@@ -1827,6 +2005,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "休息时长"
+          }
+        }
+      }
+    },
+    "休息结束" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Break over"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "休息结束"
           }
         }
       }
@@ -1991,6 +2185,22 @@
         }
       }
     },
+    "停止专注模式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop focus mode"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "停止专注模式"
+          }
+        }
+      }
+    },
     "全局快捷键" : {
       "localizations" : {
         "en" : {
@@ -2040,6 +2250,7 @@
       }
     },
     "关" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2072,6 +2283,7 @@
       }
     },
     "关于 MiBar" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2199,7 +2411,24 @@
         }
       }
     },
+    "关闭后左键单击仍打开面板（原行为）；右键始终打开面板。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "When off, left-click opens the panel as before; right-click always opens the panel."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭后左键单击仍打开面板（原行为）；右键始终打开面板。"
+          }
+        }
+      }
+    },
     "关闭确认" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2471,22 +2700,6 @@
         }
       }
     },
-    "切换到下一盏开着的台灯" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Switch to the next lamp that is on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换到下一盏开着的台灯"
-          }
-        }
-      }
-    },
     "切换台灯" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2618,6 +2831,7 @@
       }
     },
     "刷新台灯状态 (⌘R)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3035,6 +3249,22 @@
         }
       }
     },
+    "台灯尚未配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamps Not Configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台灯尚未配置"
+          }
+        }
+      }
+    },
     "台灯局域网直连控制 · 蓝牙温湿度计实时看板与历史趋势 · 扫码一键导入" : {
       "localizations" : {
         "en" : {
@@ -3418,6 +3648,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "图标样式"
+          }
+        }
+      }
+    },
+    "圆环灯泡" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle Bulb"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆环灯泡"
           }
         }
       }
@@ -4017,6 +4263,7 @@
       }
     },
     "局域网已连接" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4096,6 +4343,70 @@
         }
       }
     },
+    "左键单击开关当前台灯；右键或按住 ⌥ 左键打开面板" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Left-click toggles the current lamp; right-click or Option-click opens the panel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左键单击开关当前台灯；右键或按住 ⌥ 左键打开面板"
+          }
+        }
+      }
+    },
+    "左键开关 · 右键或 ⌥左键打开面板" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click to toggle · Right-click or ⌥Click for panel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左键开关 · 右键或 ⌥左键打开面板"
+          }
+        }
+      }
+    },
+    "左键或右键打开面板" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click or right-click to open panel"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左键或右键打开面板"
+          }
+        }
+      }
+    },
+    "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved lamps are missing IP or Token. Complete them in Lamps & Groups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。"
+          }
+        }
+      }
+    },
     "已保存语言偏好，重启 MiBar 后界面文案将切换到所选语言。" : {
       "localizations" : {
         "en" : {
@@ -4145,6 +4456,7 @@
       }
     },
     "已关闭 · 点击磁贴开启" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4225,6 +4537,7 @@
       }
     },
     "已在线" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4448,6 +4761,22 @@
         }
       }
     },
+    "已暂停" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paused"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已暂停"
+          }
+        }
+      }
+    },
     "已添加" : {
       "localizations" : {
         "en" : {
@@ -4497,6 +4826,7 @@
       }
     },
     "已离线" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4834,6 +5164,7 @@
       }
     },
     "开" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -4993,6 +5324,54 @@
         }
       }
     },
+    "开始" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始"
+          }
+        }
+      }
+    },
+    "开始专注：切到专注灯光并倒计时" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start focus: switch to focus lighting and count down"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始专注：切到专注灯光并倒计时"
+          }
+        }
+      }
+    },
+    "开始专注模式" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start focus mode"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "开始专注模式"
+          }
+        }
+      }
+    },
     "开灯" : {
       "localizations" : {
         "en" : {
@@ -5105,6 +5484,22 @@
         }
       }
     },
+    "当前台灯未配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Lamp Not Configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前台灯未配置"
+          }
+        }
+      }
+    },
     "当前构建未启用 iCloud 能力，偏好同步不可用" : {
       "localizations" : {
         "en" : {
@@ -5122,6 +5517,7 @@
       }
     },
     "当前模式，点击以取消当前模式" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5410,6 +5806,7 @@
       }
     },
     "打开设置窗口 (⌘,)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5837,6 +6234,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "显示上次读数，等待新广播…"
+          }
+        }
+      }
+    },
+    "暂停专注" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause focus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停专注"
           }
         }
       }
@@ -7320,6 +7733,22 @@
         }
       }
     },
+    "灯光已调整" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lighting adjusted"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "灯光已调整"
+          }
+        }
+      }
+    },
     "灯光模式" : {
       "localizations" : {
         "en" : {
@@ -7353,6 +7782,7 @@
       }
     },
     "点击以应用此模式" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7369,6 +7799,7 @@
       }
     },
     "点击关闭%@ (空格%@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7416,7 +7847,24 @@
         }
       }
     },
+    "点击图标直接开关台灯" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Click icon to toggle lamp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "点击图标直接开关台灯"
+          }
+        }
+      }
+    },
     "点击开启" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7433,6 +7881,7 @@
       }
     },
     "点击开启%@ (空格%@)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7723,6 +8172,7 @@
       }
     },
     "电量 %lld%%，偏低" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -8311,6 +8761,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "统计基于后台约 5 秒一次的状态同步采样估算，仅记录 MiBar 运行期间且采样间隔不超过 15 秒的连续开灯时段；数据仅供参考。"
+          }
+        }
+      }
+    },
+    "继续专注" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Resume focus"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "继续专注"
           }
         }
       }
@@ -9599,22 +10065,6 @@
         }
       }
     },
-    "还有 %lld 盏灯开着" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld more lamp(s) on"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "还有 %lld 盏灯开着"
-          }
-        }
-      }
-    },
     "还没有分组。新建分组后，可一键对组内台灯执行开关、亮度、色温与延时命令。" : {
       "localizations" : {
         "en" : {
@@ -9744,6 +10194,7 @@
       }
     },
     "退出 MiBar (⌘Q)" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9787,6 +10238,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "选中时间"
+          }
+        }
+      }
+    },
+    "选择专注时长" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose focus duration"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择专注时长"
           }
         }
       }
@@ -10075,470 +10542,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "面板内快捷键"
-          }
-        }
-      }
-    },
-    "专注 %lld 分钟 · 休息 %lld 分钟" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Focus %lld min · Break %lld min"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注 %lld 分钟 · 休息 %lld 分钟"
-          }
-        }
-      }
-    },
-    "开始" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始"
-          }
-        }
-      }
-    },
-    "选择专注时长" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Choose focus duration"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "选择专注时长"
-          }
-        }
-      }
-    },
-    "开始专注：切到专注灯光并倒计时" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start focus: switch to focus lighting and count down"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始专注：切到专注灯光并倒计时"
-          }
-        }
-      }
-    },
-    "开始专注模式" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Start focus mode"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "开始专注模式"
-          }
-        }
-      }
-    },
-    "专注中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Focusing"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注中"
-          }
-        }
-      }
-    },
-    "休息中" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On break"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息中"
-          }
-        }
-      }
-    },
-    "已暂停" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Paused"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已暂停"
-          }
-        }
-      }
-    },
-    "继续专注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resume focus"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "继续专注"
-          }
-        }
-      }
-    },
-    "暂停专注" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pause focus"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "暂停专注"
-          }
-        }
-      }
-    },
-    "停止专注模式" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Stop focus mode"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "停止专注模式"
-          }
-        }
-      }
-    },
-    "专注结束" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Focus complete"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注结束"
-          }
-        }
-      }
-    },
-    "休息一下，灯光已切换到柔光" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Take a break. Lighting switched to soft light."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息一下，灯光已切换到柔光"
-          }
-        }
-      }
-    },
-    "休息结束" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Break over"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息结束"
-          }
-        }
-      }
-    },
-    "专注模式已完成，灯光已恢复" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Focus session complete. Lighting restored."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注模式已完成，灯光已恢复"
-          }
-        }
-      }
-    },
-    "专注 %lld分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Focus %lldm"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "专注 %lld分"
-          }
-        }
-      }
-    },
-    "休息 %lld分" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Break %lldm"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "休息 %lld分"
-          }
-        }
-      }
-    },
-    "（已暂停）" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : " (Paused)"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "（已暂停）"
-          }
-        }
-      }
-    },
-    "灯光已调整" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lighting adjusted"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "灯光已调整"
-          }
-        }
-      }
-    },
-    "左键开关 · ⌥左键打开面板" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click to toggle · ⌥Click for panel"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左键开关 · ⌥左键打开面板"
-          }
-        }
-      }
-    },
-    "左键打开面板" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click to open panel"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左键打开面板"
-          }
-        }
-      }
-    },
-    "点击图标直接开关台灯" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Click icon to toggle lamp"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "点击图标直接开关台灯"
-          }
-        }
-      }
-    },
-    "左键单击开关当前台灯；按住 ⌥ 左键或右键菜单可打开面板" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Left-click toggles the current lamp; Option-click or right-click menu opens the panel"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "左键单击开关当前台灯；按住 ⌥ 左键或右键菜单可打开面板"
-          }
-        }
-      }
-    },
-    "关闭后左键单击仍打开面板（原行为）；右键菜单始终可用。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "When off, left-click opens the panel as before; the right-click menu is always available."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭后左键单击仍打开面板（原行为）；右键菜单始终可用。"
-          }
-        }
-      }
-    },
-    "圆环灯泡" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Circle Bulb"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "圆环灯泡"
-          }
-        }
-      }
-    },
-    "LED 灯泡" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LED Bulb"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "LED 灯泡"
-          }
-        }
-      }
-    },
-    "台灯尚未配置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Lamps Not Configured"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "台灯尚未配置"
-          }
-        }
-      }
-    },
-    "当前台灯未配置" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Current Lamp Not Configured"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "当前台灯未配置"
-          }
-        }
-      }
-    },
-    "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved lamps are missing IP or Token. Complete them in Lamps & Groups."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。"
           }
         }
       }

@@ -183,7 +183,7 @@ struct MenuBarPreferencesView: View {
 
             settingRow(
                 title: String(localized: "点击图标直接开关台灯"),
-                subtitle: String(localized: "左键单击开关当前台灯；按住 ⌥ 左键或右键菜单可打开面板"),
+                subtitle: String(localized: "左键单击开关当前台灯；右键或按住 ⌥ 左键打开面板"),
                 controlAlignment: .trailing
             ) {
                 Toggle("", isOn: Binding(
@@ -197,7 +197,7 @@ struct MenuBarPreferencesView: View {
                 .controlSize(.small)
             }
 
-            settingFootnote(String(localized: "关闭后左键单击仍打开面板（原行为）；右键菜单始终可用。"))
+            settingFootnote(String(localized: "关闭后左键单击仍打开面板（原行为）；右键始终打开面板。"))
         }
     }
 

@@ -213,6 +213,8 @@ struct LightControlCapsuleSlider: View {
         }
         .focusable(isEnabled)
         .focused($isFocused)
+        // 关闭系统默认的蓝色聚焦描边：滑块用于方向键微调时不再出现与面板风格冲突的蓝色外框。
+        .focusEffectDisabled()
         .onChange(of: isFocused) { _, focused in
             LightSliderKeyboardFocus.shared.update(id: sliderID, focused: focused && isEnabled)
         }

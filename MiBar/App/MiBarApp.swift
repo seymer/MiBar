@@ -49,7 +49,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let hosting = NSHostingController(
             rootView: LightMenuView(manager: manager, thermometerStore: thermometerStore)
         )
-        // NSPopover 不会自动继承 NSApp.appearance，需显式给宿主视图设置，才能跟随「跟随系统 / 浅色 / 深色」偏好。
+        // NSPopover 不会自动继承 NSApp.appearance，需显式给宿主视图与弹窗窗口设置，才能跟随「跟随系统 / 浅色 / 深色」偏好。
         hosting.view.appearance = NSApp.appearance
         popover.contentViewController = hosting
         self.popover = popover
@@ -99,6 +99,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func observeStatusItem() {
         withObservationTracking { [weak self] in
             guard let self else { return }
+            _ = AppPreferencesStore.shared.appearance
             _ = self.manager.selectedLampID
             _ = self.manager.lamps.count
             for lamp in self.manager.lamps {
@@ -137,9 +138,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         } onChange: { [weak self] in
             guard let self else { return }
             Task { @MainActor in
+                self.applyPopoverAppearance()
                 self.observeStatusItem()
             }
         }
+    }
+
+    /// 将「跟随系统 / 浅色 / 深色」外观同步到 NSPopover 的宿主视图与窗口。
+    private func applyPopoverAppearance() {
+        let appearance = NSApp.appearance
+        popover?.contentViewController?.view.appearance = appearance
+        popover?.contentViewController?.view.window?.appearance = appearance
     }
 
     private func updateStatusButton() {
@@ -202,8 +211,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let stateText = isOn ? String(localized: "已开启") : String(localized: "已关闭")
         let otherText = otherOnCount > 0 ? String(localized: "另有 \(otherOnCount) 盏台灯开着") : ""
         let clickHint = preferences.clickToTogglePower
-            ? String(localized: "左键开关 · ⌥左键打开面板")
-            : String(localized: "左键打开面板")
+            ? String(localized: "左键开关 · 右键或 ⌥左键打开面板")
+            : String(localized: "左键或右键打开面板")
         let focusText: String = {
             guard focus.isActive else { return "" }
             let phaseText = focus.phase == .focus ? String(localized: "专注中") : String(localized: "休息中")
@@ -379,7 +388,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         if event.type == .rightMouseUp {
-            showContextMenu()
+            // 右键直接打开主面板，便于调光、切换场景与多灯/分组操作。
+            togglePopover()
             return
         }
         let preferences = menuBarPreferences.preferences
@@ -425,9 +435,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showPopover() {
         guard let button = statusItem?.button, let popover, !popover.isShown else { return }
-        // 外观偏好可能在关闭弹窗期间改变，每次打开时同步一次。
-        popover.contentViewController?.view.appearance = NSApp.appearance
+        // 外观偏好可能在关闭弹窗期间改变，每次打开时同步一次；弹窗窗口创建后再同步一次窗口外观。
+        applyPopoverAppearance()
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        applyPopoverAppearance()
         popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)
         Task { await manager.selectedLamp?.refreshIfNeeded(silent: true) }

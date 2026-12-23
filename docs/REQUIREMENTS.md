@@ -1,7 +1,7 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.16（2026-12-22，文档修订版本；产品版本 2.0.0）
-> 适用范围：MiBar macOS 菜单栏应用（桌面照明：台灯/显示器挂灯多灯与分组控制 + BLE 温湿度计）
+> 文档版本：v1.18（2026-12-23，文档修订版本；产品版本 2.0.0）
+> 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块冻结）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
 > 审计基线：[docs/AUDIT-2026-12-20.md](AUDIT-2026-12-20.md) 记录设计 / 交互 / 逻辑 / 性能静态线索及本轮修复。
@@ -10,10 +10,10 @@
 
 ## 1. 产品定位与约束
 
-- **定位**：轻量、常驻 macOS 菜单栏的桌面照明控制工具（米家台灯 / 显示器挂灯），支持多灯与分组，顺带展示米家 BLE 温湿度计。其他 Wi‑Fi MIoT 灯具仅提供通用适配（按公开规格尝试开关/亮度/色温，不保证全部功能），不作为核心支持范围；BLE Mesh / 需要网关的灯具与非照明设备不做。
+- **定位**：轻量、常驻 macOS 菜单栏的桌面照明控制工具（米家台灯 / 显示器挂灯）。当前产品主线（2026-12-23）：**灯具 App 收敛为单灯主线**——多灯与分组保留为兼容能力，仅在检测到多于一盏已配置台灯时显示相关入口，不再新增多灯功能；**温湿度计模块冻结维护**，不再新增功能，后续评估拆分为独立产品（监测 + 阈值联动等）。其他 Wi‑Fi MIoT 灯具仅提供通用适配（按公开规格尝试开关/亮度/色温，不保证全部功能），不作为核心支持范围；BLE Mesh / 需要网关的灯具与非照明设备不做。
 - **核心约束（长期遵守）**：
   1. **本地优先**：台灯控制只走局域网 miIO（UDP 54321），不提供云端控制回退，避免账号风控与隐私暴露；云端仅用于扫码登录阶段获取设备列表与温湿度计 BeaconKey。
-  2. **多台灯与分组（M6 起支持）**：支持多台台灯与分组控制；每盏灯独立配置与独立 Token，控制仍只走局域网 miIO，不做云端控制回退。
+  2. **多台灯与分组（M6 起支持，2026-12-23 起降为兼容能力）**：保留多台台灯与分组的数据兼容与控制能力，但产品主线和主面板按单灯体验优先；仅在多于 1 盏已配置台灯时才呈现多灯切换条与分组入口，不再新增多灯功能。
   3. **Token 安全**：设备 Token 只存 macOS 钥匙串，不写日志、不参与偏好同步。
   4. **UI 信息架构（2026-12-20 调整）**：主面板保持轻量、聚焦高频快捷控制，不再锁死 360pt；复杂设置、多灯/分组管理、诊断与统计等迁移到独立设置窗口；允许自适应弹窗定位与必要的结构重构，不再为了「克制」把所有功能塞进同一个弹窗。
   5. **型号能力数据化**：新型号/新属性通过 `LightProfile` 能力描述扩展，可选属性读取失败不能影响基础控制。
@@ -32,7 +32,7 @@
 | 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `LampsSettingsView`、`CloudImportView` |
 | 手动添加 IP + Token | ✅ | `LampsSettingsView`（`LampEditorView`）、`LampManager.addLamp`、`LightStore.saveConfiguration` |
 | 多台灯管理（添加 / 切换当前台灯 / 重命名 / 删除） | ✅ | `LampManager`、`LampCollection`（`LampCollectionModels.swift`）、每灯 Token 独立存 Keychain（`device-token.<uuid>`）；旧版单灯配置首次启动自动迁移为默认台灯并加入「全部台灯」分组 |
-| 分组控制（增删改 / 台灯分配 / 按组执行命令） | ✅ | `LampGroup`、`LampGroupCommandPlanner`、`LampGroupExecutionSummary`、`LampManager.applyGroupCommand`：按各灯 `LightProfile` 裁剪色温范围/模式/延时能力，并发下发并汇总成功/失败/跳过；主面板分组快捷条、右键菜单、设置窗口均可触发 |
+| 分组控制（增删改 / 台灯分配 / 按组执行命令） | ✅ | `LampGroup`、`LampGroupCommandPlanner`、`LampGroupExecutionSummary`、`LampManager.applyGroupCommand`：按各灯 `LightProfile` 裁剪色温范围/模式/延时能力，并发下发并汇总成功/失败/跳过；主面板分组快捷条与设置窗口均可触发 |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
 | 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配；`lamp1` 走旧版 Yeelight 本地协议 |
 | IP 自动发现 / IP 变化自动更新 / 离线引导 | ✅ | `DatagramTransport.broadcast`、`MiIODeviceDiscovery`、`LightStore.discoverAndUpdateHost`；面板离线横幅 + 设置窗口「IP 自动发现」；后台失败 3 次自动限频查找 |
@@ -60,12 +60,12 @@
 | lamp22 设备端番茄钟 | ✅ | 开关 + 工作/休息时长（`LightStore.setPomodoro`） |
 | lamp22 `save-state` | ✅ | 断电记忆开关（`LightStore.setSaveState`） |
 | 台灯预设场景 | ✅ | 无官方模式列表的台灯（如 lamp1）提供 6 个内置预设场景（阅读/电脑/温馨/休闲/办公/娱乐），按「开灯 + 亮度 + 色温」下发；手动调光取消高亮，刷新时按当前亮度/色温反查匹配（`LightProfile.presetScenes`、`LightStore.selectMode`） |
-| 多灯交互 | ✅ | 多灯时主面板顶部横向灯名分段条（状态点 + 选中高亮）；整张设备卡可点击切换开关；其他灯开着时显示「还有 N 盏灯开着」可点击切换；菜单栏标题追加「另 N 盏亮」（`LightMenuView`、`LampManager`） |
+| 多灯交互（兼容能力） | ✅ | 仅在多于 1 盏已配置台灯时显示：主面板顶部横向灯名分段条（状态点 + 选中高亮）与分组行；整张设备卡可点击切换开关；其他台灯状态由分段条状态点与菜单栏标题「另 N 盏亮」呈现，不再显示独立整行提示（`LightMenuView`、`LampManager`） |
 | 本地专注模式 | ✅ | 面板内置 15/25/45/60/90 分钟专注 + 3/5/10/15/20 分钟休息方案；开始时切到专注灯光（90% / 5000K）并倒计时，休息切柔光（35% / 3000K），支持暂停/继续/停止、阶段切换本地通知、菜单栏显示阶段与剩余分钟、结束或手动停止时恢复开始前灯光（`FocusModeModels`、`FocusModeStore`） |
-| 菜单栏左键直接开关 | ✅ | 左键单击菜单栏图标直接开关当前选中台灯（未配置/离线/失败时打开面板提示），⌥+左键打开面板，右键仍为菜单；「设置 → 菜单栏与外观」可切回旧行为（`AppDelegate.handleStatusItemClick`、`MenuBarPreferences.clickToTogglePower`） |
+| 菜单栏左键直接开关 | ✅ | 左键单击菜单栏图标直接开关当前选中台灯（未配置/离线/失败时打开面板提示），右键或 ⌥+左键打开主面板（可在面板内调光与切换场景）；「设置 → 菜单栏与外观」可切回旧行为（`AppDelegate.handleStatusItemClick`、`MenuBarPreferences.clickToTogglePower`） |
 | 自定义场景（用户自建亮度/色温/延时组合） | ❌ | 原硬编码四预设已删除，暂未提供自建能力 |
 
-### 2.3 温湿度计与菜单栏
+### 2.3 温湿度计与菜单栏（模块冻结，不再扩展）
 
 | 功能 | 状态 | 说明 / 代码位置 |
 | :-- | :--: | :-- |
@@ -73,7 +73,7 @@
 | 多温湿度计、主设备选择、历史曲线 | ✅ | `ThermometerStore`、`ThermometerHistoryChartView` |
 | 菜单栏显示主温湿度摘要（可开关） | ✅ | `ThermometerStore.configuration.showInMenuBar`、`AppDelegate.updateStatusButton` |
 | 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
-| 菜单栏多灯体验 | ✅ | 右键菜单「当前台灯」子菜单切换当前台灯、「分组控制」子菜单按组开关；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
+| 菜单栏多灯体验 | ✅ | 右键打开主面板后通过顶部灯名分段条切换当前台灯、通过设备卡与分组快捷条控制；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
 | 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
 | 延时结束前通知 / 菜单栏倒计时 | ✅ | `LightNotificationCenter` 预约结束前 1 分钟本地通知（按需请求通知权限，前台也展示横幅）；菜单栏可选显示延时剩余分钟（`showDelayCountdown`） |
 | 用灯统计与数据导出 | ✅ | `LightUsageTracker`/`LightUsageStore` 基于约 5 秒后台同步采样估算每日开灯时长与模式时长（保留 90 天，注明近似统计）；`UsageStatisticsView` 展示近 7 天；`ThermometerHistoryExporter` 支持温湿度历史导出 CSV（UTF-8 BOM）/ JSON（系统保存面板，沙盒用户选择文件读写权限） |
@@ -84,7 +84,7 @@
 | :-- | :--: | :-- |
 | 自定义全局快捷键（默认 ⌥⌘L） | ✅ | `HotKeyShortcut`、`HotKeyCenter`、`HotKeyRecorderButton`；支持 F1–F20、Esc 取消、恢复默认、冲突回滚 |
 | 面板内快捷键（空格/方向键/1–7/⌘,/⌘R/⌘Q） | ✅ | `AppDelegate.handleKeyDown`（⌘, 打开独立设置窗口） |
-| 右键菜单快捷操作 | ✅ | `AppDelegate.showContextMenu` 动态构建：开关、当前台灯子菜单、分组控制子菜单、灯光模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、剩余时间、刷新、设置…；当前模式/亮度/延时打勾，未连接或忙碌时禁用 |
+| 右键直接打开主面板 | ✅ | 右键点击菜单栏图标直接打开 MiBar 主面板，可在面板内调光、切换场景、切换台灯或执行分组操作；左键单击仍直接开关当前台灯，⌥+左键保留打开面板入口（`AppDelegate.handleStatusItemClick`） |
 | 主面板统一状态胶囊 | ✅ | `LightMenuView` 聚合分组执行进度、台灯同步/查找状态与延时关灯倒计时；`LampManager.groupCommandActivity` 提供实时进度 |
 | 危险操作就地二次确认 | ✅ | 删除台灯/分组改为两步确认，3 秒自动撤销确认态（`LampsSettingsView`） |
 | 复制反馈胶囊 | ✅ | `CopyStatusPill`：诊断报告、IP、脱敏 Token 复制后短暂显示「已复制」；Token 仅复制掩码形式 |
@@ -354,3 +354,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-21 | v1.14 | 发布/文档审计修复：项目最低系统统一为 macOS 26.0、Swift 5 language mode（Xcode 26+ Swift 6 toolchain）口径统一；修正历史图表“降采样”描述为实际“全量预缓存”；冻结 2.0.0 变更日志；发布脚本增加 changelog 预检与 appcast 增量更新；官网重写为 2.0.0 多灯/分组定位 |
 | 2026-12-21 | v1.15 | 产品定位收紧为「桌面照明控制工具（台灯 / 显示器挂灯）+ 温湿度计」：其他 Wi‑Fi MIoT 灯具仅保留通用适配兜底，不做 BLE Mesh/网关灯；扫码候选列表对非内置型号标注「通用适配」；官网与 README 同步措辞 |
 | 2026-12-22 | v1.16 | 新增预设场景、多灯交互、本地专注模式、菜单栏左键开关与 SF Symbols 菜单栏图标定制；12-22 综合审计修复：发布签名携带 entitlements、LightStore 状态抓取并发守卫与配置代数、历史写盘代数、Reduce Motion 全覆盖、设置域动态字体、滑块键盘聚焦、死代码清理；测试扩至 401 项，本地化 656 键 |
+| 2026-12-23 | v1.17 | 菜单栏右键由上下文菜单改为直接打开主面板，便于在面板内调光、切换场景与多灯/分组操作；左键单击仍直接开关当前台灯，⌥+左键保留打开面板入口；主面板空状态按钮按是否已有台灯记录分流；移除与灯名分段条重复的「还有 N 盏灯开着」整行提示 |
+| 2026-12-23 | v1.18 | 产品主线收敛：灯具 App 以单灯为主线，多灯/分组降为兼容能力（仅在多于 1 盏已配置台灯时显示切换条与分组行，不再新增多灯功能）；温湿度计模块冻结维护、不再扩展，待评估拆分为独立产品 |

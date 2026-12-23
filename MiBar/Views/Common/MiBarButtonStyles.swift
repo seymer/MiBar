@@ -57,13 +57,13 @@ struct MiBarSecondaryButtonStyle: ButtonStyle {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
                     .fill(
                         configuration.isPressed
-                            ? Color.primary.opacity(0.12)
-                            : (isHovered ? Color.primary.opacity(0.08) : Color.primary.opacity(0.045))
+                            ? Color.primary.opacity(0.16)
+                            : (isHovered ? Color.primary.opacity(0.12) : Color.primary.opacity(0.075))
                     )
             }
             .overlay {
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 1)
+                    .strokeBorder(Color.primary.opacity(0.14), lineWidth: 1)
             }
             .contentShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
             .opacity(isEnabled ? 1.0 : 0.45)
