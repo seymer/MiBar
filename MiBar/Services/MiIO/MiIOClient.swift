@@ -24,6 +24,40 @@ nonisolated enum MiIOClientError: LocalizedError, Sendable {
     }
 }
 
+/// 命令重试控制流：仅传输层错误重试一次；设备拒绝与取消立即抛出。
+nonisolated enum MiIOCommandRetryPolicy {
+    static let maxAttempts = 2
+
+    enum FailureKind: Equatable, Sendable {
+        case cancelled
+        case device
+        case transport
+    }
+
+    static func failureKind(for error: Error) -> FailureKind {
+        if error is CancellationError { return .cancelled }
+        if error is MiIOClientError { return .device }
+        return .transport
+    }
+
+    static func run<T>(_ operation: (Int) async throws -> T) async throws -> T {
+        var lastError: Error = DatagramTransportError.timeout
+        for attempt in 0..<maxAttempts {
+            do {
+                return try await operation(attempt)
+            } catch {
+                switch failureKind(for: error) {
+                case .cancelled, .device:
+                    throw error
+                case .transport:
+                    lastError = error
+                }
+            }
+        }
+        throw lastError
+    }
+}
+
 actor MiIOClient {
     private let host: String
     private let token: Data
@@ -619,52 +653,57 @@ actor MiIOClient {
                 )
             )
         }
-        var lastError: Error?
-        for attempt in 0..<2 {
-            do {
-                try Task.checkCancellation()
-                let activeHandshake = try await ensureHandshake(force: attempt > 0)
-                let reqID = nextRequestID()
-                let request = MiIORequest(id: reqID, method: method, params: params)
-                let payload = try JSONEncoder().encode(request)
-                let elapsed = max(0, Date().timeIntervalSince(activeHandshake.receivedAt))
-                let timestamp = activeHandshake.timestamp &+ UInt32(elapsed.rounded(.down)) &+ 1
-                let packet = try MiIOPacket.buildCommand(
-                    payload: payload,
-                    token: token,
-                    deviceID: activeHandshake.deviceID,
-                    timestamp: timestamp
-                )
-                logger.debug("📤 [MiIOClient] 发送命令 (尝试 \(attempt + 1)): method=\(method), reqID=\(reqID), devID=\(activeHandshake.deviceID)")
-                let responseData = try await DatagramTransport.exchange(packet, host: host, timeout: timeout)
-                let response = try MiIOPacket.parseResponse(responseData, token: token)
-                if let error = response.error {
-                    logger.error("❌ [MiIOClient] 设备返回错误: code=\(error.code), msg=\(error.message ?? "")")
-                    throw MiIOClientError.commandFailed(code: error.code, message: error.message)
+        do {
+            return try await MiIOCommandRetryPolicy.run { attempt in
+                do {
+                    try Task.checkCancellation()
+                    let activeHandshake = try await ensureHandshake(force: attempt > 0)
+                    let reqID = nextRequestID()
+                    let request = MiIORequest(id: reqID, method: method, params: params)
+                    let payload = try JSONEncoder().encode(request)
+                    let elapsed = max(0, Date().timeIntervalSince(activeHandshake.receivedAt))
+                    let timestamp = activeHandshake.timestamp &+ UInt32(elapsed.rounded(.down)) &+ 1
+                    let packet = try MiIOPacket.buildCommand(
+                        payload: payload,
+                        token: token,
+                        deviceID: activeHandshake.deviceID,
+                        timestamp: timestamp
+                    )
+                    logger.debug("📤 [MiIOClient] 发送命令 (尝试 \(attempt + 1)): method=\(method), reqID=\(reqID), devID=\(activeHandshake.deviceID)")
+                    let responseData = try await DatagramTransport.exchange(packet, host: host, timeout: timeout)
+                    let response = try MiIOPacket.parseResponse(responseData, token: token)
+                    if let error = response.error {
+                        logger.error("❌ [MiIOClient] 设备返回错误: code=\(error.code), msg=\(error.message ?? "")")
+                        throw MiIOClientError.commandFailed(code: error.code, message: error.message)
+                    }
+                    logger.debug("📥 [MiIOClient] 成功收到命令响应: method=\(method)")
+                    record(.success)
+                    return response
+                } catch is CancellationError {
+                    record(.cancelled)
+                    throw CancellationError()
+                } catch let clientError as MiIOClientError {
+                    if case let .commandFailed(code, message) = clientError {
+                        record(.deviceError(code: code, message: message))
+                    } else {
+                        record(.clientError(clientError.errorDescription ?? String(localized: "未知错误")))
+                    }
+                    throw clientError
+                } catch {
+                    logger.warning("⚠️ [MiIOClient] 命令发送失败 (尝试 \(attempt + 1)): \(error.localizedDescription)")
+                    handshake = nil
+                    throw error
                 }
-                logger.debug("📥 [MiIOClient] 成功收到命令响应: method=\(method)")
-                record(.success)
-                return response
-            } catch is CancellationError {
-                record(.cancelled)
-                throw CancellationError()
-            } catch let clientError as MiIOClientError {
-                if case let .commandFailed(code, message) = clientError {
-                    record(.deviceError(code: code, message: message))
-                } else {
-                    record(.clientError(clientError.errorDescription ?? String(localized: "未知错误")))
-                }
-                throw clientError
-            } catch {
-                lastError = error
-                logger.warning("⚠️ [MiIOClient] 命令发送失败 (尝试 \(attempt + 1)): \(error.localizedDescription)")
-                handshake = nil
             }
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch let clientError as MiIOClientError {
+            throw clientError
+        } catch {
+            let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
+            record(.transportError(message))
+            throw error
         }
-        let finalError = lastError ?? DatagramTransportError.timeout
-        let message = (finalError as? LocalizedError)?.errorDescription ?? finalError.localizedDescription
-        record(.transportError(message))
-        throw finalError
     }
 
     /// 获取近期握手信息，超过 30 秒或强制刷新时重新握手。

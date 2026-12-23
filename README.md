@@ -255,7 +255,7 @@ cd MiBar
 open MiBar.xcodeproj
 ```
 
-在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 401 项）。
+在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 435 项）。
 
 命令行完整构建（含小组件扩展）可执行：
 

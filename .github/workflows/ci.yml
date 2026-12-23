@@ -49,3 +49,16 @@ jobs:
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
             build
+
+  package-dry-run:
+    runs-on: macos-26
+    steps:
+      - name: Checkout
+        # actions/checkout v4.2.2
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Package dry-run (ad-hoc signing, no notarization)
+        run: ./scripts/package.sh --skip-notarize --format dmg --identity "-" --allow-swift-macro-sandbox-bypass --output dist

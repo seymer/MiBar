@@ -1,5 +1,55 @@
 import Foundation
 
+/// 二维码授权轮询的下一步动作（纯逻辑，便于测试）。
+nonisolated enum XiaomiQRPollDecision: Equatable, Sendable {
+    case authorize
+    case expired
+    case cancelled
+    case retry(after: TimeInterval)
+    case fail(status: Int)
+    case propagate
+}
+
+/// 小米二维码登录轮询策略：把 HTTP 状态与网络错误映射为状态机动作。
+nonisolated enum XiaomiQRLoginPolicy {
+    static let rateLimitedRetryDelay: TimeInterval = 3.0
+    static let transientRetryDelay: TimeInterval = 1.5
+
+    static func decision(forHTTPStatus status: Int) -> XiaomiQRPollDecision {
+        switch status {
+        case 200:
+            return .authorize
+        case 401, 403, 404:
+            return .expired
+        case 429:
+            return .retry(after: rateLimitedRetryDelay)
+        case 500...:
+            return .retry(after: transientRetryDelay)
+        default:
+            return .fail(status: status)
+        }
+    }
+
+    static func decision(forURLError code: URLError.Code) -> XiaomiQRPollDecision {
+        switch code {
+        case .timedOut:
+            return .expired
+        case .cancelled:
+            return .cancelled
+        case .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed:
+            return .retry(after: transientRetryDelay)
+        default:
+            return .propagate
+        }
+    }
+
+    /// 剩余有效期不足时缩短等待，避免睡眠超过二维码截止时间。
+    static func clampedRetryDelay(_ desired: TimeInterval, remaining: TimeInterval) -> TimeInterval? {
+        guard remaining > 0 else { return nil }
+        return min(desired, remaining)
+    }
+}
+
 /// 小米二维码登录挑战。
 nonisolated struct XiaomiQRChallenge: Sendable {
     let imageData: Data

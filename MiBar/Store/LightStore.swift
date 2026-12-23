@@ -984,14 +984,17 @@ final class LightStore {
             state.delayMinutes = status.minutes
             state.delayRemainMinutes = status.remain
             syncDelayReminder()
-            if wasEnabled && !status.enabled {
+            switch DelayOffReminderPolicy.pollDecision(wasEnabled: wasEnabled, isEnabled: status.enabled) {
+            case .stopAndRefresh:
                 // 倒计时结束设备已自动关灯：立即停止轮询，再异步刷新完整状态。
                 stopDelayRefreshTask()
                 Task { [weak self] in
                     await self?.refresh(silent: true)
                 }
-            } else if !status.enabled {
+            case .stop:
                 stopDelayRefreshTask()
+            case .keepPolling:
+                break
             }
         } catch {
             logger.warning("⚠️ [LightStore] 轮询延时关灯状态失败: \(error.localizedDescription)")

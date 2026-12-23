@@ -374,6 +374,130 @@ struct CoreTests {
             "MAC A write after clear is allowed"
         )
 
+        // MARK: MiIO 超时/重试控制流策略
+        check(MiIOCommandRetryPolicy.maxAttempts == 2, "miio retry max attempts")
+        check(
+            MiIOCommandRetryPolicy.failureKind(for: CancellationError()) == .cancelled,
+            "miio retry classifies cancellation"
+        )
+        check(
+            MiIOCommandRetryPolicy.failureKind(for: MiIOClientError.commandFailed(code: -704, message: nil)) == .device,
+            "miio retry classifies device error"
+        )
+        check(
+            MiIOCommandRetryPolicy.failureKind(for: DatagramTransportError.timeout) == .transport,
+            "miio retry classifies transport error"
+        )
+        var retryAttempts: [Int] = []
+        do {
+            let value: String = try await MiIOCommandRetryPolicy.run { attempt in
+                retryAttempts.append(attempt)
+                if attempt == 0 { throw DatagramTransportError.timeout }
+                return "ok"
+            }
+            check(
+                value == "ok" && retryAttempts == [0, 1],
+                "miio retries once after transport failure"
+            )
+        } catch {
+            check(false, "miio retry transport then success threw \(error)")
+        }
+        var timeoutAttempts = 0
+        do {
+            let _: String = try await MiIOCommandRetryPolicy.run { (_: Int) async throws -> String in
+                timeoutAttempts += 1
+                throw DatagramTransportError.timeout
+            }
+            check(false, "miio timeout should not succeed")
+        } catch let error as DatagramTransportError {
+            if case .timeout = error {
+                check(timeoutAttempts == 2, "miio retries transport failure twice then throws")
+            } else {
+                check(false, "miio timeout threw unexpected transport error")
+            }
+        } catch {
+            check(false, "miio timeout threw unexpected \(error)")
+        }
+        var deviceAttempts = 0
+        do {
+            let _: String = try await MiIOCommandRetryPolicy.run { (_: Int) async throws -> String in
+                deviceAttempts += 1
+                throw MiIOClientError.commandFailed(code: -704, message: "rejected")
+            }
+            check(false, "miio device rejection should not succeed")
+        } catch let error as MiIOClientError {
+            if case let .commandFailed(code, _) = error, code == -704 {
+                check(deviceAttempts == 1, "miio device rejection is not retried")
+            } else {
+                check(false, "miio device rejection threw unexpected client error")
+            }
+        } catch {
+            check(false, "miio device rejection threw unexpected \(error)")
+        }
+        var cancelAttempts = 0
+        do {
+            let _: String = try await MiIOCommandRetryPolicy.run { (_: Int) async throws -> String in
+                cancelAttempts += 1
+                throw CancellationError()
+            }
+            check(false, "miio cancellation should not succeed")
+        } catch is CancellationError {
+            check(cancelAttempts == 1, "miio cancellation is not retried")
+        } catch {
+            check(false, "miio cancellation threw unexpected \(error)")
+        }
+
+        // MARK: 扫码登录轮询状态机策略
+        check(XiaomiQRLoginPolicy.decision(forHTTPStatus: 200) == .authorize, "qr status 200 authorizes")
+        for expiredStatus in [401, 403, 404] {
+            check(
+                XiaomiQRLoginPolicy.decision(forHTTPStatus: expiredStatus) == .expired,
+                "qr status \(expiredStatus) expires"
+            )
+        }
+        check(
+            XiaomiQRLoginPolicy.decision(forHTTPStatus: 429) == .retry(after: 3.0),
+            "qr status 429 backs off 3s"
+        )
+        check(
+            XiaomiQRLoginPolicy.decision(forHTTPStatus: 500) == .retry(after: 1.5)
+                && XiaomiQRLoginPolicy.decision(forHTTPStatus: 503) == .retry(after: 1.5),
+            "qr 5xx backs off 1.5s"
+        )
+        check(
+            XiaomiQRLoginPolicy.decision(forHTTPStatus: 400) == .fail(status: 400)
+                && XiaomiQRLoginPolicy.decision(forHTTPStatus: 302) == .fail(status: 302),
+            "qr other HTTP status fails"
+        )
+        check(
+            XiaomiQRLoginPolicy.decision(forURLError: .timedOut) == .expired,
+            "qr long-poll timeout expires"
+        )
+        check(
+            XiaomiQRLoginPolicy.decision(forURLError: .cancelled) == .cancelled,
+            "qr URL cancelled maps to cancelled"
+        )
+        for retryCode in [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed] {
+            check(
+                XiaomiQRLoginPolicy.decision(forURLError: retryCode) == .retry(after: 1.5),
+                "qr transient network error \(retryCode.rawValue) retries"
+            )
+        }
+        check(
+            XiaomiQRLoginPolicy.decision(forURLError: .badURL) == .propagate,
+            "qr unclassified URL error propagates"
+        )
+        check(
+            XiaomiQRLoginPolicy.clampedRetryDelay(3, remaining: 0) == nil
+                && XiaomiQRLoginPolicy.clampedRetryDelay(3, remaining: -1) == nil,
+            "qr retry delay nil when no time remains"
+        )
+        check(
+            XiaomiQRLoginPolicy.clampedRetryDelay(3, remaining: 5) == 3
+                && XiaomiQRLoginPolicy.clampedRetryDelay(3, remaining: 1) == 1,
+            "qr retry delay clamps to remaining time"
+        )
+
         // MARK: 型号专属能力归一化
         if let gradient = lamp38.gradientTime {
             check(gradient.normalized(-1) == 0, "gradient clamps lower bound")
@@ -826,6 +950,22 @@ struct CoreTests {
                 && DelayOffReminderPolicy.reminderContent(forRemainingMinutes: 30)?.body == "延时关灯将在 1 分钟后结束",
             "reminder content text"
         )
+        check(
+            DelayOffReminderPolicy.pollDecision(wasEnabled: true, isEnabled: false) == .stopAndRefresh,
+            "delay poll finish stops and refreshes"
+        )
+        check(
+            DelayOffReminderPolicy.pollDecision(wasEnabled: false, isEnabled: false) == .stop,
+            "delay poll disabled stops without refresh"
+        )
+        check(
+            DelayOffReminderPolicy.pollDecision(wasEnabled: true, isEnabled: true) == .keepPolling,
+            "delay poll still enabled keeps polling"
+        )
+        check(
+            DelayOffReminderPolicy.pollDecision(wasEnabled: false, isEnabled: true) == .keepPolling,
+            "delay poll externally enabled keeps polling"
+        )
 
         // MARK: 诊断记录
         let readParams = [
@@ -1175,6 +1315,51 @@ struct CoreTests {
             check(taken == command, "widget command roundtrip")
             check(taken?.action == .togglePower, "widget command action")
             check(store.takePendingCommand() == nil, "widget command consumed once")
+
+            // 重复写入的待办命令只保留并消费一次，避免重复执行开关。
+            store.enqueueCommand(command)
+            store.enqueueCommand(command)
+            check(store.takePendingCommand() == command, "duplicate widget command stored once")
+            check(store.takePendingCommand() == nil, "duplicate widget command consumed once")
+
+            // 命令执行前的校验策略：过期与来源不明命令丢弃。
+            let policyNow = Date(timeIntervalSince1970: 1_800_000_500)
+            let freshCommand = WidgetPendingCommand(
+                action: .togglePower,
+                createdAt: policyNow.addingTimeInterval(-5),
+                sourceBundleID: MiBarWidgetShared.widgetBundleID
+            )
+            check(
+                WidgetCommandPolicy.decision(for: freshCommand, now: policyNow) == .execute,
+                "widget fresh trusted command executes"
+            )
+            let boundaryCommand = WidgetPendingCommand(
+                action: .togglePower,
+                createdAt: policyNow.addingTimeInterval(-WidgetCommandPolicy.maxCommandAge),
+                sourceBundleID: MiBarWidgetShared.widgetBundleID
+            )
+            check(
+                WidgetCommandPolicy.decision(for: boundaryCommand, now: policyNow) == .dropExpired,
+                "widget command at max age expires"
+            )
+            let expiredCommand = WidgetPendingCommand(
+                action: .togglePower,
+                createdAt: policyNow.addingTimeInterval(-(WidgetCommandPolicy.maxCommandAge + 1)),
+                sourceBundleID: MiBarWidgetShared.widgetBundleID
+            )
+            check(
+                WidgetCommandPolicy.decision(for: expiredCommand, now: policyNow) == .dropExpired,
+                "widget expired command drops"
+            )
+            let untrustedCommand = WidgetPendingCommand(
+                action: .togglePower,
+                createdAt: policyNow.addingTimeInterval(-5),
+                sourceBundleID: "com.example.untrusted"
+            )
+            check(
+                WidgetCommandPolicy.decision(for: untrustedCommand, now: policyNow) == .dropUntrustedSource,
+                "widget untrusted source drops"
+            )
         }
 
         // MARK: 偏好同步策略

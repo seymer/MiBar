@@ -146,7 +146,8 @@ actor XiaomiCloudClient {
                 let status = httpResponse.statusCode
                 let elapsed = Date().timeIntervalSince(requestStartedAt)
                 Self.logger.info("授权轮询第 \(pollCount, privacy: .public) 次，HTTP=\(status, privacy: .public)，耗时=\(String(format: "%.1f", elapsed), privacy: .public)s，body=\(Self.bodyPreview(data), privacy: .public)")
-                if status == 200 {
+                switch XiaomiQRLoginPolicy.decision(forHTTPStatus: status) {
+                case .authorize:
                     let authorization: XiaomiAuthorizationPayload = try decodeGuardedJSON(data)
                     Self.logger.info("授权响应已解析，STS location=\(Self.redactedURL(authorization.location), privacy: .public)")
                     let serviceToken = try await fetchServiceToken(from: authorization.location)
@@ -156,33 +157,42 @@ actor XiaomiCloudClient {
                         ssecurity: authorization.ssecurity,
                         serviceToken: serviceToken
                     )
-                }
-                if status == 401 || status == 403 || status == 404 {
+                case .expired:
                     Self.logger.warning("二维码票据已失效 (HTTP \(status, privacy: .public))，停止轮询")
                     throw XiaomiCloudError.qrExpired
-                }
-                if status == 429 || status >= 500 {
-                    let delaySeconds: TimeInterval = status == 429 ? 3.0 : 1.5
-                    let remainingAfter = deadline.timeIntervalSinceNow
-                    guard remainingAfter > 0 else { break }
-                    try await Task.sleep(for: .seconds(min(delaySeconds, remainingAfter)))
+                case let .retry(delaySeconds):
+                    guard let wait = XiaomiQRLoginPolicy.clampedRetryDelay(
+                        delaySeconds,
+                        remaining: deadline.timeIntervalSinceNow
+                    ) else { break }
+                    try await Task.sleep(for: .seconds(wait))
                     continue
+                case let .fail(failStatus):
+                    throw XiaomiCloudError.httpFailure(failStatus)
+                case .cancelled, .propagate:
+                    throw XiaomiCloudError.httpFailure(status)
                 }
-                throw XiaomiCloudError.httpFailure(status)
             } catch is CancellationError {
                 throw XiaomiCloudError.loginCancelled
-            } catch let error as URLError where error.code == .timedOut {
-                // 单次长轮询覆盖整个有效期，超时即视为二维码过期。
-                Self.logger.info("授权轮询超时，二维码已过期")
-                break
-            } catch let error as URLError where error.code == .cancelled {
-                throw XiaomiCloudError.loginCancelled
-            } catch let error as URLError where [URLError.Code.networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost, .dnsLookupFailed].contains(where: { $0 == error.code }) {
-                // 网络抖动：短暂等待后重试剩余有效期。
-                Self.logger.warning("授权轮询网络异常: \(error.code.rawValue, privacy: .public)")
-                let remainingAfter = deadline.timeIntervalSinceNow
-                guard remainingAfter > 0 else { break }
-                try await Task.sleep(for: .seconds(min(1.5, remainingAfter)))
+            } catch let error as URLError {
+                switch XiaomiQRLoginPolicy.decision(forURLError: error.code) {
+                case .expired:
+                    // 单次长轮询覆盖整个有效期，超时即视为二维码过期。
+                    Self.logger.info("授权轮询超时，二维码已过期")
+                    break
+                case .cancelled:
+                    throw XiaomiCloudError.loginCancelled
+                case let .retry(delaySeconds):
+                    // 网络抖动：短暂等待后重试剩余有效期。
+                    Self.logger.warning("授权轮询网络异常: \(error.code.rawValue, privacy: .public)")
+                    guard let wait = XiaomiQRLoginPolicy.clampedRetryDelay(
+                        delaySeconds,
+                        remaining: deadline.timeIntervalSinceNow
+                    ) else { break }
+                    try await Task.sleep(for: .seconds(wait))
+                default:
+                    throw error
+                }
             }
         }
         throw XiaomiCloudError.qrExpired

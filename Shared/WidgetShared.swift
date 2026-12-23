@@ -123,6 +123,32 @@ nonisolated struct WidgetPendingCommand: Codable, Equatable, Sendable {
     }
 }
 
+/// 主应用消费小组件命令前的校验策略（纯逻辑，便于测试）。
+nonisolated enum WidgetCommandPolicy {
+    /// 超过该年龄的命令视为过期，避免网络/休眠后执行陈旧操作。
+    static let maxCommandAge: TimeInterval = 30
+
+    enum Decision: Equatable, Sendable {
+        case execute
+        case dropExpired
+        case dropUntrustedSource
+    }
+
+    static func decision(
+        for command: WidgetPendingCommand,
+        now: Date = Date(),
+        expectedSourceBundleID: String = MiBarWidgetShared.widgetBundleID
+    ) -> Decision {
+        guard now.timeIntervalSince(command.createdAt) < maxCommandAge else {
+            return .dropExpired
+        }
+        guard command.sourceBundleID == expectedSourceBundleID else {
+            return .dropUntrustedSource
+        }
+        return .execute
+    }
+}
+
 /// 主应用与小组件共享存储封装：主应用写入快照、读取并消费命令；小组件读取快照、写入命令。
 nonisolated struct WidgetSharedStore: Sendable {
     static let shared = WidgetSharedStore()

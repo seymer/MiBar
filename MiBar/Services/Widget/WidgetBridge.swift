@@ -90,16 +90,18 @@ final class WidgetBridge {
         commandTimer = timer
     }
 
-    /// 读取并执行小组件写入的待办命令；过期命令（超过 30 秒）直接丢弃。
+    /// 读取并执行小组件写入的待办命令；过期或来源不明的命令直接丢弃。
     private func processPendingCommandIfNeeded() {
         guard !isProcessingCommand,
               let command = sharedStore.takePendingCommand() else { return }
-        guard Date().timeIntervalSince(command.createdAt) < 30 else {
+        switch WidgetCommandPolicy.decision(for: command) {
+        case .execute:
+            break
+        case .dropExpired:
             Self.logger.info("⌛️ [WidgetBridge] 丢弃过期小组件命令: \(command.action.rawValue, privacy: .public)")
             return
-        }
-        // 校验来源：仅接受小组件自身写入的命令（临时共享域无跨 App 访问控制）。
-        guard command.sourceBundleID == MiBarWidgetShared.widgetBundleID else {
+        case .dropUntrustedSource:
+            // 校验来源：仅接受小组件自身写入的命令（临时共享域无跨 App 访问控制）。
             Self.logger.info("⛔ [WidgetBridge] 丢弃来源不明的小组件命令: \(command.sourceBundleID, privacy: .public)")
             return
         }
