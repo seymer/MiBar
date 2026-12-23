@@ -21,7 +21,16 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="MiBar"
-REPOSITORY="extrastu/MiBar"
+if [[ -n "${GITHUB_REPOSITORY:-}" ]]; then
+    REPOSITORY="${GITHUB_REPOSITORY}"
+else
+    REMOTE_URL="$(git -C "${PROJECT_DIR}" remote get-url origin 2>/dev/null || true)"
+    REPOSITORY="$(printf '%s' "${REMOTE_URL}" | sed -E 's#^(https://github\.com/|git@github\.com:)##; s#\.git$##')"
+fi
+if [[ -z "${REPOSITORY}" ]]; then
+    echo "✖ 无法推断 GitHub 仓库，请设置 GITHUB_REPOSITORY 或配置 origin 远程。" >&2
+    exit 1
+fi
 OUTPUT="${PROJECT_DIR}/dist/appcast.xml"
 VERSION=""
 BUILD=""

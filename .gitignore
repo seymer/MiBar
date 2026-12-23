@@ -5,3 +5,5 @@ build/
 dist/
 xcuserdata/
 *.xcuserstate
+.workbuddy-ai/
+.unslop-anything/

@@ -95,7 +95,7 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors" id="logoText">MiBar</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.0.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.1.0</span>
           </div>
           <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
         </div>
@@ -150,7 +150,7 @@
     <!-- Timeline Releases -->
     <div class="space-y-12 relative before:absolute before:inset-0 before:left-8 sm:before:left-1/2 before:w-0.5 before:bg-gradient-to-b before:from-amber-500/40 before:via-white/10 before:to-transparent">
       
-      <!-- Release v1.5.0 -->
+      <!-- Release v2.1.0 -->
       <article class="relative flex flex-col sm:flex-row items-start group">
         
         <!-- Center Icon Badge -->
@@ -162,8 +162,67 @@
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-amber-500/30 backdrop-blur-2xl shadow-xl hover:border-amber-400/50 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl font-bold text-white">v2.0.0</span>
+              <span class="text-xl font-bold text-white">v2.1.0</span>
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Latest</span>
+            </div>
+            <time class="text-xs text-slate-400 font-mono">2026-12-23</time>
+          </div>
+
+          <div class="space-y-6 text-sm text-slate-300">
+            
+            <!-- Section 1 -->
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🖱️</span> 右键直达主面板与弹窗外观修复
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">右键打开主面板</strong>：左键仍直接开关当前台灯，右键（及 ⌥+左键）直接打开完整控制面板，调光、场景与多灯切换更顺手。</li>
+                <li><strong class="text-white">弹窗深浅色适配</strong>：彻底修复弹出面板不跟随「跟随系统 / 浅色 / 深色」外观的问题，宿主视图与弹窗窗口材质同步刷新。</li>
+                <li><strong class="text-white">空状态与滑块细节</strong>：空状态按钮按是否已添加台灯分流；滑块支持方向键微调并去除系统默认蓝色聚焦框。</li>
+              </ul>
+            </div>
+
+            <!-- Section 2 -->
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🎯</span> 单灯主线与温湿度冻结
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">单灯主线</strong>：主面板按单灯体验优先，多灯与分组保留为兼容能力（仅在多于 1 盏已配置台灯时显示切换条与分组行）。</li>
+                <li><strong class="text-white">温湿度模块冻结</strong>：现有温湿度展示、历史与小组件保持不变，不再扩展功能，后续评估拆分为独立产品。</li>
+              </ul>
+            </div>
+
+            <!-- Section 3 -->
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">✨</span> 预设场景、专注模式与图标定制
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">台灯预设场景</strong>：6 个内置场景（阅读 / 电脑 / 温馨 / 休闲 / 办公 / 娱乐），按开灯 + 亮度 + 色温一键下发。</li>
+                <li><strong class="text-white">本地专注模式</strong>：15–90 分钟专注与休息循环，自动切换灯光并在阶段切换时本地通知。</li>
+                <li><strong class="text-white">SF Symbols 菜单栏图标</strong>：4 种图标样式可选，支持菜单栏摘要格式与本地化完善。</li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+
+      </article>
+
+      <!-- Release v1.5.0 -->
+      <article class="relative flex flex-col sm:flex-row items-start group">
+        
+        <!-- Center Icon Badge -->
+        <div class="absolute left-8 sm:left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#090d16] border-2 border-slate-500 flex items-center justify-center text-slate-300 shadow-md z-10">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm1-12a1 1 0 10-2 0v4a1 1 0 00.293.707l2.828 2.829a1 1 0 101.415-1.415L11 9.586V6z" clip-rule="evenodd"/></svg>
+        </div>
+
+        <!-- Release Content Card -->
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl font-bold text-white">v1.5.0</span>
             </div>
             <time class="text-xs text-slate-400 font-mono">2026-09-03</time>
           </div>
@@ -239,7 +298,7 @@
         </div>
 
         <!-- Release Content Card -->
-        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
               <span class="text-xl font-bold text-white">v1.1.0</span>
@@ -267,8 +326,8 @@
                 <span class="text-amber-400">🔒</span> 存储与权限体验优化
               </h3>
               <ul class="space-y-2 list-disc list-inside text-slate-300">
-                <li><strong class="text-white">Token 存储无感化（UserDefaults 隔离存储）</strong>：避免非沙盒/本地构建环境下 Keychain 频繁弹出系统授权密码对话框的问题。</li>
-                <li>实现零密码干扰、静默读取与秒级保存，大幅优化开箱即用体验。</li>
+                <li><strong class="text-white">Token 存储体验优化（历史方案）</strong>：当时为避免非沙盒/本地构建环境下 Keychain 频繁弹出系统授权密码对话框，曾使用 UserDefaults 兼容存储。</li>
+                <li>该兼容方案已在 <strong class="text-white">v2.0.0</strong> 统一迁回 macOS 钥匙串，Token 与 BindKey 不再明文落盘。</li>
               </ul>
             </div>
 
@@ -297,7 +356,7 @@
         </div>
 
         <!-- Release Content Card -->
-        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <span class="text-xl font-bold text-white">v2.0.0</span>
             <time class="text-xs text-slate-400 font-mono">2026-12-21</time>
