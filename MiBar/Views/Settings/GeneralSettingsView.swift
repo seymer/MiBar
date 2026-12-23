@@ -208,6 +208,7 @@ struct DiagnosticsSettingsView: View {
 /// 关于设置页：版本信息、更新检查与链接。
 struct AboutSettingsView: View {
     @State private var updateStore = UpdateStore.shared
+    @State private var preferencesStore = MenuBarPreferencesStore.shared
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -221,13 +222,7 @@ struct AboutSettingsView: View {
 
             SettingsCard(title: String(localized: "MiBar"), icon: "info.circle", accent: MiBarDesign.Palette.info) {
                 HStack(spacing: 16) {
-                    if let appIcon = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 64, height: 64)
-                            .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-                    }
+                    AdaptiveBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 64)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("MiBar")
                             .scaledFont(size: 18, weight: .bold)

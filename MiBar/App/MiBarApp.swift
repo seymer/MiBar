@@ -31,6 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// 开灯图标缓存（按样式 + 配色），避免每次状态刷新重复构建带调色板的符号图片。
     private var activeIconCache: [String: NSImage] = [:]
 
+    /// Dock 应用图标渲染尺寸：覆盖 Dock 最大图标尺寸的 2x 视网膜像素。
+    private let appIconPixelSize: CGFloat = 256
+    private var currentAppIconStyle: MenuBarIconStyle?
+    private var currentAppIconLit: CGFloat = 0
+    private var targetAppIconLit: CGFloat = 0
+    private var appIconAnimationTask: Task<Void, Never>?
+
     private var currentStore: LightStore? {
         manager.selectedLamp
     }
@@ -38,6 +45,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
         AppPreferencesStore.shared.applyAll()
+        setupAppIcon()
         // 初始化通知代理：延时关灯提醒在结束前 1 分钟触发。
         _ = LightNotificationCenter.shared
 
@@ -85,6 +93,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
+        DistributedNotificationCenter.default().removeObserver(self)
+        appIconAnimationTask?.cancel()
+        appIconAnimationTask = nil
         if let keyEventMonitor {
             NSEvent.removeMonitor(keyEventMonitor)
             self.keyEventMonitor = nil
@@ -139,8 +150,85 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let self else { return }
             Task { @MainActor in
                 self.applyPopoverAppearance()
+                self.refreshAppIcon(animated: true)
                 self.observeStatusItem()
             }
+        }
+    }
+
+    private var isSystemDarkAppearance: Bool {
+        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    }
+
+    /// 初始化 Dock 应用图标（使用当前选中的菜单栏图标样式），并监听系统深/浅色切换。
+    private func setupAppIcon() {
+        let style = menuBarPreferences.preferences.iconStyle
+        let lit: CGFloat = isSystemDarkAppearance ? 1 : 0
+        currentAppIconStyle = style
+        currentAppIconLit = lit
+        targetAppIconLit = lit
+        NSApp.applicationIconImage = AppIconRenderer.image(style: style, litFraction: lit, pixelSize: appIconPixelSize)
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(handleSystemAppearanceDidChange(_:)),
+            name: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+    }
+
+    @objc private func handleSystemAppearanceDidChange(_ notification: Notification) {
+        refreshAppIcon(animated: true)
+    }
+
+    /// 同步 Dock 图标：样式切换立即生效；深/浅色切换时平滑过渡灯的亮灭（深色橙色亮起，浅色白色熄灭）。
+    private func refreshAppIcon(animated: Bool) {
+        let style = menuBarPreferences.preferences.iconStyle
+        let target: CGFloat = isSystemDarkAppearance ? 1 : 0
+
+        if currentAppIconStyle != style {
+            appIconAnimationTask?.cancel()
+            appIconAnimationTask = nil
+            currentAppIconStyle = style
+            currentAppIconLit = target
+            targetAppIconLit = target
+            NSApp.applicationIconImage = AppIconRenderer.image(style: style, litFraction: target, pixelSize: appIconPixelSize)
+            return
+        }
+        // 已经在向同一目标过渡（或已处于目标状态）时不重复启动。
+        if abs(targetAppIconLit - target) < 0.001 {
+            if appIconAnimationTask != nil { return }
+            if abs(currentAppIconLit - target) < 0.001 { return }
+        }
+        appIconAnimationTask?.cancel()
+        targetAppIconLit = target
+        let start = currentAppIconLit
+        let duration: Double = 0.65
+        guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            currentAppIconLit = target
+            appIconAnimationTask = nil
+            NSApp.applicationIconImage = AppIconRenderer.image(style: style, litFraction: target, pixelSize: appIconPixelSize)
+            return
+        }
+        let frameInterval: Double = 1.0 / 30.0
+        let frameCount = max(Int((duration / frameInterval).rounded()), 1)
+        appIconAnimationTask = Task { @MainActor [weak self] in
+            for step in 1...frameCount {
+                try? await Task.sleep(nanoseconds: UInt64(frameInterval * 1_000_000_000))
+                if Task.isCancelled { return }
+                guard let self else { return }
+                let progress = CGFloat(step) / CGFloat(frameCount)
+                let eased = 0.5 - 0.5 * cos(progress * .pi)
+                let lit = start + (target - start) * eased
+                self.currentAppIconLit = lit
+                NSApp.applicationIconImage = AppIconRenderer.image(
+                    style: style,
+                    litFraction: lit,
+                    pixelSize: self.appIconPixelSize
+                )
+            }
+            guard let self else { return }
+            self.currentAppIconLit = target
+            self.appIconAnimationTask = nil
         }
     }
 
@@ -446,6 +534,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func handleSystemDidWake(_ notification: Notification) {
         manager.focusMode.tick()
+        refreshAppIcon(animated: false)
         Task { await manager.refreshAllIfNeeded(minInterval: 2) }
     }
 }

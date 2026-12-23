@@ -6,6 +6,7 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
     case circleBulb
     case led
     case deskLamp
+    case tableLamp
 
     var id: String { rawValue }
 
@@ -15,6 +16,7 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
         case .circleBulb: return String(localized: "圆环灯泡")
         case .led: return String(localized: "LED 灯泡")
         case .deskLamp: return String(localized: "台灯")
+        case .tableLamp: return String(localized: "圆罩台灯")
         }
     }
 
@@ -25,6 +27,7 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
         case .circleBulb: return "lightbulb.circle.fill"
         case .led: return "lightbulb.led.fill"
         case .deskLamp: return "lamp.desk.fill"
+        case .tableLamp: return "lamp.table.fill"
         }
     }
 
@@ -35,6 +38,7 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
         case .circleBulb: return "lightbulb.circle"
         case .led: return "lightbulb.led"
         case .deskLamp: return "lamp.desk"
+        case .tableLamp: return "lamp.table"
         }
     }
 
@@ -43,7 +47,7 @@ nonisolated enum MenuBarIconStyle: String, Codable, Sendable, CaseIterable, Iden
     var symbolPointSize: CGFloat {
         switch self {
         case .circleBulb: return 19
-        case .bulb, .led, .deskLamp: return 13
+        case .bulb, .led, .deskLamp, .tableLamp: return 13
         }
     }
 

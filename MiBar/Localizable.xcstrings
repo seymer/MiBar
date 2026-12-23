@@ -1,7 +1,11 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "" : {
+
+    },
     " · 关" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -34,6 +38,7 @@
       }
     },
     " · 开" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -50,6 +55,7 @@
       }
     },
     " · 未配置" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2334,7 +2340,24 @@
         }
       }
     },
+    "关闭" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Close"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "关闭"
+          }
+        }
+      }
+    },
     "关闭 %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2656,6 +2679,7 @@
       }
     },
     "分组控制" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2867,6 +2891,7 @@
       }
     },
     "刷新状态" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -2915,6 +2940,7 @@
       }
     },
     "剩余 %lld 分钟" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -3671,6 +3697,22 @@
         }
       }
     },
+    "圆罩台灯" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Table Lamp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "圆罩台灯"
+          }
+        }
+      }
+    },
     "在任意应用中按下即可切换当前台灯；默认 ⌥⌘L，支持 F1–F20，Esc 取消录制。" : {
       "localizations" : {
         "en" : {
@@ -4072,6 +4114,9 @@
           }
         }
       }
+    },
+    "导入失败：无法将 Token 保存到系统钥匙串" : {
+
     },
     "导出 CSV…" : {
       "localizations" : {
@@ -5248,6 +5293,7 @@
       }
     },
     "开启 %@" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5456,6 +5502,7 @@
       }
     },
     "当前台灯" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -5761,6 +5808,7 @@
       }
     },
     "打开 MiBar" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -6129,6 +6177,22 @@
         }
       }
     },
+    "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Could not save the secret to Keychain. You may need to reconfigure after restart; check Keychain permissions."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。"
+          }
+        }
+      }
+    },
     "无法生成安全随机数（%d）" : {
       "localizations" : {
         "en" : {
@@ -6205,6 +6269,22 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "旧版 Yeelight miIO"
+          }
+        }
+      }
+    },
+    "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legacy secret migration failed. The current session can still be used; check Keychain access and restart the app to retry."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。"
           }
         }
       }
@@ -7495,6 +7575,7 @@
       }
     },
     "添加失败，请检查 IP 与 Token" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -7525,6 +7606,9 @@
           }
         }
       }
+    },
+    "添加失败：无法将 Token 保存到系统钥匙串" : {
+
     },
     "添加并连接" : {
       "localizations" : {
@@ -9555,6 +9639,7 @@
       }
     },
     "设置…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10342,6 +10427,7 @@
       }
     },
     "配置台灯…" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10529,54 +10615,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "非内置型号：按 MIoT 规格尝试开关、亮度与色温，部分功能可能不可用"
-          }
-        }
-      }
-    },
-    "关闭" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Close"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "关闭"
-          }
-        }
-      }
-    },
-    "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legacy secret migration failed. The current session can still be used; check Keychain access and restart the app to retry."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。"
-          }
-        }
-      }
-    },
-    "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Could not save the secret to Keychain. You may need to reconfigure after restart; check Keychain permissions."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。"
           }
         }
       }

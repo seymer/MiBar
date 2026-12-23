@@ -6,6 +6,7 @@ struct AboutModal: View {
     let onDismiss: () -> Void
 
     @State private var updateStore = UpdateStore.shared
+    @State private var preferencesStore = MenuBarPreferencesStore.shared
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -24,23 +25,8 @@ struct AboutModal: View {
             VStack(spacing: 16) {
                 // Header: App Icon + Name + Version
                 VStack(spacing: 8) {
-                    if let appIcon = NSImage(named: "AppIcon") ?? NSApp.applicationIconImage {
-                        Image(nsImage: appIcon)
-                            .resizable()
-                            .aspectRatio(contentMode: .fit)
-                            .frame(width: 56, height: 56)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
-                    } else {
-                        ZStack {
-                            Circle()
-                                .fill(LinearGradient(colors: [.yellow, .orange], startPoint: .topLeading, endPoint: .bottomTrailing))
-                                .frame(width: 56, height: 56)
-                            Image(systemName: "lightbulb.fill")
-                                .font(.system(size: 28))
-                                .foregroundStyle(.white)
-                        }
-                    }
+                    AdaptiveBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 56)
+                        .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
 
                     VStack(spacing: 2) {
                         Text("MiBar")

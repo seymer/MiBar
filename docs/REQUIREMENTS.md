@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.24（2026-12-23，文档修订版本；产品版本 2.1.0）
+> 文档版本：v1.25（2026-12-23，文档修订版本；产品版本 2.1.0）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块冻结）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -74,7 +74,7 @@
 | 菜单栏显示主温湿度摘要（可开关） | ✅ | `ThermometerStore.configuration.showInMenuBar`、`AppDelegate.updateStatusButton` |
 | 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
 | 菜单栏多灯体验 | ✅ | 右键打开主面板后通过顶部灯名分段条切换当前台灯、通过设备卡与分组快捷条控制；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
-| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
+| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk` / 圆罩台灯 `lamp.table`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
 | 延时结束前通知 / 菜单栏倒计时 | ✅ | `LightNotificationCenter` 预约结束前 1 分钟本地通知（按需请求通知权限，前台也展示横幅）；菜单栏可选显示延时剩余分钟（`showDelayCountdown`） |
 | 用灯统计与数据导出 | ✅ | `LightUsageTracker`/`LightUsageStore` 基于约 5 秒后台同步采样估算每日开灯时长与模式时长（保留 90 天，注明近似统计）；`UsageStatisticsView` 展示近 7 天；`ThermometerHistoryExporter` 支持温湿度历史导出 CSV（UTF-8 BOM）/ JSON（系统保存面板，沙盒用户选择文件读写权限） |
 
@@ -101,6 +101,7 @@
 | 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；参考 `MiBar 设置 · macOS 原生风格重设计.html`，采用 macOS 系统语义配色（系统窗口底色、半透明侧边栏、中性卡片与行分割线）、210pt 侧边栏、系统 SF Symbol 图标、蓝色圆角方块选中态与分组标题外置的分组列表；标题栏透明，默认 980×720 |
 | 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页负责语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）；「菜单栏与外观」页按「应用外观 / 菜单栏显示 / 同步与偏好」三卡组织，应用外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效）与自动同步间隔分别归入对应卡片 |
 | 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`AboutModal` |
+| 应用图标复用菜单栏样式与明暗动画 | ✅ | 不再单独设计 Logo：Dock 图标、关于弹窗与设置页图标直接使用当前菜单栏图标样式（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`AdaptiveBrandAppIconView`），切换样式即时生效；深色橙色亮起、浅色白色熄灭，外观切换时 0.65s 平滑渐亮/渐灭（Dock 逐帧渲染并尊重 Reduce Motion）；静态 `AppIcon.appiconset` 与官网 `website/assets` 重新生成为默认灯泡亮起样式 |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22）、`legacy`（lamp1 旧版 Yeelight 协议），均已接入读写与 UI |
@@ -374,3 +375,4 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-23 | v1.22 | 新增独立无公证发布脚本 `scripts/release-local.sh`（默认 ad-hoc 签名、跳过公证、自动附加首次打开说明），不修改原有 `scripts/release.sh`；同步 RELEASE/README 说明 |
 | 2026-12-23 | v1.23 | 全面审计修复：工程 objectVersion 110→77 恢复 CI；扫码长轮询超时立即结束并补循环测试；钥匙串迁移/写入失败清理旧明文并显示警告；仓库链接统一为 seymer/MiBar；更新 Homebrew Cask；多灯切换边界与废弃右键菜单清理；本地化补齐英文（658 键，0 缺失）；云端 body 日志降为 debug；核心测试 437 项 |
 | 2026-12-23 | v1.24 | 官网迁移至 GitHub Pages：新增 `pages.yml` 自动部署 `website/`，官网地址改为 `https://seymer.github.io/MiBar/` 并同步 README、应用内链接、Cask 主页与站点元数据 |
+| 2026-12-23 | v1.25 | 应用图标复用菜单栏图标样式（切哪个用哪个），Dock / 关于弹窗 / 设置页图标随深浅色在橙色亮起与白色熄灭间 0.65s 平滑过渡；新增第 5 种菜单栏图标样式「圆罩台灯」（`lamp.table`）；重新生成 AppIcon 与官网静态图标，替换旧产品图与小米「mi」标志 |

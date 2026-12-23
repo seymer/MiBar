@@ -967,12 +967,13 @@ struct CoreTests {
                 check(false, "menu bar legacy icon style \(legacy) decode threw")
             }
         }
-        check(MenuBarIconStyle.allCases.count == 4, "menu bar icon style count")
+        check(MenuBarIconStyle.allCases.count == 5, "menu bar icon style count")
         check(
             MenuBarIconStyle.bulb.offSymbolName == "lightbulb" && MenuBarIconStyle.bulb.onSymbolName == "lightbulb.fill"
                 && MenuBarIconStyle.circleBulb.offSymbolName == "lightbulb.circle" && MenuBarIconStyle.circleBulb.onSymbolName == "lightbulb.circle.fill"
                 && MenuBarIconStyle.led.offSymbolName == "lightbulb.led" && MenuBarIconStyle.led.onSymbolName == "lightbulb.led.fill"
-                && MenuBarIconStyle.deskLamp.offSymbolName == "lamp.desk" && MenuBarIconStyle.deskLamp.onSymbolName == "lamp.desk.fill",
+                && MenuBarIconStyle.deskLamp.offSymbolName == "lamp.desk" && MenuBarIconStyle.deskLamp.onSymbolName == "lamp.desk.fill"
+                && MenuBarIconStyle.tableLamp.offSymbolName == "lamp.table" && MenuBarIconStyle.tableLamp.onSymbolName == "lamp.table.fill",
             "menu bar icon SF Symbols and fill variants"
         )
         check(
@@ -983,7 +984,8 @@ struct CoreTests {
             MenuBarIconStyle.circleBulb.symbolPointSize == 19
                 && MenuBarIconStyle.bulb.symbolPointSize == 13
                 && MenuBarIconStyle.led.symbolPointSize == 13
-                && MenuBarIconStyle.deskLamp.symbolPointSize == 13,
+                && MenuBarIconStyle.deskLamp.symbolPointSize == 13
+                && MenuBarIconStyle.tableLamp.symbolPointSize == 13,
             "menu bar circle icon enlarged to match visual size"
         )
         check(MenuBarActiveColor.allCases.count == 4 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
