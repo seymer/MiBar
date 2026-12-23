@@ -11,6 +11,7 @@ struct ThermometerDetailView: View {
     @State private var isKeyVisible = false
     @State private var isBackHovered = false
     @State private var isConfirmingRemove = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var cleanMAC: String {
         mac.normalizedMACAddress
@@ -56,13 +57,13 @@ struct ThermometerDetailView: View {
             // 顶栏 (固定在顶部)
             HStack(spacing: 8) {
                 Button {
-                    withAnimation { onBack() }
+                    withAnimation(reduceMotion ? nil : .default) { onBack() }
                 } label: {
                     HStack(spacing: 4) {
                         Image(systemName: "chevron.left")
-                            .font(.system(size: 12, weight: .semibold))
+                            .scaledFont(size: 12, weight: .semibold)
                         Text(String(localized: "列表"))
-                            .font(.system(size: 13, weight: .medium))
+                            .scaledFont(size: 13, weight: .medium)
                     }
                     .foregroundStyle(.primary)
                     .padding(.horizontal, 8)
@@ -78,7 +79,7 @@ struct ThermometerDetailView: View {
                 Spacer()
 
                 Text(device.name)
-                    .font(.system(size: 14.5, weight: .semibold))
+                    .scaledFont(size: 14.5, weight: .semibold)
                     .foregroundStyle(.primary)
 
                 Spacer()
@@ -93,10 +94,10 @@ struct ThermometerDetailView: View {
                     HStack(spacing: 12) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(String(localized: "当前温度"))
-                                .font(.system(size: 11))
+                                .scaledFont(size: 11)
                                 .foregroundStyle(.secondary)
                             Text(reading?.temperatureString ?? "--.-°C")
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .scaledFont(size: 20, weight: .semibold, design: .rounded)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                                 .foregroundStyle(.primary)
@@ -106,10 +107,10 @@ struct ThermometerDetailView: View {
 
                         VStack(alignment: .leading, spacing: 2) {
                             Text(String(localized: "当前湿度"))
-                                .font(.system(size: 11))
+                                .scaledFont(size: 11)
                                 .foregroundStyle(.secondary)
                             Text(reading?.humidityString ?? "--%")
-                                .font(.system(size: 20, weight: .semibold, design: .rounded))
+                                .scaledFont(size: 20, weight: .semibold, design: .rounded)
                                 .monospacedDigit()
                                 .contentTransition(.numericText())
                                 .foregroundStyle(.primary)
@@ -124,13 +125,13 @@ struct ThermometerDetailView: View {
                                     .frame(width: 6, height: 6)
                                 if let reading {
                                     ThermometerRelativeTimeText(timestamp: reading.timestamp)
-                                        .font(.system(size: 10))
+                                        .scaledFont(size: 10)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .help(String(localized: "最近一次收到温湿度计蓝牙广播的时间"))
                                 } else {
                                     Text(store.waitingBroadcastText)
-                                        .font(.system(size: 10))
+                                        .scaledFont(size: 10)
                                         .foregroundStyle(.secondary)
                                         .lineLimit(1)
                                         .help(store.waitingBroadcastHelp)
@@ -139,7 +140,7 @@ struct ThermometerDetailView: View {
 
                             if let bat = reading?.battery {
                                 Text(String(localized: "电量 \(bat)%"))
-                                    .font(.system(size: 10.5))
+                                    .scaledFont(size: 10.5)
                                     .monospacedDigit()
                                     .foregroundStyle(.tertiary)
                             }
@@ -160,7 +161,7 @@ struct ThermometerDetailView: View {
                         // 设备名称
                         VStack(alignment: .leading, spacing: 3) {
                             Text(String(localized: "设备名称"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .scaledFont(size: 11.5, weight: .medium)
                                 .foregroundStyle(.secondary)
                             TextField(String(localized: "设备名称"), text: $store.draftName)
                                 .textFieldStyle(.plain)
@@ -172,11 +173,11 @@ struct ThermometerDetailView: View {
                         // 设为主显示设备
                         HStack {
                             Text(String(localized: "设为主显示设备"))
-                                .font(.system(size: 12))
+                                .scaledFont(size: 12)
                             Spacer()
                             if isPrimary {
                                 Text(String(localized: "当前主设备"))
-                                    .font(.system(size: 11, weight: .semibold))
+                                    .scaledFont(size: 11, weight: .semibold)
                                     .foregroundStyle(.blue)
                             } else {
                                 Button(String(localized: "设为主设备")) {
@@ -191,11 +192,11 @@ struct ThermometerDetailView: View {
                         // MAC 地址
                         VStack(alignment: .leading, spacing: 3) {
                             Text(String(localized: "MAC 地址"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .scaledFont(size: 11.5, weight: .medium)
                                 .foregroundStyle(.secondary)
                             TextField(String(localized: "MAC 地址"), text: $store.draftMAC)
                                 .textFieldStyle(.plain)
-                                .font(.system(size: 12.5, design: .monospaced))
+                                .scaledFont(size: 12.5, design: .monospaced)
                                 .padding(.horizontal, 8)
                                 .frame(height: 32)
                                 .background(RoundedRectangle(cornerRadius: 7).fill(Color.primary.opacity(0.045)))
@@ -204,24 +205,24 @@ struct ThermometerDetailView: View {
                         // 32 位 BindKey
                         VStack(alignment: .leading, spacing: 3) {
                             Text(String(localized: "32 位 BindKey (加密解密密钥)"))
-                                .font(.system(size: 11.5, weight: .medium))
+                                .scaledFont(size: 11.5, weight: .medium)
                                 .foregroundStyle(.secondary)
                             HStack(spacing: 6) {
                                 if isKeyVisible {
                                     TextField(String(localized: "32 位 BindKey"), text: $store.draftBindKey)
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 12, design: .monospaced))
+                                        .scaledFont(size: 12, design: .monospaced)
                                 } else {
                                     SecureField(String(localized: "32 位 BindKey"), text: $store.draftBindKey)
                                         .textFieldStyle(.plain)
-                                        .font(.system(size: 12))
+                                        .scaledFont(size: 12)
                                 }
 
                                 Button {
                                     isKeyVisible.toggle()
                                 } label: {
                                     Image(systemName: isKeyVisible ? "eye.slash.fill" : "eye.fill")
-                                        .font(.system(size: 12))
+                                        .scaledFont(size: 12)
                                         .foregroundStyle(.secondary)
                                 }
                                 .buttonStyle(.plain)
@@ -240,7 +241,7 @@ struct ThermometerDetailView: View {
                 Button {
                     isConfirmingRemove = false
                     if store.saveDraftConfiguration() {
-                        withAnimation { onBack() }
+                        withAnimation(reduceMotion ? nil : .default) { onBack() }
                     }
                 } label: {
                     Text(String(localized: "保存修改"))
@@ -252,9 +253,9 @@ struct ThermometerDetailView: View {
                 Button(role: .destructive) {
                     if isConfirmingRemove {
                         store.deleteDevice(mac: cleanMAC)
-                        withAnimation { onDeviceRemoved() }
+                        withAnimation(reduceMotion ? nil : .default) { onDeviceRemoved() }
                     } else {
-                        withAnimation(.easeInOut(duration: 0.16)) {
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
                             isConfirmingRemove = true
                         }
                     }
@@ -273,7 +274,7 @@ struct ThermometerDetailView: View {
     private var notFoundView: some View {
         VStack(spacing: 12) {
             Text(String(localized: "设备不存在或已移除"))
-                .font(.system(size: 13))
+                .scaledFont(size: 13)
                 .foregroundStyle(.secondary)
 
             Button(String(localized: "返回列表")) {

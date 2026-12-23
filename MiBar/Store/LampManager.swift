@@ -229,6 +229,7 @@ final class LampManager {
         let store = LightStore(lamp: config, token: token)
         wire(store)
         lamps.append(store)
+        await store.start()
         cloudImport.cloudLoginStatus = String(localized: "已导入 \(device.name) 的 Token，请在台灯设置中补全 IP 后保存")
         return store
     }

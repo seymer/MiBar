@@ -42,7 +42,7 @@ xcrun notarytool store-credentials "mibar-notary" \
 脚本行为说明：
 
 - 自动优先选择 `Developer ID Application` 证书；没有时回退 `Apple Development` 并跳过公证。
-- 构建命令附带 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'`，避免命令行环境下 Swift 宏插件因 `sandbox-exec` 限制失败（Xcode GUI 构建不受影响）。
+- 默认构建命令不附带 `-disable-sandbox`；仅当显式传入 `--allow-swift-macro-sandbox-bypass`（或设置 `ALLOW_SWIFT_MACRO_SANDBOX_BYPASS=1`）时才追加 `OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox'`，用于绕过命令行环境下 Swift 宏插件受 `sandbox-exec` 限制的问题（Xcode GUI 构建不受影响）。
 - 完整构建日志写入 `build/archive.log`。
 - `xcode-select` 指向 CommandLineTools 时会提示切换为完整 Xcode。
 

@@ -25,7 +25,7 @@
 - 📦 **最新发布**：[GitHub Releases](https://github.com/extrastu/MiBar/releases)
 - 📋 **需求与路线图**：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - 🎨 **设计护栏**：[docs/DESIGN.md](docs/DESIGN.md)
-- 🔍 **综合审计**：[docs/AUDIT-2026-12-20.md](docs/AUDIT-2026-12-20.md)（设计 / 交互 / 逻辑 / 性能静态线索）
+- 🔍 **综合审计**：[docs/AUDIT-2026-12-21.md](docs/AUDIT-2026-12-21.md)（最新一轮综合审计；历史见 [AUDIT-2026-12-20.md](docs/AUDIT-2026-12-20.md)）
 
 无需每次打开手机 App 或使用物理旋钮，随时在桌面即可完成灯光调控。
 
@@ -208,8 +208,7 @@ MiBar/
 │   │   └── ThermometersSettingsView.swift # 温湿度计列表、详情与扫码/附近 BLE 导入
 │   ├── Common/
 │   │   ├── HotKeyRecorderButton.swift  # 快捷键录制按钮
-│   │   ├── LightMenuFooterView.swift   # 底部设置与操作栏
-│   │   └── MiBarButtonStyles.swift     # 通用按钮样式与菜单行
+│   │   └── MiBarButtonStyles.swift     # 通用按钮样式
 │   ├── Configuration/
 │   │   ├── LightCapabilitiesView.swift # 型号专属设置页（按 profile 动态展示）
 │   │   ├── MenuBarPreferencesView.swift # 菜单栏图标样式、配色、摘要格式与倒计时设置页
@@ -217,17 +216,13 @@ MiBar/
 │   │   ├── DiagnosticsView.swift       # 诊断面板（请求记录与一键复制诊断信息）
 │   │   └── ThermometerDetailView.swift # 温湿度计详情配置
 │   ├── LightControl/
-│   │   ├── LightMenuHeaderView.swift   # 顶部状态与连接指示
 │   │   ├── LightControlCapsuleSlider.swift # 自定义胶囊滑块（亮度/色温）
-│   │   ├── SceneGlassButton.swift      # 官方灯光模式毛玻璃磁贴与区块
 │   │   └── LightDelayOffRow.swift      # 延时关灯控制行
 │   ├── Thermometer/
-│   │   ├── ThermometerDashboardView.swift # 主看板（温湿度 + 台灯电源磁贴）
 │   │   ├── ThermometerHistoryChartView.swift # 历史曲线
 │   │   └── ThermometerStatusViews.swift # 状态与等待广播提示
 │   └── MenuBar/
 │       ├── AboutModal.swift            # 关于 MiBar 弹窗
-│       ├── MenuBarModal.swift          # 菜单内嵌确认弹窗
 │       └── MenuBarWindowSizing.swift   # 自适应窗口尺寸与毛玻璃适配
 └── Utilities/
     └── DataExtensions.swift            # Hex、Data 与 IPv4 校验扩展
@@ -258,7 +253,7 @@ cd MiBar
 open MiBar.xcodeproj
 ```
 
-在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 314 项）。
+在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 401 项）。
 
 命令行完整构建（含小组件扩展）可执行：
 

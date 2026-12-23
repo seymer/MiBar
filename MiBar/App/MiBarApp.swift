@@ -46,9 +46,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let popover = NSPopover()
         popover.behavior = .transient
         popover.contentSize = NSSize(width: 320, height: 420)
-        popover.contentViewController = NSHostingController(
+        let hosting = NSHostingController(
             rootView: LightMenuView(manager: manager, thermometerStore: thermometerStore)
         )
+        // NSPopover 不会自动继承 NSApp.appearance，需显式给宿主视图设置，才能跟随「跟随系统 / 浅色 / 深色」偏好。
+        hosting.view.appearance = NSApp.appearance
+        popover.contentViewController = hosting
         self.popover = popover
 
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -325,6 +328,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let blockedModifiers: NSEvent.ModifierFlags = [.command, .control, .option]
         guard event.modifierFlags.intersection(blockedModifiers).isEmpty else { return event }
         if NSApp.keyWindow?.firstResponder is NSTextView { return event }
+        // 面板滑块获得焦点时，方向键由滑块自身以可访问步进处理，避免全局监听抢占。
+        if LightSliderKeyboardFocus.shared.hasFocusedSlider,
+           [kVK_LeftArrow, kVK_RightArrow, kVK_UpArrow, kVK_DownArrow].contains(Int(event.keyCode)) {
+            return event
+        }
 
         switch Int(event.keyCode) {
         case kVK_Space:
@@ -417,6 +425,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func showPopover() {
         guard let button = statusItem?.button, let popover, !popover.isShown else { return }
+        // 外观偏好可能在关闭弹窗期间改变，每次打开时同步一次。
+        popover.contentViewController?.view.appearance = NSApp.appearance
         popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
         popover.contentViewController?.view.window?.makeKey()
         NSApp.activate(ignoringOtherApps: true)

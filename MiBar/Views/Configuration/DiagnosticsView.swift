@@ -10,6 +10,7 @@ struct DiagnosticsView: View {
     @State private var isBackHovered = false
     @State private var entries: [MiIODiagnosticEntry] = []
     @State private var copyFeedback: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -42,7 +43,7 @@ struct DiagnosticsView: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             Button {
-                withAnimation { onBack() }
+                withAnimation(reduceMotion ? nil : .default) { onBack() }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")

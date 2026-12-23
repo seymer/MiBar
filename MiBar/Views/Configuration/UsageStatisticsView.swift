@@ -7,6 +7,7 @@ struct UsageStatisticsView: View {
 
     private var usageStore: LightUsageStore { .shared }
     @State private var isBackHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var recentDays: [LightUsageDay] {
         usageStore.tracker.recentDays(7)
@@ -57,7 +58,7 @@ struct UsageStatisticsView: View {
     private var headerBar: some View {
         HStack(spacing: 8) {
             Button {
-                withAnimation { onBack() }
+                withAnimation(reduceMotion ? nil : .default) { onBack() }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")

@@ -187,18 +187,90 @@ if [[ ${BUILD_STATUS} -ne 0 || ! -d "${ARCHIVE_PATH}" ]]; then
 fi
 success "Archive 生成成功: ${ARCHIVE_PATH}"
 
-# 5. 导出 App 并进行 Hardened Runtime 签名
+# 5. 导出 App 并自底向上签名（不依赖 --deep，确保主 App 与扩展各自携带 entitlements）
 info "正在导出并进行 Hardened Runtime 代码签名..."
 rm -rf "${APP_EXPORT_DIR}/${APP_NAME}.app"
 cp -R "${ARCHIVE_PATH}/Products/Applications/${APP_NAME}.app" "${APP_EXPORT_DIR}/"
 APP_PATH="${APP_EXPORT_DIR}/${APP_NAME}.app"
 
-# 递归深度签名所有内嵌二进制与主 App
-codesign --force --deep --options runtime --timestamp --sign "${SIGNING_IDENTITY}" "${APP_PATH}"
+WIDGET_APPEX="${APP_PATH}/Contents/PlugIns/${APP_NAME}Widget.appex"
+MAIN_ENTITLEMENTS="${PROJECT_DIR}/Config/MiBar.entitlements"
+WIDGET_ENTITLEMENTS="${PROJECT_DIR}/Config/MiBarWidget.entitlements"
+if [[ ! -d "${WIDGET_APPEX}" ]]; then
+    error "导出产物中缺少 ${APP_NAME}Widget.appex：${WIDGET_APPEX}"
+    exit 1
+fi
+if [[ ! -f "${MAIN_ENTITLEMENTS}" || ! -f "${WIDGET_ENTITLEMENTS}" ]]; then
+    error "缺少签名 entitlements 文件（Config/MiBar.entitlements / Config/MiBarWidget.entitlements）"
+    exit 1
+fi
 
-info "正在验证应用代码签名..."
+# 非 Developer ID 证书（如本地自签名）使用 --timestamp=none，避免依赖 Apple 时间戳服务。
+if [[ "${SIGNING_IDENTITY}" == *"Developer ID Application"* ]]; then
+    TIMESTAMP_FLAG="--timestamp"
+else
+    TIMESTAMP_FLAG="--timestamp=none"
+fi
+
+sign_bundle() {
+    local target="$1"
+    local entitlements="${2:-}"
+    local sign_args=(--force --options runtime "${TIMESTAMP_FLAG}" --sign "${SIGNING_IDENTITY}")
+    if [[ -n "${entitlements}" ]]; then
+        sign_args+=(--entitlements "${entitlements}")
+    fi
+    codesign "${sign_args[@]}" "${target}"
+}
+
+# 5.1 先签名所有内嵌动态库/Frameworks（若后续引入第三方框架）。
+while IFS= read -r -d '' nested; do
+    sign_bundle "${nested}"
+done < <(find "${APP_PATH}/Contents/Frameworks" "${WIDGET_APPEX}/Contents/Frameworks" \
+    -maxdepth 1 -mindepth 1 -print0 2>/dev/null || true)
+
+# 5.2 签名内嵌扩展（使用 Widget 自己的 entitlements）。
+sign_bundle "${WIDGET_APPEX}" "${WIDGET_ENTITLEMENTS}"
+
+# 5.3 最后签名主 App（使用主 App 的 entitlements）。
+sign_bundle "${APP_PATH}" "${MAIN_ENTITLEMENTS}"
+
+info "正在验证应用代码签名与 entitlements..."
 codesign --verify --deep --strict --verbose=2 "${APP_PATH}"
-success "代码签名验证通过！"
+
+verify_entitlements() {
+    local bundle="$1"
+    local label="$2"
+    shift 2
+    local plist="${BUILD_DIR}/entitlements-${label}.plist"
+    codesign -d --entitlements :- "${bundle}" > "${plist}" 2>/dev/null || true
+    if [[ ! -s "${plist}" ]] || ! grep -q '<key>' "${plist}"; then
+        error "${label} 签名未携带任何 entitlements：${bundle}"
+        exit 1
+    fi
+    local key
+    for key in "$@"; do
+        if ! /usr/libexec/PlistBuddy -c "Print :${key}" "${plist}" >/dev/null 2>&1; then
+            error "${label} 缺少必需的 entitlement：${key}"
+            exit 1
+        fi
+    done
+    if [[ "$(/usr/libexec/PlistBuddy -c "Print :com.apple.security.app-sandbox" "${plist}" 2>/dev/null || true)" != "true" ]]; then
+        error "${label} 的 app-sandbox entitlement 未启用"
+        exit 1
+    fi
+}
+
+verify_entitlements "${APP_PATH}" "main" \
+    com.apple.security.app-sandbox \
+    com.apple.security.device.bluetooth \
+    com.apple.security.files.user-selected.read-write \
+    com.apple.security.network.client \
+    com.apple.security.network.server \
+    com.apple.security.temporary-exception.shared-preference.read-write
+verify_entitlements "${WIDGET_APPEX}" "widget" \
+    com.apple.security.app-sandbox \
+    com.apple.security.temporary-exception.shared-preference.read-write
+success "代码签名与 entitlements 验证通过！"
 
 # 6. 生成打包文件 (DMG / ZIP)
 ZIP_FILE="${OUTPUT_DIR}/${PACKAGE_BASENAME}.zip"

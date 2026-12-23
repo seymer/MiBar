@@ -1,6 +1,40 @@
 import Foundation
 import OSLog
 
+/// 按设备保存的写盘代数：清除历史时递增，旧的后台快照因此失效。
+/// 用锁保护，使 MainActor 的 clear/schedule 与 detached 写盘任务能安全共享。
+/// 必须是文件级顶层类型，避免嵌套在 @MainActor 类中导致 `writeIfCurrent` 继承 MainActor 隔离。
+private nonisolated final class SaveGenerationTracker: @unchecked Sendable {
+    private let lock = NSLock()
+    private var generations: [String: UInt64] = [:]
+
+    func bump(for mac: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        generations[mac, default: 0] &+= 1
+    }
+
+    func current(for mac: String) -> UInt64 {
+        lock.lock()
+        defer { lock.unlock() }
+        return generations[mac, default: 0]
+    }
+
+    /// 在同一个锁临界区内复核代数并完成写盘，避免 clear 与写盘交错导致历史复活。
+    /// JSON 编码在调用方（后台任务）完成，锁内只做文件写入。
+    func writeIfCurrent(for mac: String, generation: UInt64, write: () throws -> Void) rethrows -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard MiIOClient.shouldWriteHistory(
+            generation: generation,
+            currentByMAC: generations,
+            mac: mac
+        ) else { return false }
+        try write()
+        return true
+    }
+}
+
 /// 温湿度历史采样数据持久化与缓存存储器
 /// 将各设备的温湿度读数持久化存储至 ~/Library/Application Support/MiBar/History/ 供后续图表与趋势分析使用。
 @MainActor
@@ -8,39 +42,6 @@ final class ThermometerHistoryStore: Sendable {
     static let shared = ThermometerHistoryStore()
 
     private nonisolated static let logger = Logger(subsystem: "com.mibar.app", category: "ThermometerHistoryStore")
-
-    /// 按设备保存的写盘代数：清除历史时递增，旧的后台快照因此失效。
-    /// 用锁保护，使 MainActor 的 clear/schedule 与 detached 写盘任务能安全共享。
-    private final class SaveGenerationTracker: @unchecked Sendable {
-        private let lock = NSLock()
-        private var generations: [String: UInt64] = [:]
-
-        func bump(for mac: String) {
-            lock.lock()
-            defer { lock.unlock() }
-            generations[mac, default: 0] &+= 1
-        }
-
-        func current(for mac: String) -> UInt64 {
-            lock.lock()
-            defer { lock.unlock() }
-            return generations[mac, default: 0]
-        }
-
-        /// 在同一个锁临界区内复核代数并完成写盘，避免 clear 与写盘交错导致历史复活。
-        /// JSON 编码在调用方（后台任务）完成，锁内只做文件写入。
-        func writeIfCurrent(for mac: String, generation: UInt64, write: () throws -> Void) rethrows -> Bool {
-            lock.lock()
-            defer { lock.unlock() }
-            guard MiIOClient.shouldWriteHistory(
-                generation: generation,
-                currentByMAC: generations,
-                mac: mac
-            ) else { return false }
-            try write()
-            return true
-        }
-    }
 
     /// 最小记录节流间隔（默认 60 秒，避免高频广播导致文件膨胀）
     private let throttleInterval: TimeInterval = 60

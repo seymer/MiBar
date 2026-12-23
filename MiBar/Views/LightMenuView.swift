@@ -65,11 +65,11 @@ struct LightMenuView: View {
                 .frame(width: 56, height: 56)
                 .background(Circle().fill(Color.orange.opacity(0.12)))
 
-            Text(String(localized: "尚未添加台灯"))
+            Text(onboardingTitle)
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(.primary)
 
-            Text(String(localized: "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。"))
+            Text(onboardingSubtitle)
                 .font(.system(size: 11))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -81,7 +81,7 @@ struct LightMenuView: View {
                 }
                 .buttonStyle(MiBarPrimaryButtonStyle())
 
-                Button(String(localized: "扫码添加")) {
+                Button(String(localized: "添加设备")) {
                     SettingsWindowController.shared.show(tab: .lamps, cloudImport: true)
                 }
                 .buttonStyle(MiBarSecondaryButtonStyle())
@@ -90,6 +90,24 @@ struct LightMenuView: View {
         }
         .padding(.horizontal, 2)
         .padding(.vertical, 16)
+    }
+
+    /// 空状态文案区分「从未添加」「有记录但未配置」「当前台灯未配置」，避免保存过台灯信息时误报“尚未添加”。
+    private var onboardingTitle: String {
+        if manager.hasAnyConfiguredLamp {
+            return String(localized: "当前台灯未配置")
+        }
+        if !manager.lamps.isEmpty {
+            return String(localized: "台灯尚未配置")
+        }
+        return String(localized: "尚未添加台灯")
+    }
+
+    private var onboardingSubtitle: String {
+        if manager.lamps.isEmpty {
+            return String(localized: "在设置中添加米家台灯（米家扫码或手动填写 IP + Token），即可在菜单栏快速控制。")
+        }
+        return String(localized: "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。")
     }
 
     // MARK: - Main Control

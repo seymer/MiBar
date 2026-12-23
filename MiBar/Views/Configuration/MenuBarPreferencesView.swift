@@ -9,6 +9,7 @@ struct MenuBarPreferencesView: View {
 
     @State private var isBackHovered = false
     @State private var appPreferences = AppPreferencesStore.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// 同一页所有右侧控件共用宽度，避免“摘要格式 / 图标样式 / 开灯配色”各自为政。
     private let controlWidth: CGFloat = 250
@@ -266,7 +267,7 @@ struct MenuBarPreferencesView: View {
     private var headerBar: some View {
         HStack(spacing: 12) {
             Button {
-                withAnimation { onBack() }
+                withAnimation(reduceMotion ? nil : .default) { onBack() }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.left")
@@ -371,6 +372,7 @@ private struct MenuBarIconStylePicker: View {
 
     @Namespace private var thumbNamespace
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trackColor: Color {
         colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12)
@@ -386,7 +388,7 @@ private struct MenuBarIconStylePicker: View {
                 let isSelected = selection == style
                 Button {
                     guard !isSelected else { return }
-                    withAnimation(.easeOut(duration: 0.16)) {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                         selection = style
                     }
                 } label: {

@@ -65,7 +65,25 @@ final class ScrollWheelCatcherView: NSView {
     }
 }
 
-/// macOS 27 Control Center 风格的高对比度流体交互滑块，支持拖拽、点击与鼠标滚轮/触控板调节。
+/// 记录当前聚焦的面板滑块，供全局方向键监听礼让，让滑块自身处理键盘微调。
+@MainActor
+final class LightSliderKeyboardFocus {
+    static let shared = LightSliderKeyboardFocus()
+
+    private var focusedSliderIDs: Set<UUID> = []
+
+    var hasFocusedSlider: Bool { !focusedSliderIDs.isEmpty }
+
+    func update(id: UUID, focused: Bool) {
+        if focused {
+            focusedSliderIDs.insert(id)
+        } else {
+            focusedSliderIDs.remove(id)
+        }
+    }
+}
+
+/// macOS 27 Control Center 风格的高对比度流体交互滑块，支持拖拽、点击、滚轮/触控板、键盘与 VoiceOver 调节。
 struct LightControlCapsuleSlider: View {
     let title: String
     let systemImage: String
@@ -73,6 +91,7 @@ struct LightControlCapsuleSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     let step: Double
+    let accessibilityStep: Double
     let trackBackground: AnyShapeStyle
     let fillGradient: LinearGradient
     var isEnabled: Bool = true
@@ -82,6 +101,9 @@ struct LightControlCapsuleSlider: View {
     @State private var isHovered: Bool = false
     @State private var dragOffsetRatio: Double? = nil
     @State private var scrollAccumulator: Double = 0
+    @State private var sliderID = UUID()
+    @FocusState private var isFocused: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var normalizedRatio: Double {
         let span = range.upperBound - range.lowerBound
@@ -145,13 +167,13 @@ struct LightControlCapsuleSlider: View {
                             x: min(max(fillWidth, height / 2), width - height / 2),
                             y: height / 2
                         )
-                        .animation(.spring(response: 0.18, dampingFraction: 0.8), value: isDragging)
+                        .animation(reduceMotion ? nil : .spring(response: 0.18, dampingFraction: 0.8), value: isDragging)
                 }
                 .clipShape(Capsule(style: .continuous))
                 .frame(height: height)
                 .contentShape(Rectangle())
                 .onHover { hovering in
-                    withAnimation(.easeInOut(duration: 0.14)) {
+                    withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.14)) {
                         isHovered = hovering
                     }
                 }
@@ -187,13 +209,40 @@ struct LightControlCapsuleSlider: View {
             .frame(height: 28)
             .opacity(isEnabled ? 1.0 : 0.38)
             .saturation(isEnabled ? 1.0 : 0.2)
-            .animation(.easeInOut(duration: 0.18), value: isEnabled)
+            .animation(reduceMotion ? nil : .easeInOut(duration: 0.18), value: isEnabled)
+        }
+        .focusable(isEnabled)
+        .focused($isFocused)
+        .onChange(of: isFocused) { _, focused in
+            LightSliderKeyboardFocus.shared.update(id: sliderID, focused: focused && isEnabled)
+        }
+        .onChange(of: isEnabled) { _, enabled in
+            if !enabled && isFocused {
+                isFocused = false
+            }
+            LightSliderKeyboardFocus.shared.update(id: sliderID, focused: isFocused && enabled)
+        }
+        .onDisappear {
+            LightSliderKeyboardFocus.shared.update(id: sliderID, focused: false)
+        }
+        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { keyPress in
+            guard isEnabled else { return .ignored }
+            switch keyPress.key {
+            case .upArrow, .rightArrow:
+                adjust(by: accessibilityStep)
+                return .handled
+            case .downArrow, .leftArrow:
+                adjust(by: -accessibilityStep)
+                return .handled
+            default:
+                return .ignored
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
         .accessibilityValue(valueText)
         .accessibilityAdjustableAction { direction in
-            adjustByAccessibility(direction)
+            adjust(by: direction == .increment ? accessibilityStep : -accessibilityStep)
         }
     }
 
@@ -226,17 +275,12 @@ struct LightControlCapsuleSlider: View {
         }
     }
 
-    /// VoiceOver 可调节动作：亮度按 5% 步进，色温按 250K 步进。
-    private func adjustByAccessibility(_ direction: AccessibilityAdjustmentDirection) {
+    /// 按显式步进调整滑块（用于键盘方向键与 VoiceOver）。
+    private func adjust(by delta: Double) {
         guard isEnabled else { return }
-        let delta: Double
-        if title == String(localized: "亮度") {
-            delta = 5
-        } else {
-            delta = 250
-        }
-        let signedDelta = direction == .increment ? delta : -delta
-        var targetValue = value + signedDelta
+        let span = range.upperBound - range.lowerBound
+        guard span > 0 else { return }
+        var targetValue = value + delta
         if step > 0 {
             targetValue = (targetValue / step).rounded() * step
         }
@@ -262,6 +306,7 @@ extension LightControlCapsuleSlider {
             value: value,
             range: 1...100,
             step: 1,
+            accessibilityStep: 5,
             trackBackground: AnyShapeStyle(Color.primary.opacity(0.08)),
             fillGradient: LinearGradient(
                 colors: [
@@ -290,6 +335,7 @@ extension LightControlCapsuleSlider {
             value: value,
             range: range,
             step: 50,
+            accessibilityStep: 250,
             trackBackground: AnyShapeStyle(
                 LinearGradient(
                     colors: [

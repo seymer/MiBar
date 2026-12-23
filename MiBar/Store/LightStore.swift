@@ -58,8 +58,11 @@ final class LightStore {
     private var modeTask: Task<Void, Never>?
     private var delayRefreshTask: Task<Void, Never>?
     private var backgroundSyncTask: Task<Void, Never>?
-    /// 静默刷新去重：不进入 UI 忙碌态，只防止多个静默刷新并发重复请求。
-    private var isSilentlyRefreshing = false
+    /// 配置变更代数：客户端创建/清空时递增，用于丢弃旧配置的在途响应。
+    private var configurationRevision: UInt64 = 0
+    /// 统一状态抓取守卫：静默刷新、手动刷新与后台同步同一时间只允许一个请求。
+    private var stateFetchSequence: UInt64 = 0
+    private var activeStateFetchToken: UInt64?
     private var consecutiveSyncFailures = 0
     private var lastLocalControlAt = Date.distantPast
     private var lastAutoDiscoveryAt = Date.distantPast
@@ -187,7 +190,7 @@ final class LightStore {
     /// 打开面板或从睡眠唤醒时按节流间隔自动刷新一次状态。
     /// 默认静默：不切换 isWorking、不显示 spinner / “同步中”，避免网络正常时的一闪。
     func refreshIfNeeded(minInterval: TimeInterval = 3, silent: Bool = true) async {
-        guard isConfigured, client != nil, !isWorking else { return }
+        guard isConfigured, client != nil, !isWorking, activeStateFetchToken == nil else { return }
         guard Date().timeIntervalSince(lastRefreshAt) >= minInterval else { return }
         await refresh(silent: silent)
     }
@@ -218,6 +221,7 @@ final class LightStore {
         let normalizedToken = rawToken.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
 
         if normalizedHost.isEmpty {
+            invalidateStateFetchState()
             cancelPendingControlTasks()
             stopDelayRefreshTask()
             resetDelayReminder()
@@ -249,19 +253,23 @@ final class LightStore {
 
         let previousHost = host
         let previousModel = model
-        host = normalizedHost
-        tokenHex = normalizedToken
+        let targetModel: String
         if let rawModel {
-            let normalizedModel = rawModel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-            model = normalizedModel
+            targetModel = rawModel.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         } else if previousHost != normalizedHost {
-            model = ""
-        }
-        if model != previousModel {
-            resetResolvedProfile()
+            targetModel = ""
+        } else {
+            targetModel = model
         }
 
         let newClient = try MiIOClient(host: normalizedHost, tokenHex: normalizedToken)
+        invalidateStateFetchState()
+        host = normalizedHost
+        tokenHex = normalizedToken
+        model = targetModel
+        if model != previousModel {
+            resetResolvedProfile()
+        }
         client = newClient
         consecutiveSyncFailures = 0
         lastAutoDiscoveryAt = .distantPast
@@ -275,6 +283,7 @@ final class LightStore {
     /// 删除本机保存的 IP/token，方便重新扫码或手工配置。
     func clearConfiguration() {
         logger.info("🗑️ [LightStore] 正在清除本机配置...")
+        invalidateStateFetchState()
         cancelPendingControlTasks()
         stopDelayRefreshTask()
         resetDelayReminder()
@@ -296,6 +305,37 @@ final class LightStore {
         logger.info("✅ [LightStore] 已成功清除本地配置")
     }
 
+    // MARK: - 状态抓取并发守卫
+
+    /// 开始一次统一的状态抓取（手动/静默刷新或后台同步）；已有请求进行中时返回 nil。
+    private func beginStateFetch() -> UInt64? {
+        guard activeStateFetchToken == nil else { return nil }
+        stateFetchSequence &+= 1
+        activeStateFetchToken = stateFetchSequence
+        return stateFetchSequence
+    }
+
+    /// 请求是否仍属于当前配置与当前客户端；配置切换后旧请求的结果必须丢弃。
+    private func isStateFetchCurrent(_ token: UInt64, client: MiIOClient, revision: UInt64) -> Bool {
+        activeStateFetchToken == token
+            && configurationRevision == revision
+            && self.client === client
+    }
+
+    private func endStateFetch(_ token: UInt64) {
+        guard activeStateFetchToken == token else { return }
+        activeStateFetchToken = nil
+    }
+
+    /// 配置/客户端变更时使在途状态请求失效，并清空旧的忙碌操作计数。
+    private func invalidateStateFetchState() {
+        configurationRevision &+= 1
+        stateFetchSequence &+= 1
+        activeStateFetchToken = nil
+        activeOperations = 0
+        isWorking = false
+    }
+
     /// 从台灯刷新电源、亮度和色温状态，首次连接时自动识别型号。
     /// - Parameter silent: 为 true 时完全不进入忙碌态，只更新状态数据并去重；用于打开面板、切换台灯与自动刷新。手动刷新仍显示忙碌态。
     func refresh(silent: Bool = false) async {
@@ -305,35 +345,37 @@ final class LightStore {
             logger.warning("⚠️ [LightStore] 尝试刷新但客户端未初始化 (client == nil)")
             return
         }
-        if silent {
-            guard !isSilentlyRefreshing else { return }
-            isSilentlyRefreshing = true
-        }
-        defer {
-            if silent { isSilentlyRefreshing = false }
-        }
+        let revision = configurationRevision
+        guard let token = beginStateFetch() else { return }
         lastRefreshAt = Date()
         logger.info("🔄 [LightStore] 开始刷新台灯状态...")
         if !silent {
             beginOperation(message: String(localized: "正在连接…"))
         }
         defer {
-            if !silent { endOperation() }
+            if isStateFetchCurrent(token, client: client, revision: revision) {
+                if !silent { endOperation() }
+                endStateFetch(token)
+            }
         }
         // 首次连接先识别型号，动态型号再解析规格，确保后续读取使用正确的 siid/piid 与能力。
         if model.isEmpty {
-            await detectModelIfNeeded(using: client)
+            await detectModelIfNeeded(using: client, revision: revision)
+            guard isStateFetchCurrent(token, client: client, revision: revision) else { return }
         }
         if !model.isEmpty,
            !LightHardwareModel.isBuiltInModel(model),
            resolvedProfile == nil,
            MiIOSpecCache.shared.cachedProfile(for: model) == nil {
             await ensureProfileResolved(forceRefresh: false)
+            guard isStateFetchCurrent(token, client: client, revision: revision) else { return }
         }
         do {
             let requestedProfile = profile
             let hasKnownModel = !model.isEmpty
             var fresh = try await client.getState(profile: requestedProfile)
+            // 等待期间用户可能清空/切换了配置，旧客户端的响应不得复活旧状态。
+            guard isStateFetchCurrent(token, client: client, revision: revision) else { return }
             // 型号已知时保留瞬时读取失败的可选能力字段，避免设置项闪烁消失。
             if hasKnownModel, profile == requestedProfile {
                 fresh.preserveMissingCapabilities(from: state)
@@ -353,7 +395,10 @@ final class LightStore {
             syncDelayRefreshTask()
             syncDelayReminder()
             recordUsageSample()
+        } catch is CancellationError {
+            return
         } catch {
+            guard isStateFetchCurrent(token, client: client, revision: revision) else { return }
             logger.error("❌ [LightStore] 刷新台灯失败: \(error.localizedDescription)")
             consecutiveSyncFailures = max(consecutiveSyncFailures, 3)
             show(error)
@@ -361,11 +406,11 @@ final class LightStore {
     }
 
     /// 型号未知时通过 `miIO.info` 读取并保存，失败不影响正常控制。
-    private func detectModelIfNeeded(using client: MiIOClient) async {
+    private func detectModelIfNeeded(using client: MiIOClient, revision: UInt64) async {
         do {
             let info = try await client.getDeviceInfo()
             // 等待期间用户可能已切换设备，避免把旧台灯型号写入新配置。
-            guard self.client === client else { return }
+            guard self.client === client, configurationRevision == revision else { return }
             let detected = info.model?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
             guard !detected.isEmpty else { return }
             if model != detected {
@@ -940,7 +985,8 @@ final class LightStore {
             state.delayRemainMinutes = status.remain
             syncDelayReminder()
             if wasEnabled && !status.enabled {
-                // 倒计时结束设备已自动关灯，异步刷新完整状态（避免取消当前轮询任务影响刷新）。
+                // 倒计时结束设备已自动关灯：立即停止轮询，再异步刷新完整状态。
+                stopDelayRefreshTask()
                 Task { [weak self] in
                     await self?.refresh(silent: true)
                 }
@@ -1250,6 +1296,9 @@ final class LightStore {
     private func performBackgroundSync() async {
         guard isConfigured, let client, !isWorking else { return }
         guard Date().timeIntervalSince(lastLocalControlAt) >= 1.5 else { return }
+        let revision = configurationRevision
+        guard let token = beginStateFetch() else { return }
+        defer { endStateFetch(token) }
 
         let brightnessRev = brightnessRevision
         let temperatureRev = temperatureRevision
@@ -1259,7 +1308,7 @@ final class LightStore {
         do {
             let fresh = try await client.getState(profile: profile)
             // 请求期间用户可能已经开始本地操作，或设备配置已切换，此时丢弃本次同步结果。
-            guard self.client === client,
+            guard isStateFetchCurrent(token, client: client, revision: revision),
                   !isWorking,
                   self.profile == profile,
                   brightnessRev == brightnessRevision,
@@ -1282,9 +1331,11 @@ final class LightStore {
         } catch is CancellationError {
             return
         } catch {
+            guard isStateFetchCurrent(token, client: client, revision: revision) else { return }
             consecutiveSyncFailures += 1
             logger.debug("⚠️ [LightStore] 后台静默同步失败（连续第 \(self.consecutiveSyncFailures) 次）: \(error.localizedDescription)")
-            if consecutiveSyncFailures == 3 {
+            // 第 3 次及以后均按 60 秒节流重试自动发现，避免一次失败后永不恢复。
+            if consecutiveSyncFailures >= 3 {
                 triggerAutoDiscoveryIfNeeded()
             }
         }
@@ -1361,6 +1412,7 @@ final class LightStore {
 
     /// 移除当前台灯设备配置
     func removeLightDevice() {
+        invalidateStateFetchState()
         cancelPendingControlTasks()
         stopDelayRefreshTask()
         resetDelayReminder()

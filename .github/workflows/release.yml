@@ -21,6 +21,14 @@ jobs:
         # actions/checkout v4.2.2
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
 
+      - name: Verify tag matches MARKETING_VERSION
+        run: |
+          VERSION=$(grep -m1 'MARKETING_VERSION = ' MiBar.xcodeproj/project.pbxproj | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/' | tr -d '[:space:]')
+          if [[ "${GITHUB_REF_NAME}" != "v${VERSION}" ]]; then
+            echo "::error::Release tag ${GITHUB_REF_NAME} does not match MARKETING_VERSION v${VERSION}"
+            exit 1
+          fi
+
       - name: Show Xcode version
         run: xcodebuild -version
 
@@ -38,5 +46,4 @@ jobs:
             -configuration Release \
             -destination 'platform=macOS' \
             CODE_SIGNING_ALLOWED=NO \
-            OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
             build

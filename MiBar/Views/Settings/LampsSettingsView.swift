@@ -484,6 +484,7 @@ struct LampEditorView: View {
     @State private var isConfirmingRemove = false
     @State private var copyFeedback: String?
     @State private var didLoad = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var store: LightStore? {
         guard let lampID else { return nil }
@@ -784,13 +785,13 @@ struct LampEditorView: View {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(value, forType: .string)
-        withAnimation {
+        withAnimation(reduceMotion ? nil : .default) {
             copyFeedback = feedback
         }
         Task {
             try? await Task.sleep(for: .seconds(1.6))
             if copyFeedback == feedback {
-                withAnimation {
+                withAnimation(reduceMotion ? nil : .default) {
                     copyFeedback = nil
                 }
             }
@@ -839,7 +840,7 @@ struct LampEditorView: View {
     }
 
     private func beginLampRemoveConfirmation() {
-        withAnimation(.easeInOut(duration: 0.16)) {
+        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.16)) {
             isConfirmingRemove = true
         }
         Task {

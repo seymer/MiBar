@@ -1,7 +1,6 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "" : {},
     " · 关" : {
       "localizations" : {
         "en" : {
@@ -480,16 +479,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld 秒前"
-          }
-        }
-      }
-    },
-    "%lld/%lld" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$lld/%2$lld"
           }
         }
       }
@@ -5965,7 +5954,22 @@
         }
       }
     },
-    "服务器返回了不受信任的地址，已拒绝继续" : {},
+    "服务器返回了不受信任的地址，已拒绝继续" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Server returned an untrusted address; refused to continue"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "服务器返回了不受信任的地址，已拒绝继续"
+          }
+        }
+      }
+    },
     "服务器返回了不受信任的登录地址，已拒绝打开" : {
       "localizations" : {
         "en" : {
@@ -7207,7 +7211,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Temp & Humidity"
+            "value" : "Both"
           }
         },
         "zh-Hans" : {
@@ -7718,7 +7722,22 @@
         }
       }
     },
-    "电量 %lld%%，偏低" : {},
+    "电量 %lld%%，偏低" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Battery %lld%%, low"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "电量 %lld%%，偏低"
+          }
+        }
+      }
+    },
     "界面语言" : {
       "localizations" : {
         "en" : {
@@ -9820,7 +9839,22 @@
         }
       }
     },
-    "通用适配" : {},
+    "通用适配" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Generic Support"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "通用适配"
+          }
+        }
+      }
+    },
     "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。" : {
       "localizations" : {
         "en" : {
@@ -10013,7 +10047,22 @@
         }
       }
     },
-    "非内置型号：按 MIoT 规格尝试开关、亮度与色温，部分功能可能不可用" : {},
+    "非内置型号：按 MIoT 规格尝试开关、亮度与色温，部分功能可能不可用" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non-built-in model: attempts power, brightness, and color temperature via the MIoT spec; some features may be unavailable"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "非内置型号：按 MIoT 规格尝试开关、亮度与色温，部分功能可能不可用"
+          }
+        }
+      }
+    },
     "面板内快捷键" : {
       "localizations" : {
         "en" : {
@@ -10442,6 +10491,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "LED 灯泡"
+          }
+        }
+      }
+    },
+    "台灯尚未配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamps Not Configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "台灯尚未配置"
+          }
+        }
+      }
+    },
+    "当前台灯未配置" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Current Lamp Not Configured"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当前台灯未配置"
+          }
+        }
+      }
+    },
+    "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saved lamps are missing IP or Token. Complete them in Lamps & Groups."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已保存的台灯缺少 IP 或 Token，请在「台灯与分组」中补全。"
           }
         }
       }

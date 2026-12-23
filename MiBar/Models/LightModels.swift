@@ -87,6 +87,28 @@ nonisolated struct LightModeOption: Identifiable, Codable, Sendable, Equatable {
     }
 }
 
+extension LightModeOption {
+    /// 官方模式对应的 SF Symbol 图标。
+    var icon: String {
+        switch title {
+        case String(localized: "阅读"):
+            return "book.fill"
+        case String(localized: "电脑"):
+            return "laptopcomputer"
+        case String(localized: "温馨"):
+            return "heart.fill"
+        case String(localized: "休闲"):
+            return "cup.and.saucer.fill"
+        case String(localized: "办公"):
+            return "briefcase.fill"
+        case String(localized: "娱乐"):
+            return "gamecontroller.fill"
+        default:
+            return "slider.horizontal.3"
+        }
+    }
+}
+
 /// 延时关灯相关 MIoT 属性位置（不同型号属性编号不同）。
 nonisolated struct LightDelayCapability: Codable, Sendable, Equatable {
     let enableSiid: Int

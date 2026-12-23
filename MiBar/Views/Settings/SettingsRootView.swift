@@ -17,6 +17,7 @@ struct SettingsRootView: View {
     @Bindable var thermometerStore: ThermometerStore
     @State private var router = SettingsRouter.shared
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -66,7 +67,7 @@ struct SettingsRootView: View {
                 .accessibilityAddTraits(.isSummaryElement)
             }
         }
-        .animation(.easeOut(duration: 0.18), value: bottomActivityText)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: bottomActivityText)
     }
 
     /// 设置窗口底部临时任务文案：分组命令 > 云扫码 > IP 自动发现。
@@ -175,6 +176,7 @@ private struct SettingsSidebarItem: View {
 
     @State private var isHovered = false
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         Button(action: action) {
@@ -206,7 +208,7 @@ private struct SettingsSidebarItem: View {
         }
         .buttonStyle(.plain)
         .onHover { hovering in
-            withAnimation(.easeOut(duration: 0.1)) {
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.1)) {
                 isHovered = hovering
             }
         }

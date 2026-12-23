@@ -101,6 +101,8 @@ extension View {
 struct CopyStatusPill: View {
     let text: String?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         Group {
             if let text {
@@ -118,7 +120,7 @@ struct CopyStatusPill: View {
                 .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
-        .animation(.easeOut(duration: 0.18), value: text)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: text)
         .accessibilityAddTraits(.isSummaryElement)
     }
 }
@@ -135,29 +137,6 @@ struct SettingsCardBackground: View {
             .fill(MiBarDesign.SettingsTheme.cardFill(colorScheme))
             .overlay {
                 shape.strokeBorder(MiBarDesign.SettingsTheme.border(colorScheme), lineWidth: 0.5)
-            }
-    }
-}
-
-/// 菜单栏弹窗统一卡片底：中性毛玻璃 + 细描边，对齐 macOS 27 系统面板。
-struct PanelCardBackground: View {
-    var cornerRadius: CGFloat = 16
-    var isHovered: Bool = false
-
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        shape
-            .fill(.ultraThinMaterial)
-            .overlay {
-                shape.fill(MiBarDesign.SettingsTheme.cardFill(colorScheme).opacity(isHovered ? 0.75 : 0.55))
-            }
-            .overlay {
-                shape.strokeBorder(
-                    isHovered ? Color.primary.opacity(0.16) : MiBarDesign.SettingsTheme.border(colorScheme),
-                    lineWidth: 0.75
-                )
             }
     }
 }
@@ -183,6 +162,7 @@ struct MiBarSegmentedPicker<Option: Hashable>: View {
 
     @Namespace private var thumbNamespace
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var trackColor: Color {
         colorScheme == .light ? Color.black.opacity(0.07) : Color.white.opacity(0.12)
@@ -202,7 +182,7 @@ struct MiBarSegmentedPicker<Option: Hashable>: View {
                 let isSelected = selection == option
                 Button {
                     guard isEnabled, !isSelected else { return }
-                    withAnimation(.easeOut(duration: 0.16)) {
+                    withAnimation(reduceMotion ? nil : .easeOut(duration: 0.16)) {
                         selection = option
                     }
                 } label: {

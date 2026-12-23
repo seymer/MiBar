@@ -20,7 +20,7 @@ set -euo pipefail
 
 PROJECT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 APP_NAME="MiBar"
-REPOSITORY="extrastu/MiBar"
+REPOSITORY="${GITHUB_REPOSITORY:-}"
 SKIP_NOTARIZE=false
 NOTARY_PROFILE="${NOTARY_PROFILE:-}"
 SKIP_TESTS=false
@@ -42,6 +42,17 @@ while [[ $# -gt 0 ]]; do
 done
 
 cd "${PROJECT_DIR}"
+
+if [[ -z "${REPOSITORY}" ]]; then
+    REMOTE_URL=$(git config --get remote.origin.url 2>/dev/null || true)
+    if [[ "${REMOTE_URL}" =~ github\.com[:/]([^/]+/[^/]+?)(\.git)?$ ]]; then
+        REPOSITORY="${BASH_REMATCH[1]}"
+    fi
+fi
+if [[ -z "${REPOSITORY}" ]]; then
+    echo "✖ 无法从 GITHUB_REPOSITORY 或 origin 远程地址推断 GitHub 仓库（owner/repo），请设置 GITHUB_REPOSITORY。" >&2
+    exit 1
+fi
 
 VERSION=$(grep -m1 'MARKETING_VERSION = ' MiBar.xcodeproj/project.pbxproj | sed -E 's/.*MARKETING_VERSION = ([^;]+);/\1/' | tr -d '[:space:]')
 BUILD_NUMBER=$(grep -m1 'CURRENT_PROJECT_VERSION = ' MiBar.xcodeproj/project.pbxproj | sed -E 's/.*CURRENT_PROJECT_VERSION = ([^;]+);/\1/' | tr -d '[:space:]')
@@ -94,7 +105,7 @@ if ! grep -Eq "^## \[${VERSION}\]" CHANGELOG.md; then
     echo "  请先将 [Unreleased] 冻结为 ${VERSION} 再发布。" >&2
     exit 1
 fi
-CHANGELOG_SECTION="$(extract_changelog_section "${VERSION}" CHANGELOG.md")"
+CHANGELOG_SECTION=$(extract_changelog_section "${VERSION}" CHANGELOG.md)
 if [[ -z "${CHANGELOG_SECTION}" ]]; then
     echo "✖ 未能从 CHANGELOG.md 提取版本 ${VERSION} 的发布说明。" >&2
     exit 1
@@ -133,6 +144,7 @@ fi
 
 # 4. 生成 Sparkle appcast（可选）
 APPCAST_READY=false
+APPCAST_PLANNED=false
 if [[ "${SKIP_APPCAST}" == false ]]; then
     SIGN_TOOL="${SPARKLE_SIGN_UPDATE:-$(command -v sign_update 2>/dev/null || true)}"
     if [[ -n "${SIGN_TOOL}" && -x "${SIGN_TOOL}" ]]; then
@@ -146,27 +158,55 @@ if [[ "${SKIP_APPCAST}" == false ]]; then
         )
         if [[ "${DRY_RUN}" == true ]]; then
             echo "[dry-run] ./scripts/generate-appcast.sh ${APPCAST_ARGS[*]}"
+            APPCAST_PLANNED=true
         else
             ./scripts/generate-appcast.sh "${APPCAST_ARGS[@]}"
+            if [[ ! -f "${APPCAST_FILE}" ]]; then
+                echo "✖ appcast 生成脚本未产出预期文件：${APPCAST_FILE}" >&2
+                exit 1
+            fi
+            APPCAST_READY=true
         fi
-        APPCAST_READY=true
     else
         echo "⚠ 未找到 Sparkle sign_update，跳过 appcast 生成（可设置 SPARKLE_SIGN_UPDATE 后手动运行 scripts/generate-appcast.sh）。"
     fi
 fi
 
 # 5. 创建 GitHub Release
-ASSETS=("${DMG_FILE}" "${DMG_FILE}.sha256" "${ZIP_FILE}" "${ZIP_FILE}.sha256")
-if [[ "${APPCAST_READY}" == true ]]; then
-    ASSETS+=("${APPCAST_FILE}")
+PLANNED_ASSETS=("${DMG_FILE}" "${DMG_FILE}.sha256" "${ZIP_FILE}" "${ZIP_FILE}.sha256")
+if [[ "${APPCAST_READY}" == true || "${APPCAST_PLANNED}" == true ]]; then
+    PLANNED_ASSETS+=("${APPCAST_FILE}")
 fi
-RELEASE_ARGS=(release create "${TAG}" "${ASSETS[@]}" --title "${APP_NAME} ${VERSION}" --target "$(git rev-parse HEAD)")
+ASSETS=()
+for asset in "${PLANNED_ASSETS[@]}"; do
+    if [[ -f "${asset}" ]]; then
+        ASSETS+=("${asset}")
+    elif [[ "${DRY_RUN}" == false ]]; then
+        echo "✖ 发布资产缺失：${asset}" >&2
+        exit 1
+    fi
+done
+if [[ "${DRY_RUN}" == true ]]; then
+    echo "[dry-run] 发布时将上传的资产：${PLANNED_ASSETS[*]}"
+    echo "[dry-run] 当前已存在可上传的资产：${ASSETS[*]:-（无）}"
+fi
+RELEASE_ARGS=(release create "${TAG}")
+if [[ ${#ASSETS[@]} -gt 0 ]]; then
+    RELEASE_ARGS+=("${ASSETS[@]}")
+fi
+RELEASE_ARGS+=(--title "${APP_NAME} ${VERSION}" --target "$(git rev-parse HEAD)")
 if [[ -n "${NOTES_FILE}" ]]; then
+    if [[ ! -f "${NOTES_FILE}" ]]; then
+        echo "✖ 指定的发布说明文件不存在：${NOTES_FILE}" >&2
+        exit 1
+    fi
     RELEASE_ARGS+=(--notes-file "${NOTES_FILE}")
+elif [[ "${DRY_RUN}" == true ]]; then
+    echo "[dry-run] 将使用 CHANGELOG.md 中的 ${VERSION} 章节生成 Release notes: ${RELEASE_NOTES_FILE}"
+    RELEASE_ARGS+=(--notes-file "${RELEASE_NOTES_FILE}")
 else
     mkdir -p "${PROJECT_DIR}/dist"
-    printf '%s
-' "${CHANGELOG_SECTION}" > "${RELEASE_NOTES_FILE}"
+    printf '%s\n' "${CHANGELOG_SECTION}" > "${RELEASE_NOTES_FILE}"
     echo "==> 使用 CHANGELOG.md 中的 ${VERSION} 章节作为 Release notes: ${RELEASE_NOTES_FILE}"
     RELEASE_ARGS+=(--notes-file "${RELEASE_NOTES_FILE}")
 fi
