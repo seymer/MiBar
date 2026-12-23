@@ -310,6 +310,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 
 - 版本号来自 `MiBar.xcodeproj` 的 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION`。
 - 一键发布（检查工作区与标签、跑测试、打包、生成 appcast、创建 GitHub Release）：`./scripts/release.sh`（支持 `--dry-run`、`--skip-notarize` 等）。
+- **无 Apple Developer 账号/无公证发布**：`./scripts/release-local.sh`（默认 ad-hoc 签名、跳过公证，自动在 Release notes 附加未公证首次打开说明；支持 `--identity`、`--dry-run`、`--skip-tests`、`--no-appcast`、`--notes-file`）。
 - 发布说明、CI 工作流、Sparkle 更新源（需正式 Developer ID）与 Homebrew Cask 模板见 [docs/RELEASE.md](docs/RELEASE.md)。
 
 ---
@@ -328,6 +329,7 @@ DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer xcodebuild \
 - **延时关灯快结束时没有收到通知？** 首次预约延时提醒时系统会请求通知权限，请在「系统设置 → 通知 → MiBar」中允许通知；剩余不足 1 分钟或已取消/提前关灯时不会发送提醒。
 - **使用统计和实际用电时长有偏差？** 统计基于后台约 5 秒一次的状态采样估算，仅记录 MiBar 运行期间且连续采样间隔不超过 15 秒的开灯时段，属于近似值，仅供参考。
 - **温湿度历史导出失败？** 导出使用系统保存面板，需要选择有写入权限的目录（如「下载」或「桌面」）；CSV 带 UTF-8 BOM，可直接用 Excel 打开。
+- **下载后提示「无法验证开发者」？** 无 Apple Developer 账号的版本未经过公证：请在「应用程序」中右键 MiBar → 打开，或执行 `xattr -dr com.apple.quarantine /Applications/MiBar.app`。
 - **问题反馈与支持**：欢迎在 [GitHub Issues](https://github.com/extrastu/MiBar/issues) 提交问题、型号适配请求或功能建议；更多配对与协议说明见 [官方主页](https://mibar.pages.dev/)。
 
 ---

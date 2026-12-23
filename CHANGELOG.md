@@ -11,6 +11,9 @@
 
 ## [2.1.0] - 2026-12-23
 
+### 📦 无公证发布脚本（2026-12-23）
+- 新增 `scripts/release-local.sh`：面向未购买 Apple Developer Program 的场景，保持 `scripts/release.sh` 不变；默认 ad-hoc 签名并跳过公证，仍校验工作区/远程同步/标签/CHANGELOG、运行核心测试、可选生成 appcast 并创建 GitHub Release，并在 Release notes 自动附加未公证版本首次打开说明。
+
 ### 🧪 测试与发布演练补齐（2026-12-23）
 - 抽出并测试纯逻辑策略：扫码登录轮询状态机（HTTP 状态/网络错误/重试等待上限）、MiIO 命令超时与重试控制流（传输错误重试一次、设备拒绝与取消不重试）、小组件命令来源/过期校验与重复命令只消费一次、延时关灯轮询结束/停止/继续决策；核心测试由 401 项扩至 435 项。
 - CI 新增 `package-dry-run` job：使用 ad-hoc 签名执行 `package.sh --skip-notarize`，覆盖归档、自底向上签名、entitlements 校验与 DMG 生成。

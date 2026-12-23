@@ -75,6 +75,29 @@ ALLOW_SWIFT_MACRO_SANDBOX_BYPASS=1 ./scripts/release.sh --skip-notarize
 4. 若检测到 Sparkle 的 `sign_update`（`PATH` 或 `SPARKLE_SIGN_UPDATE`），调用 `scripts/generate-appcast.sh` 生成/更新 `dist/appcast.xml`（保留已有版本条目并更新当前版本）；否则给出警告并跳过（`--no-appcast` 可显式关闭）。
 5. 通过 GitHub CLI `gh release create` 创建 Release，优先使用 `CHANGELOG.md` 对应版本章节作为 `--notes-file`（可用 `--notes-file` 覆盖），并上传 DMG、ZIP、`.sha256` 与 appcast（需先 `gh auth login`）。
 
+## 3.1 无公证发布（无 Apple Developer 账号）
+
+未购买 Apple Developer Program 时无法使用 Developer ID 证书与公证，可使用独立的 `scripts/release-local.sh`（不修改 `scripts/release.sh`）：
+
+```bash
+# 试运行
+./scripts/release-local.sh --dry-run
+
+# 正式发布：默认 ad-hoc 签名（--identity "-"），跳过公证
+./scripts/release-local.sh
+
+# 使用本地证书签名（可选）
+./scripts/release-local.sh --identity "MiBar Local Dev"
+```
+
+与 `scripts/release.sh` 的差异：
+
+- 固定向 `package.sh` 传入 `--skip-notarize --allow-swift-macro-sandbox-bypass`，默认 `--identity "-"`。
+- 生成 Release notes 时自动附加「未公证版本首次打开说明」（右键打开或 `xattr -dr com.apple.quarantine /Applications/MiBar.app`）。
+- 其余校验（工作区干净、已推送、标签不存在、CHANGELOG 章节、核心测试）、appcast 生成与 `gh release create` 流程与 `release.sh` 一致。
+
+> 未公证版本在其他 Mac 上首次打开会被 Gatekeeper 拦截，需要用户手动右键打开或移除 quarantine 属性；Homebrew Cask 与 Sparkle 静默自动更新仍建议在具备 Developer ID 后启用。
+
 ## 4. CI
 
 - `.github/workflows/ci.yml`：`main` 推送与 PR 时运行脚本语法检查、核心逻辑测试、`xcodebuild analyze` 与无签名 Debug 构建（设置了 `permissions: contents: read` 与并发取消）。
