@@ -989,6 +989,11 @@ struct CoreTests {
             "menu bar circle icon enlarged to match visual size"
         )
         check(MenuBarActiveColor.allCases.count == 4 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
+        check(ThermometerConfiguration().showInMenuBar == false, "thermometer menu bar summary defaults off")
+        check(
+            ThermometerConfiguration(devices: [], showInMenuBar: true).showInMenuBar,
+            "thermometer menu bar summary can be enabled"
+        )
 
         let bothReading = ThermometerReading(temperature: 24.5, humidity: 55, battery: 80)
         check(bothReading.menuBarSummary(format: .both) == "24.5°C 55%", "menu bar summary both")

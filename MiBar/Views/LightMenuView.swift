@@ -699,8 +699,8 @@ struct LightMenuView: View {
     // MARK: - Thermometer Card (temperature + humidity + battery + freshness)
 
     private var thermometerDevice: ThermometerDevice? {
-        thermometerStore.devices.filter(\.isValid).first(where: { $0.isPrimary })
-            ?? thermometerStore.devices.filter(\.isValid).first
+        let displayable = thermometerStore.devices.filter { $0.normalizedMAC.count == 12 }
+        return displayable.first(where: { $0.isPrimary }) ?? displayable.first
     }
 
     private var hasThermometerReading: Bool {

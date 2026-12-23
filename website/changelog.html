@@ -95,7 +95,7 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors" id="logoText">MiBar</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.2.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.2.1</span>
           </div>
           <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
         </div>
@@ -150,7 +150,7 @@
     <!-- Timeline Releases -->
     <div class="space-y-12 relative before:absolute before:inset-0 before:left-8 sm:before:left-1/2 before:w-0.5 before:bg-gradient-to-b before:from-amber-500/40 before:via-white/10 before:to-transparent">
       
-      <!-- Release v2.2.0 -->
+      <!-- Release v2.2.1 -->
       <article class="relative flex flex-col sm:flex-row items-start group">
         
         <!-- Center Icon Badge -->
@@ -162,8 +162,41 @@
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-amber-500/30 backdrop-blur-2xl shadow-xl hover:border-amber-400/50 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl font-bold text-white">v2.2.0</span>
+              <span class="text-xl font-bold text-white">v2.2.1</span>
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Latest</span>
+            </div>
+            <time class="text-xs text-slate-400 font-mono">2026-12-23</time>
+          </div>
+
+          <div class="space-y-6 text-sm text-slate-300">
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🌡️</span> 温湿度显示恢复可用并默认关闭
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">默认关闭、可随时开启</strong>：菜单栏温湿度摘要默认关闭，在「设置 → 菜单栏与外观」打开后立即生效，并同步重启 BLE 扫描。</li>
+                <li><strong class="text-white">功能保持可用</strong>：面板温湿度卡片、历史趋势与菜单栏摘要继续保留，不再视为冻结关闭；暂不新增功能，后续再评估是否独立拆分。</li>
+                <li><strong class="text-white">缓存读数兜底</strong>：设备 MAC 有效时，即使 BindKey 暂时缺失也会从历史缓存恢复最近一次读数用于展示。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </article>
+
+      <!-- Release v2.2.0 -->
+      <article class="relative flex flex-col sm:flex-row items-start group">
+        
+        <!-- Center Icon Badge -->
+        <div class="absolute left-8 sm:left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#090d16] border-2 border-slate-500 flex items-center justify-center text-slate-300 shadow-md z-10">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+        </div>
+
+        <!-- Release Content Card -->
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl font-bold text-white">v2.2.0</span>
             </div>
             <time class="text-xs text-slate-400 font-mono">2026-12-23</time>
           </div>

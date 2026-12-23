@@ -205,7 +205,7 @@ nonisolated struct ThermometerConfiguration: Codable, Sendable, Equatable {
 
     init(
         devices: [ThermometerDevice] = [],
-        showInMenuBar: Bool = true,
+        showInMenuBar: Bool = false,
         cycleInMenuBar: Bool = false
     ) {
         self.devices = devices
@@ -218,7 +218,7 @@ nonisolated struct ThermometerConfiguration: Codable, Sendable, Equatable {
         mac: String = "",
         bindKey: String = "",
         name: String = String(localized: "米家智能温湿度计 3 mini"),
-        showInMenuBar: Bool = true
+        showInMenuBar: Bool = false
     ) {
         self.showInMenuBar = showInMenuBar
         self.cycleInMenuBar = false

@@ -66,8 +66,9 @@ final class ThermometerStore {
     }
 
     /// 从历史缓存恢复各设备最近一次读数，避免重启后长时间空白显示“等待广播”。
+    /// 即使 BindKey 暂时缺失（例如钥匙串访问失败），只要 MAC 有效也恢复缓存读数用于展示。
     private func restoreCachedReadings() {
-        for device in configuration.devices where device.isValid {
+        for device in configuration.devices where device.normalizedMAC.count == 12 {
             restoreCachedReadingIfNeeded(for: device)
         }
     }

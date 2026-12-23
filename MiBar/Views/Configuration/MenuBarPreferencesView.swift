@@ -131,6 +131,9 @@ struct MenuBarPreferencesView: View {
                         updated.showInMenuBar = newValue
                         thermometerStore.configuration = updated
                         LocalConfigStore.saveThermometerConfig(updated)
+                        if newValue {
+                            thermometerStore.restartScanning()
+                        }
                     }
                 ))
                 .labelsHidden()

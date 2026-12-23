@@ -470,7 +470,7 @@ nonisolated enum LocalConfigStore {
             let devices = legacyThermometerDevices(from: legacy)
             let migrated = ThermometerConfiguration(
                 devices: devices,
-                showInMenuBar: legacy.showInMenuBar ?? true,
+                showInMenuBar: legacy.showInMenuBar ?? false,
                 cycleInMenuBar: legacy.cycleInMenuBar ?? false
             )
             let bindKeyPersisted = persistThermometerBindKeys(from: migrated)

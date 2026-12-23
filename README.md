@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://seymer.github.io/MiBar/"><img src="https://img.shields.io/badge/Website-seymer.github.io%2FMiBar-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%2026%2B-blue?style=flat-square&logo=apple" alt="Platform macOS 26+" />
-  <img src="https://img.shields.io/badge/Version-2.2.0-0A84FF?style=flat-square" alt="Version 2.2.0" />
+  <img src="https://img.shields.io/badge/Version-2.2.1-0A84FF?style=flat-square" alt="Version 2.2.1" />
   <img src="https://img.shields.io/badge/Swift-5%20language%20mode-orange?style=flat-square&logo=swift" alt="Swift 5 language mode" />
   <img src="https://img.shields.io/badge/Protocol-miIO%20%2F%20MIoT-green?style=flat-square" alt="Protocol miIO / MIoT" />
   <img src="https://img.shields.io/badge/License-MIT-purple?style=flat-square" alt="License MIT" />
@@ -21,7 +21,7 @@
 
 **MiBar** 是一款轻量、优雅的 macOS 菜单栏应用，专注**桌面照明**：让你直接在 Mac 菜单栏中调节米家台灯与显示器挂灯（内置 `xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1`）的开关、亮度、色温、模式与延时关灯，以**单灯**为主线；多灯与分组作为兼容能力（保存多盏台灯时显示切换条，多于 1 盏已配置台灯时显示分组入口），另有 BLE 米家温湿度计、桌面小组件与全局快捷键（默认 `⌥⌘L`）。其他 Wi‑Fi MIoT 灯具只提供通用适配（按 miot-spec.org 规格尝试开关/亮度/色温），不作为核心支持范围。
 
-> **产品方向（2026-12-23）**：灯具 App 收敛为单灯主线，多灯/分组保留兼容、不再新增功能；温湿度计模块冻结维护、不再扩展，后续评估拆分为独立产品（监测 + 阈值联动等）。详见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
+> **产品方向（2026-12-23）**：灯具 App 收敛为单灯主线，多灯/分组保留兼容、不再新增功能；温湿度计模块进入维护模式——现有功能保持可用，菜单栏摘要默认关闭（可在「设置 → 菜单栏与外观」开启后正常显示），暂不新增功能，后续评估拆分为独立产品（监测 + 阈值联动等）。详见 [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)。
 
 - 🌐 **官方主页**：[https://seymer.github.io/MiBar/](https://seymer.github.io/MiBar/)
 - 📦 **最新发布**：[GitHub Releases](https://github.com/seymer/MiBar/releases)
@@ -53,7 +53,7 @@
 - 🎨 **菜单栏状态**：
   - 开灯时按所选样式与配色显示图标（灯泡 / 圆环灯泡 / LED 灯泡 / 台灯 / 圆罩台灯，均为 SF Symbols，开灯使用 fill 变体；暖黄 / 琥珀 / 天蓝 / 薄荷）：灯泡 / LED 灯泡的底座随系统深浅色菜单栏自动适配，圆环灯泡外圈以同色半透明光晕呈现，台灯整体按配色着色；关灯时为同一符号的空心模板图标。
   - Dock 图标、关于弹窗与设置页图标直接复用当前选中的菜单栏图标样式，亮灭跟随当前台灯开关状态：开灯时在 0.65 秒内渐亮为橙色，关灯时渐灭为白色（遵循系统「减弱动态效果」）；Dock 图标保持固定深色圆角底。
-  - 可选在菜单栏图标右侧显示主温湿度计的实时摘要，支持「温湿度 / 温度 / 湿度」三种格式，状态变化实时刷新；也可选择在延时关灯开启时显示剩余分钟。
+  - 可选在菜单栏图标右侧显示主温湿度计的实时摘要（默认关闭，在「设置 → 菜单栏与外观」开启），支持「温湿度 / 温度 / 湿度」三种格式，状态变化实时刷新；也可选择在延时关灯开启时显示剩余分钟。
   - 应用深浅色、图标样式、开灯配色、摘要格式、延时倒计时与自动同步间隔均在「设置 → 菜单栏与外观」中设置。
   - 后台静默同步：默认每 5 秒轻量读取一次设备状态（可选 2/5/15 秒），通过物理按键或米家 App 开关灯后菜单栏图标与面板会自动更新；设备不可达时自动退避到 15/30 秒，不打断本地操作。打开面板时的刷新为静默模式，不会闪现忙碌态。
 - 🩺 **诊断、统计与导出**：
