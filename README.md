@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://seymer.github.io/MiBar/"><img src="https://img.shields.io/badge/Website-seymer.github.io%2FMiBar-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%2026%2B-blue?style=flat-square&logo=apple" alt="Platform macOS 26+" />
-  <img src="https://img.shields.io/badge/Version-2.1.0-0A84FF?style=flat-square" alt="Version 2.1.0" />
+  <img src="https://img.shields.io/badge/Version-2.2.0-0A84FF?style=flat-square" alt="Version 2.2.0" />
   <img src="https://img.shields.io/badge/Swift-5%20language%20mode-orange?style=flat-square&logo=swift" alt="Swift 5 language mode" />
   <img src="https://img.shields.io/badge/Protocol-miIO%20%2F%20MIoT-green?style=flat-square" alt="Protocol miIO / MIoT" />
   <img src="https://img.shields.io/badge/License-MIT-purple?style=flat-square" alt="License MIT" />
@@ -27,7 +27,7 @@
 - 📦 **最新发布**：[GitHub Releases](https://github.com/seymer/MiBar/releases)
 - 📋 **需求与路线图**：[docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
 - 🎨 **设计护栏**：[docs/DESIGN.md](docs/DESIGN.md)
-- 🔍 **综合审计**：[docs/AUDIT-2026-12-21.md](docs/AUDIT-2026-12-21.md)（最新一轮综合审计；历史见 [AUDIT-2026-12-20.md](docs/AUDIT-2026-12-20.md)）
+- 🔍 **综合审计**：[docs/AUDIT-2026-12-23.md](docs/AUDIT-2026-12-23.md)（最新一轮综合审计；历史见 [AUDIT-2026-12-21.md](docs/AUDIT-2026-12-21.md) 与 [AUDIT-2026-12-20.md](docs/AUDIT-2026-12-20.md)）
 
 无需每次打开手机 App 或使用物理旋钮，随时在桌面即可完成灯光调控。
 
@@ -51,7 +51,8 @@
   - **全局快捷键**：默认 `⌥⌘L` 一键开关当前台灯，可在「设置 → 快捷键」中录制自定义组合键（支持 F1–F20，Esc 取消，冲突时保留原快捷键并提示）。
   - **面板内快捷键**：`空格` 开关、`↑/↓` 调亮度（每次 5%）、`←/→` 调色温（每次 250K）、`1–7` 切换官方灯光模式、`⌘,` 打开设置窗口、`⌘R` 刷新、`⌘Q` 退出。
 - 🎨 **菜单栏状态**：
-  - 开灯时按所选样式与配色显示图标（灯泡 / 圆环灯泡 / LED 灯泡 / 台灯，均为 SF Symbols，开灯使用 fill 变体；暖黄 / 琥珀 / 天蓝 / 薄荷）：灯泡 / LED 灯泡的底座随系统深浅色菜单栏自动适配，圆环灯泡外圈以同色半透明光晕呈现，台灯整体按配色着色；关灯时为同一符号的空心模板图标。
+  - 开灯时按所选样式与配色显示图标（灯泡 / 圆环灯泡 / LED 灯泡 / 台灯 / 圆罩台灯，均为 SF Symbols，开灯使用 fill 变体；暖黄 / 琥珀 / 天蓝 / 薄荷）：灯泡 / LED 灯泡的底座随系统深浅色菜单栏自动适配，圆环灯泡外圈以同色半透明光晕呈现，台灯整体按配色着色；关灯时为同一符号的空心模板图标。
+  - Dock 图标、关于弹窗与设置页图标直接复用当前选中的菜单栏图标样式，亮灭跟随当前台灯开关状态：开灯时在 0.65 秒内渐亮为橙色，关灯时渐灭为白色（遵循系统「减弱动态效果」）；Dock 图标保持固定深色圆角底。
   - 可选在菜单栏图标右侧显示主温湿度计的实时摘要，支持「温湿度 / 温度 / 湿度」三种格式，状态变化实时刷新；也可选择在延时关灯开启时显示剩余分钟。
   - 应用深浅色、图标样式、开灯配色、摘要格式、延时倒计时与自动同步间隔均在「设置 → 菜单栏与外观」中设置。
   - 后台静默同步：默认每 5 秒轻量读取一次设备状态（可选 2/5/15 秒），通过物理按键或米家 App 开关灯后菜单栏图标与面板会自动更新；设备不可达时自动退避到 15/30 秒，不打断本地操作。打开面板时的刷新为静默模式，不会闪现忙碌态。

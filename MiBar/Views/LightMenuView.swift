@@ -44,7 +44,7 @@ struct LightMenuView: View {
         .fixedSize(horizontal: false, vertical: true)
         .overlay {
             if isShowingAbout {
-                AboutModal(onDismiss: { isShowingAbout = false })
+                AboutModal(onDismiss: { isShowingAbout = false }, manager: manager)
                     .transition(.opacity.combined(with: .scale(scale: 0.96)))
             }
         }

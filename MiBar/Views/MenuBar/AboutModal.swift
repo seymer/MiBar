@@ -4,9 +4,14 @@ import AppKit
 /// 关于 MiBar 弹窗视图
 struct AboutModal: View {
     let onDismiss: () -> Void
+    let manager: LampManager
 
     @State private var updateStore = UpdateStore.shared
     @State private var preferencesStore = MenuBarPreferencesStore.shared
+
+    private var isLampOn: Bool {
+        manager.selectedLamp?.isConfigured == true && manager.selectedLamp?.state.isOn == true
+    }
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -25,7 +30,7 @@ struct AboutModal: View {
             VStack(spacing: 16) {
                 // Header: App Icon + Name + Version
                 VStack(spacing: 8) {
-                    AdaptiveBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 56)
+                    PoweredBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 56, isLit: isLampOn)
                         .shadow(color: .black.opacity(0.18), radius: 6, y: 3)
 
                     VStack(spacing: 2) {

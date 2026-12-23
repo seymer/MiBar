@@ -7,12 +7,14 @@
 
 ---
 
-## [Unreleased]
+## [2.2.0] - 2026-12-23
 
 ### 🎨 应用图标复用菜单栏样式与明暗联动动画（2026-12-23）
-- 不再单独设计品牌 Logo：应用图标与关于弹窗 / 设置页图标直接使用「菜单栏与外观」当前选中的图标样式（灯泡 / 圆环灯泡 / LED 灯泡 / 台灯 / 圆罩台灯），切换样式即时生效（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`AdaptiveBrandAppIconView`）。
+- 不再单独设计品牌 Logo：应用图标与关于弹窗 / 设置页图标直接使用「菜单栏与外观」当前选中的图标样式（灯泡 / 圆环灯泡 / LED 灯泡 / 台灯 / 圆罩台灯），切换样式即时生效（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`PoweredBrandAppIconView`）。
 - 新增第 5 种菜单栏图标样式「圆罩台灯」（SF Symbol `lamp.table` / `lamp.table.fill`），同步中英文文案与核心测试。
-- 深色外观下灯为橙色亮起状态并带光晕，浅色外观下熄灭为白色；深色 → 浅色时灯渐渐熄灭变白，浅色 → 深色时慢慢亮起变橙。Dock 图标逐帧渲染 0.65s 过渡（尊重「减弱动态效果」），弹窗与设置页内图标通过 SwiftUI 动画同步过渡。
+- 亮灭跟随当前选中台灯的开关状态（未配置视为熄灭）：开灯时橙色亮起并带光晕，关灯时熄灭为白色；开关灯时平滑过渡（开灯渐亮变橙、关灯渐灭变白）。Dock 图标逐帧渲染 0.65s 过渡（尊重「减弱动态效果」），弹窗与设置页内图标通过 SwiftUI 动画同步过渡。
+- Dock 图标保持固定深色圆角底，深浅色系统下观感一致；品牌图标中圆环灯泡占比调大，与其他样式视觉等大。
+- 修复应用菜单的「设置…（⌘,）」打开 SwiftUI 空白设置场景而非自定义设置窗口的问题：用自定义命令替换默认 `.appSettings`，统一调用 `SettingsWindowController.show(tab: .general)`。
 - 重新生成 `AppIcon.appiconset` 与官网 `website/assets` 各尺寸静态图标（默认灯泡亮起样式），替换旧产品渲染图与小米「mi」标志。
 
 ### 🛡️ 全面审计修复（2026-12-23）

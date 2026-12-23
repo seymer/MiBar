@@ -1,7 +1,7 @@
 import CoreGraphics
 import Foundation
 
-/// 品牌 App 图标的共享设计参数：直接复用菜单栏图标样式，按明暗外观在「橙色亮起 / 白色熄灭」间过渡。
+/// 品牌 App 图标的共享设计参数：直接复用菜单栏图标样式，按当前台灯开关状态在「橙色亮起 / 白色熄灭」间过渡。
 nonisolated enum BrandIconDesign {
     struct RGB: Sendable {
         let r: CGFloat

@@ -13,6 +13,15 @@ struct MiBarApp: App {
         Settings {
             EmptyView()
         }
+        .commands {
+            // 替换 SwiftUI 默认的空白 Settings 场景菜单项，让应用菜单的「设置… ⌘,」打开自定义设置窗口。
+            CommandGroup(replacing: .appSettings) {
+                Button(String(localized: "设置…")) {
+                    SettingsWindowController.shared.show(tab: .general)
+                }
+                .keyboardShortcut(",", modifiers: .command)
+            }
+        }
     }
 }
 
@@ -93,7 +102,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
-        DistributedNotificationCenter.default().removeObserver(self)
         appIconAnimationTask?.cancel()
         appIconAnimationTask = nil
         if let keyEventMonitor {
@@ -156,34 +164,26 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private var isSystemDarkAppearance: Bool {
-        NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+    /// 当前选中的台灯是否处于开灯状态（未配置视为熄灭）。
+    private var isCurrentLampOn: Bool {
+        guard let store = currentStore else { return false }
+        return store.isConfigured && store.state.isOn
     }
 
-    /// 初始化 Dock 应用图标（使用当前选中的菜单栏图标样式），并监听系统深/浅色切换。
+    /// 初始化 Dock 应用图标（使用当前选中的菜单栏图标样式，亮灭跟随当前台灯开关状态）。
     private func setupAppIcon() {
         let style = menuBarPreferences.preferences.iconStyle
-        let lit: CGFloat = isSystemDarkAppearance ? 1 : 0
+        let lit: CGFloat = isCurrentLampOn ? 1 : 0
         currentAppIconStyle = style
         currentAppIconLit = lit
         targetAppIconLit = lit
         NSApp.applicationIconImage = AppIconRenderer.image(style: style, litFraction: lit, pixelSize: appIconPixelSize)
-        DistributedNotificationCenter.default().addObserver(
-            self,
-            selector: #selector(handleSystemAppearanceDidChange(_:)),
-            name: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
-            object: nil
-        )
     }
 
-    @objc private func handleSystemAppearanceDidChange(_ notification: Notification) {
-        refreshAppIcon(animated: true)
-    }
-
-    /// 同步 Dock 图标：样式切换立即生效；深/浅色切换时平滑过渡灯的亮灭（深色橙色亮起，浅色白色熄灭）。
+    /// 同步 Dock 图标：样式切换立即生效；开关灯时平滑过渡灯的亮灭（开灯橙色亮起，关灯白色熄灭）。
     private func refreshAppIcon(animated: Bool) {
         let style = menuBarPreferences.preferences.iconStyle
-        let target: CGFloat = isSystemDarkAppearance ? 1 : 0
+        let target: CGFloat = isCurrentLampOn ? 1 : 0
 
         if currentAppIconStyle != style {
             appIconAnimationTask?.cancel()

@@ -209,7 +209,7 @@ struct SettingsRootView: View {
         case .diagnostics:
             DiagnosticsSettingsView(manager: manager)
         case .about:
-            AboutSettingsView()
+            AboutSettingsView(manager: manager)
         }
     }
 }

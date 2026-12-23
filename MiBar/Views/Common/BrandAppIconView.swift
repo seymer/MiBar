@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// 品牌 App 图标视图：使用当前选中的菜单栏图标样式；深色模式亮起橙色，浅色模式熄灭为白色。
-/// 通过 `Animatable` 支持外观切换时的平滑渐亮 / 渐灭过渡。
+/// 品牌 App 图标视图：使用当前选中的菜单栏图标样式；开灯亮起橙色，关灯熄灭为白色。
+/// 通过 `Animatable` 支持开关灯时的平滑渐亮 / 渐灭过渡。
 struct BrandAppIconView: View, Animatable {
     let style: MenuBarIconStyle
     let size: CGFloat
@@ -57,20 +57,20 @@ struct BrandAppIconView: View, Animatable {
     }
 }
 
-/// 跟随界面明暗外观自动在橙色亮起与白色熄灭之间过渡的品牌图标。
-struct AdaptiveBrandAppIconView: View {
+/// 跟随当前台灯开关状态在橙色亮起与白色熄灭之间平滑过渡的品牌图标。
+struct PoweredBrandAppIconView: View {
     let style: MenuBarIconStyle
     let size: CGFloat
-    @Environment(\.colorScheme) private var colorScheme
+    let isLit: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         BrandAppIconView(
             style: style,
             size: size,
-            litFraction: colorScheme == .dark ? 1 : 0
+            litFraction: isLit ? 1 : 0
         )
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.65), value: colorScheme)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.65), value: isLit)
     }
 }
 

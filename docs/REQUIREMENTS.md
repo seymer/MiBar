@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.25（2026-12-23，文档修订版本；产品版本 2.1.0）
+> 文档版本：v1.27（2026-12-23，文档修订版本；产品版本 2.2.0）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块冻结）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -101,7 +101,7 @@
 | 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；参考 `MiBar 设置 · macOS 原生风格重设计.html`，采用 macOS 系统语义配色（系统窗口底色、半透明侧边栏、中性卡片与行分割线）、210pt 侧边栏、系统 SF Symbol 图标、蓝色圆角方块选中态与分组标题外置的分组列表；标题栏透明，默认 980×720 |
 | 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页负责语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）；「菜单栏与外观」页按「应用外观 / 菜单栏显示 / 同步与偏好」三卡组织，应用外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效）与自动同步间隔分别归入对应卡片 |
 | 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`AboutModal` |
-| 应用图标复用菜单栏样式与明暗动画 | ✅ | 不再单独设计 Logo：Dock 图标、关于弹窗与设置页图标直接使用当前菜单栏图标样式（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`AdaptiveBrandAppIconView`），切换样式即时生效；深色橙色亮起、浅色白色熄灭，外观切换时 0.65s 平滑渐亮/渐灭（Dock 逐帧渲染并尊重 Reduce Motion）；静态 `AppIcon.appiconset` 与官网 `website/assets` 重新生成为默认灯泡亮起样式 |
+| 应用图标复用菜单栏样式与开关灯动画 | ✅ | 不再单独设计 Logo：Dock 图标、关于弹窗与设置页图标直接使用当前菜单栏图标样式（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`PoweredBrandAppIconView`），切换样式即时生效；亮灭跟随当前选中台灯开关状态（未配置视为熄灭），开灯橙色亮起、关灯白色熄灭，开关灯时 0.65s 平滑渐亮/渐灭（Dock 逐帧渲染并尊重 Reduce Motion）；Dock 图标固定深色圆角底；静态 `AppIcon.appiconset` 与官网 `website/assets` 重新生成为默认灯泡亮起样式 |
 | 扫码登录页误导性转圈修复 | ✅ | commit `5f4e89f` |
 | 后台请求单飞/去重 | ✅ | `MiIOClient.getState/getDelayState` 同型号并发读取合并为一次请求 |
 | `LightProfile` 能力扩展接口 | ✅ | 已预留 `gradientTime`、`powerOnState`、`focusMode`、`actions`、`vendor`（lamp22）、`legacy`（lamp1 旧版 Yeelight 协议），均已接入读写与 UI |
@@ -114,7 +114,7 @@
 | 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（437 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（含打包演练 job） |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
-| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（658 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
+| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（661 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
 | 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
 | 自动更新 / Homebrew Cask | ✅ 轻量检查 / 模板就绪 | 关于弹窗手动检查 GitHub Releases（`UpdateChecker` + `UpdateStore`，无自动下载）；`scripts/release.sh`、`scripts/generate-appcast.sh`、`packaging/homebrew/mibar.rb`、`.github/workflows/release.yml`、`docs/RELEASE.md`；Sparkle 自动更新与公证仍需正式 Developer ID |
 
@@ -260,7 +260,7 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 1. **延时关灯增强**：设置延时 > 1 分钟时预约本地通知（结束前 1 分钟提醒），取消/提前关灯时撤销；可选在菜单栏显示剩余分钟。
 2. **右键菜单**：开关、模式子菜单、亮度快捷档（25/50/75/100%）、延时 15/30/60 分钟与取消、刷新；当前状态打勾。
 3. **诊断面板**：内存环形缓冲记录最近 N 条 miIO 请求（方法、siid/piid、耗时、错误码，自动脱敏 Token）；一键复制诊断信息。
-4. **菜单栏图标定制**：图标样式（灯泡/圆环灯泡/LED 灯泡/台灯，SF Symbols，开灯 fill）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
+4. **菜单栏图标定制**：图标样式（灯泡/圆环灯泡/LED 灯泡/台灯/圆罩台灯，SF Symbols，开灯 fill）、开灯配色、温湿度摘要格式（温度/湿度/温湿度）。
 5. **统计与导出**：本地记录每日开灯时长/常用模式（基于 5 秒同步采样，注明为近似统计）；温湿度历史导出 CSV/JSON。
 
 ### P5 工程与长期（✅ 已完成，M5）
@@ -376,3 +376,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-23 | v1.23 | 全面审计修复：工程 objectVersion 110→77 恢复 CI；扫码长轮询超时立即结束并补循环测试；钥匙串迁移/写入失败清理旧明文并显示警告；仓库链接统一为 seymer/MiBar；更新 Homebrew Cask；多灯切换边界与废弃右键菜单清理；本地化补齐英文（658 键，0 缺失）；云端 body 日志降为 debug；核心测试 437 项 |
 | 2026-12-23 | v1.24 | 官网迁移至 GitHub Pages：新增 `pages.yml` 自动部署 `website/`，官网地址改为 `https://seymer.github.io/MiBar/` 并同步 README、应用内链接、Cask 主页与站点元数据 |
 | 2026-12-23 | v1.25 | 应用图标复用菜单栏图标样式（切哪个用哪个），Dock / 关于弹窗 / 设置页图标随深浅色在橙色亮起与白色熄灭间 0.65s 平滑过渡；新增第 5 种菜单栏图标样式「圆罩台灯」（`lamp.table`）；重新生成 AppIcon 与官网静态图标，替换旧产品图与小米「mi」标志 |
+| 2026-12-23 | v1.26 | 应用图标亮灭改为跟随当前选中台灯的开关状态（开灯渐亮为橙、关灯渐灭为白，含关于弹窗与设置页图标）；Dock 图标保持固定深色圆角底，不随系统深浅色切换 |
+| 2026-12-23 | v1.27 | 2.2.0 版本收口：版本号升至 2.2.0(5)，冻结 CHANGELOG，同步 README / 官网版本、图标样式说明与更新日志，补齐 2 条钥匙串失败提示英文并清理空本地化键（661 键 0 缺失） |

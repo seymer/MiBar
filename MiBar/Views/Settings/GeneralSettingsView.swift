@@ -207,8 +207,13 @@ struct DiagnosticsSettingsView: View {
 
 /// 关于设置页：版本信息、更新检查与链接。
 struct AboutSettingsView: View {
+    let manager: LampManager
     @State private var updateStore = UpdateStore.shared
     @State private var preferencesStore = MenuBarPreferencesStore.shared
+
+    private var isLampOn: Bool {
+        manager.selectedLamp?.isConfigured == true && manager.selectedLamp?.state.isOn == true
+    }
 
     private var appVersion: String {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.0.0"
@@ -222,7 +227,7 @@ struct AboutSettingsView: View {
 
             SettingsCard(title: String(localized: "MiBar"), icon: "info.circle", accent: MiBarDesign.Palette.info) {
                 HStack(spacing: 16) {
-                    AdaptiveBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 64)
+                    PoweredBrandAppIconView(style: preferencesStore.preferences.iconStyle, size: 64, isLit: isLampOn)
                     VStack(alignment: .leading, spacing: 4) {
                         Text("MiBar")
                             .scaledFont(size: 18, weight: .bold)

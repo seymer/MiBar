@@ -1,9 +1,6 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
-    "" : {
-
-    },
     " · 关" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -4116,7 +4113,20 @@
       }
     },
     "导入失败：无法将 Token 保存到系统钥匙串" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Import failed: couldn’t save the token to the system keychain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "导入失败：无法将 Token 保存到系统钥匙串"
+          }
+        }
+      }
     },
     "导出 CSV…" : {
       "localizations" : {
@@ -7608,7 +7618,20 @@
       }
     },
     "添加失败：无法将 Token 保存到系统钥匙串" : {
-
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Add failed: couldn’t save the token to the system keychain"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "添加失败：无法将 Token 保存到系统钥匙串"
+          }
+        }
+      }
     },
     "添加并连接" : {
       "localizations" : {

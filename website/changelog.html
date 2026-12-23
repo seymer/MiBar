@@ -95,7 +95,7 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors" id="logoText">MiBar</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.1.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.2.0</span>
           </div>
           <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
         </div>
@@ -150,7 +150,7 @@
     <!-- Timeline Releases -->
     <div class="space-y-12 relative before:absolute before:inset-0 before:left-8 sm:before:left-1/2 before:w-0.5 before:bg-gradient-to-b before:from-amber-500/40 before:via-white/10 before:to-transparent">
       
-      <!-- Release v2.1.0 -->
+      <!-- Release v2.2.0 -->
       <article class="relative flex flex-col sm:flex-row items-start group">
         
         <!-- Center Icon Badge -->
@@ -162,8 +162,56 @@
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-amber-500/30 backdrop-blur-2xl shadow-xl hover:border-amber-400/50 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl font-bold text-white">v2.1.0</span>
+              <span class="text-xl font-bold text-white">v2.2.0</span>
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Latest</span>
+            </div>
+            <time class="text-xs text-slate-400 font-mono">2026-12-23</time>
+          </div>
+
+          <div class="space-y-6 text-sm text-slate-300">
+
+            <!-- Section 1 -->
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🎨</span> 应用图标复用菜单栏样式与开关灯动画
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">切哪个用哪个</strong>：Dock 图标、关于弹窗与设置页图标直接使用当前菜单栏图标样式，新增第 5 种「圆罩台灯」（<code>lamp.table</code>）。</li>
+                <li><strong class="text-white">随台灯开关亮灭</strong>：开灯时 0.65 秒渐亮为橙色，关灯时渐灭为白色；Dock 图标逐帧过渡并尊重「减弱动态效果」，固定深色圆角底。</li>
+                <li><strong class="text-white">全新静态图标</strong>：重新生成 AppIcon 与官网图标，替换旧产品渲染图与小米「mi」标志；圆环灯泡视觉大小已调匀。</li>
+              </ul>
+            </div>
+
+            <!-- Section 2 -->
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🛡️</span> 全面审计修复与体验完善
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">工程与 CI 恢复</strong>：工程格式兼容 Xcode 26.6 / GitHub Actions，恢复 CI 与 Release Check 构建。</li>
+                <li><strong class="text-white">安全与逻辑修复</strong>：扫码长轮询超时立即结束；钥匙串迁移/写入失败清理旧明文并明确提示，不再静默成功。</li>
+                <li><strong class="text-white">设置入口修复</strong>：应用菜单「设置…（⌘,）」现在正确打开自定义设置窗口；官网迁移至 GitHub Pages，米家显示器挂灯 1S 列为正式支持型号。</li>
+              </ul>
+            </div>
+
+          </div>
+        </div>
+
+      </article>
+
+      <!-- Release v2.1.0 -->
+      <article class="relative flex flex-col sm:flex-row items-start group">
+        
+        <!-- Center Icon Badge -->
+        <div class="absolute left-8 sm:left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#090d16] border-2 border-slate-500 flex items-center justify-center text-slate-300 shadow-md z-10">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+        </div>
+
+        <!-- Release Content Card -->
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl font-bold text-white">v2.1.0</span>
             </div>
             <time class="text-xs text-slate-400 font-mono">2026-12-23</time>
           </div>
