@@ -988,7 +988,7 @@ struct CoreTests {
                 && MenuBarIconStyle.tableLamp.symbolPointSize == 13,
             "menu bar circle icon enlarged to match visual size"
         )
-        check(MenuBarActiveColor.allCases.count == 4 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
+        check(MenuBarActiveColor.allCases.count == 7 && ThermometerMenuBarFormat.allCases.count == 3, "menu bar option counts")
         check(ThermometerConfiguration().showInMenuBar == false, "thermometer menu bar summary defaults off")
         check(
             ThermometerConfiguration(devices: [], showInMenuBar: true).showInMenuBar,

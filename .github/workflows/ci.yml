@@ -3,6 +3,11 @@ name: CI
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'docs/**'
+      - 'website/**'
+      - 'packaging/**'
+      - '**.md'
   pull_request:
 
 permissions:
@@ -10,12 +15,14 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # main 分支只保留一个执行实例，避免排队中的 CI 被后续提交取消；PR 仍取消旧提交。
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build-and-test:
     # Project targets macOS 26.0 (Tahoe). Use macos-26 to match deployment target/SDK.
     runs-on: macos-26
+    timeout-minutes: 45
     steps:
       - name: Checkout
         # actions/checkout v4.2.2
@@ -50,15 +57,6 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             build
 
-  package-dry-run:
-    runs-on: macos-26
-    steps:
-      - name: Checkout
-        # actions/checkout v4.2.2
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
-
-      - name: Show Xcode version
-        run: xcodebuild -version
-
       - name: Package dry-run (ad-hoc signing, no notarization)
+        # 与 build-and-test 合并为单 job，避免一次 push 并发申请两台稀缺的 macOS runner。
         run: ./scripts/package.sh --skip-notarize --format dmg --identity "-" --allow-swift-macro-sandbox-bypass --output dist

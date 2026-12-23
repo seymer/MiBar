@@ -78,10 +78,13 @@ final class ThermometerStore {
         let mac = device.normalizedMAC
         guard readings[mac] == nil, let cached = historyStore.latestReading(for: mac) else { return }
         readings[mac] = cached
-        if primaryDevice?.normalizedMAC == mac || reading == nil {
-            reading = cached
-        }
+        refreshPrimaryReading()
         Self.logger.info("💾 [ThermometerStore] 已恢复缓存读数 [MAC: \(mac, privacy: .public)]: \(cached.temperatureString), \(cached.humidityString), 更新时间=\(cached.timestamp, privacy: .public)")
+    }
+
+    /// 始终用主设备对应的读数刷新兼容标量，避免副机数据覆盖主设备展示。
+    private func refreshPrimaryReading() {
+        reading = primaryDevice.flatMap { readings[$0.normalizedMAC] }
     }
 
     /// 启动温湿度计蓝牙监听与状态监听。
@@ -98,9 +101,7 @@ final class ThermometerStore {
                 let merged = (current ?? ThermometerReading()).merged(with: newReading)
                 self.readings[mac] = merged
                 self.sessionLiveMACs.insert(mac)
-                if self.configuration.primaryDevice?.normalizedMAC == mac || self.reading == nil {
-                    self.reading = merged
-                }
+                self.refreshPrimaryReading()
                 self.updateStatusText()
                 self.historyStore.record(reading: merged, for: mac)
                 self.historyRevision += 1
@@ -337,8 +338,14 @@ final class ThermometerStore {
             updatedDevices[idx].mac = cleanMAC
             updatedDevices[idx].bindKey = cleanKey
             updatedDevices[idx].modelType = draftModelType
-            if editingID != cleanMAC, let existingReading = readings.removeValue(forKey: editingID) {
-                readings[cleanMAC] = existingReading
+            if editingID != cleanMAC {
+                LocalConfigStore.deleteThermometerBindKey(for: editingID)
+                if let existingReading = readings.removeValue(forKey: editingID) {
+                    readings[cleanMAC] = existingReading
+                }
+            }
+            if cleanKey.isEmpty {
+                LocalConfigStore.deleteThermometerBindKey(for: cleanMAC)
             }
         } else {
             let existingIdx = updatedDevices.firstIndex(where: { $0.normalizedMAC == cleanMAC })
@@ -365,6 +372,7 @@ final class ThermometerStore {
             isEditingConfiguration = false
             editingDeviceID = nil
         }
+        refreshPrimaryReading()
         updateStatusText()
 
         Self.logger.info("💾 [ThermometerStore] 已保存温湿度计: MAC=\(cleanMAC, privacy: .public), 当前设备总数=\(self.configuration.devices.count), 密钥落盘=\(persisted, privacy: .public)")

@@ -1,6 +1,118 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "刷新当前台灯" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Refresh Current Lamp"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "刷新当前台灯"
+          }
+        }
+      }
+    },
+    "MiBar 已在运行" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiBar is already running"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MiBar 已在运行"
+          }
+        }
+      }
+    },
+    "请使用菜单栏中的现有实例；如果它是旧版本，请先退出后再打开新版本。" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the existing instance in the menu bar. If it is an older version, quit it before opening the new version."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请使用菜单栏中的现有实例；如果它是旧版本，请先退出后再打开新版本。"
+          }
+        }
+      }
+    },
+    "好" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "OK"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "好"
+          }
+        }
+      }
+    },
+    "珊瑚" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coral"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "珊瑚"
+          }
+        }
+      }
+    },
+    "紫罗兰" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Violet"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紫罗兰"
+          }
+        }
+      }
+    },
+    "樱花" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pink"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "樱花"
+          }
+        }
+      }
+    },
     " · 关" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -2159,18 +2271,18 @@
         }
       }
     },
-    "修改名称、IP 与 Token；Token 仅保存在本机钥匙串" : {
+    "修改名称、IP 与 Token；Token 仅保存在本机应用存储" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Change name, IP, and token; the token is stored only in the local Keychain"
+            "value" : "Change name, IP, and token; the token is stored only in local app storage"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "修改名称、IP 与 Token；Token 仅保存在本机钥匙串"
+            "value" : "修改名称、IP 与 Token；Token 仅保存在本机应用存储"
           }
         }
       }
@@ -4112,18 +4224,18 @@
         }
       }
     },
-    "导入失败：无法将 Token 保存到系统钥匙串" : {
+    "导入失败：无法保存 Token" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Import failed: couldn’t save the token to the system keychain"
+            "value" : "Import failed: couldn’t save the token"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "导入失败：无法将 Token 保存到系统钥匙串"
+            "value" : "导入失败：无法保存 Token"
           }
         }
       }
@@ -6187,18 +6299,18 @@
         }
       }
     },
-    "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。" : {
+    "无法将密钥保存到本机存储，重启后需要重新配置。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Could not save the secret to Keychain. You may need to reconfigure after restart; check Keychain permissions."
+            "value" : "Could not save the secret to local storage. You may need to reconfigure after restart."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法将密钥写入系统钥匙串，重启后需要重新配置；请检查钥匙串权限。"
+            "value" : "无法将密钥保存到本机存储，重启后需要重新配置。"
           }
         }
       }
@@ -6283,18 +6395,18 @@
         }
       }
     },
-    "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。" : {
+    "旧版本机密钥迁移失败，当前会话仍可使用；请重启应用重试。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Legacy secret migration failed. The current session can still be used; check Keychain access and restart the app to retry."
+            "value" : "Legacy secret migration failed. The current session can still be used; restart the app to retry."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "旧版密钥迁移失败，当前会话仍可使用；请检查系统钥匙串后重启应用重试。"
+            "value" : "旧版本机密钥迁移失败，当前会话仍可使用；请重启应用重试。"
           }
         }
       }
@@ -7617,18 +7729,18 @@
         }
       }
     },
-    "添加失败：无法将 Token 保存到系统钥匙串" : {
+    "添加失败：无法保存 Token" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add failed: couldn’t save the token to the system keychain"
+            "value" : "Add failed: couldn’t save the token"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "添加失败：无法将 Token 保存到系统钥匙串"
+            "value" : "添加失败：无法保存 Token"
           }
         }
       }
@@ -9469,18 +9581,18 @@
         }
       }
     },
-    "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。" : {
+    "设备 Token 保存在本机应用沙盒存储，不参与 iCloud 偏好同步、不写入日志与诊断报告。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Device tokens are stored only in the macOS Keychain; they are not synced via iCloud and never written to logs or diagnostics."
+            "value" : "Device tokens are stored in local app sandbox storage; they are not synced via iCloud and never written to logs or diagnostics."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。"
+            "value" : "设备 Token 保存在本机应用沙盒存储，不参与 iCloud 偏好同步、不写入日志与诊断报告。"
           }
         }
       }
@@ -9662,7 +9774,6 @@
       }
     },
     "设置…" : {
-      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9726,18 +9837,18 @@
         }
       }
     },
-    "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。" : {
+    "该台灯 Token 会从本机应用存储删除，分组内成员会同步更新。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "This lamp's token will be removed from Keychain and group membership will update."
+            "value" : "This lamp's token will be removed from local app storage and group membership will update."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。"
+            "value" : "该台灯 Token 会从本机应用存储删除，分组内成员会同步更新。"
           }
         }
       }
@@ -10433,18 +10544,18 @@
         }
       }
     },
-    "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。" : {
+    "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在本机应用存储。" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add lamps by scanning with Mi Home or entering IP + token manually; each lamp’s token is stored separately in the Keychain."
+            "value" : "Add lamps by scanning with Mi Home or entering IP + token manually; each lamp’s token is stored separately in local app storage."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。"
+            "value" : "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在本机应用存储。"
           }
         }
       }

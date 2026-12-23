@@ -90,6 +90,16 @@ struct LightMenuView: View {
             }
             .buttonStyle(MiBarPrimaryButtonStyle())
             .padding(.top, 4)
+
+            HStack(spacing: 8) {
+                footerButton(title: String(localized: "设置"), icon: "gearshape") {
+                    SettingsWindowController.shared.show(tab: .general)
+                }
+                footerButton(title: String(localized: "退出"), icon: "power") {
+                    NSApp.terminate(nil)
+                }
+            }
+            .padding(.top, 4)
         }
         .padding(.horizontal, 2)
         .padding(.vertical, 16)
@@ -828,8 +838,10 @@ private struct LampPowerToggle: View {
     @State private var hasAppeared = false
 
     var body: some View {
-        Toggle("", isOn: $isOn)
-            .labelsHidden()
+        Toggle(isOn: $isOn) {
+            EmptyView()
+        }
+        .labelsHidden()
             .toggleStyle(.switch)
             .controlSize(.small)
             .tint(.orange)

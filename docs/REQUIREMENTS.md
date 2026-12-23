@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.29（2026-12-23，文档修订版本；产品版本 2.2.1）
+> 文档版本：v1.30（2026-12-23，文档修订版本；产品版本 2.2.1）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块维护模式，功能保留但默认关闭）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -14,7 +14,7 @@
 - **核心约束（长期遵守）**：
   1. **本地优先**：台灯控制只走局域网 miIO（UDP 54321），不提供云端控制回退，避免账号风控与隐私暴露；云端仅用于扫码登录阶段获取设备列表与温湿度计 BeaconKey。
   2. **多台灯与分组（M6 起支持，2026-12-23 起降为兼容能力）**：保留多台台灯与分组的数据兼容与控制能力，但产品主线和主面板按单灯体验优先；保存多于 1 盏台灯时呈现切换条，多于 1 盏已配置台灯时呈现分组入口，不再新增多灯功能。
-  3. **Token 安全**：设备 Token 只存 macOS 钥匙串，不写日志、不参与偏好同步。
+  3. **Token 安全**：设备 Token / BindKey 只存应用沙盒本地 UserDefaults（不参与偏好同步、不写日志）；不访问系统钥匙串，避免无公证 ad-hoc 签名反复弹密码。
   4. **UI 信息架构（2026-12-20 调整）**：主面板保持轻量、聚焦高频快捷控制，不再锁死 360pt；复杂设置、多灯/分组管理、诊断与统计等迁移到独立设置窗口；允许自适应弹窗定位与必要的结构重构，不再为了「克制」把所有功能塞进同一个弹窗。
   5. **型号能力数据化**：新型号/新属性通过 `LightProfile` 能力描述扩展，可选属性读取失败不能影响基础控制。
 
@@ -31,7 +31,7 @@
 | 扫码同时获取温湿度计 BeaconKey | ✅ | `CloudImportStore`（回调写入 `ThermometerStore`） |
 | 先选择「扫码登录 / 手动 IP+Token」再进入对应页面 | ✅ | `LampsSettingsView`、`CloudImportView` |
 | 手动添加 IP + Token | ✅ | `LampsSettingsView`（`LampEditorView`）、`LampManager.addLamp`、`LightStore.saveConfiguration` |
-| 多台灯管理（添加 / 切换当前台灯 / 重命名 / 删除） | ✅ | `LampManager`、`LampCollection`（`LampCollectionModels.swift`）、每灯 Token 独立存 Keychain（`device-token.<uuid>`）；旧版单灯配置首次启动自动迁移为默认台灯并加入「全部台灯」分组 |
+| 多台灯管理（添加 / 切换当前台灯 / 重命名 / 删除） | ✅ | `LampManager`、`LampCollection`（`LampCollectionModels.swift`）、每灯 Token 独立存应用沙盒（`localSecret.device-token.<uuid>`）；旧版单灯配置首次启动自动迁移为默认台灯并加入「全部台灯」分组 |
 | 分组控制（增删改 / 台灯分配 / 按组执行命令） | ✅ | `LampGroup`、`LampGroupCommandPlanner`、`LampGroupExecutionSummary`、`LampManager.applyGroupCommand`：按各灯 `LightProfile` 裁剪色温范围/模式/延时能力，并发下发并汇总成功/失败/跳过；主面板分组快捷条与设置窗口均可触发 |
 | 通过 `miIO.info` 自动识别型号 | ✅ | `LightStore.detectModelIfNeeded` |
 | 内置完整能力：`xiaomi.light.lamp38`、`yeelink.light.lamp22`、`yeelink.light.lamp1` | ✅ | `LightHardwareModel.supportedIdentifiers`；其余灯具走动态规格适配；`lamp1` 走旧版 Yeelight 本地协议 |
@@ -74,7 +74,7 @@
 | 菜单栏显示主温湿度摘要（可开关，默认关闭） | ✅ | `ThermometerStore.configuration.showInMenuBar`（默认 `false`，开启后立即生效并重启 BLE 扫描）、`AppDelegate.updateStatusButton` |
 | 菜单栏双色灯泡图标（开灯自适应深浅色） | ✅ | `AppDelegate.activeBulbImage`；关灯为 template 空心灯泡 |
 | 菜单栏多灯体验 | ✅ | 右键打开主面板后通过顶部灯名分段条切换当前台灯、通过设备卡与分组快捷条控制；菜单栏图标反映当前台灯；小组件快照含 `otherOnCount`（另有 N 盏台灯开启提示） |
-| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk` / 圆罩台灯 `lamp.table`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
+| 菜单栏图标样式/颜色/摘要格式定制 | ✅ | `MenuBarPreferences` / `MenuBarPreferencesStore`：图标样式（灯泡 `lightbulb` / 圆环灯泡 `lightbulb.circle` / LED 灯泡 `lightbulb.led` / 台灯 `lamp.desk` / 圆罩台灯 `lamp.table`，SF Symbols，开灯用 `.fill` 变体；圆环外圈为约 45% 透明度的同色光晕、放大到 19pt；设置页以图形选择器呈现）、开灯配色（暖黄/琥珀/天蓝/薄荷/珊瑚/紫罗兰/樱花）、温湿度摘要格式（温湿度/温度/湿度）、延时倒计时开关；设置窗口「菜单栏与外观」页配置；旧样式 `bar`/`dot` 解码回退为灯泡 |
 | 延时结束前通知 / 菜单栏倒计时 | ✅ | `LightNotificationCenter` 预约结束前 1 分钟本地通知（按需请求通知权限，前台也展示横幅）；菜单栏可选显示延时剩余分钟（`showDelayCountdown`） |
 | 用灯统计与数据导出 | ✅ | `LightUsageTracker`/`LightUsageStore` 基于约 5 秒后台同步采样估算每日开灯时长与模式时长（保留 90 天，注明近似统计）；`UsageStatisticsView` 展示近 7 天；`ThermometerHistoryExporter` 支持温湿度历史导出 CSV（UTF-8 BOM）/ JSON（系统保存面板，沙盒用户选择文件读写权限） |
 
@@ -111,10 +111,10 @@
 | 审计修复：7 模式网格尾行 | ✅ | `LightMenuView` 场景区四列等宽 LazyVGrid（`FlatModeTile`），不新增无意义模式 |
 | 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，并按 revision 预缓存全部 range × metric 组合、保留全量采样点（不降采样）；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
 | 审计修复：设置窗口动态字体 | ✅ | `scaledFont(size:weight:design:)` 基于 `@ScaledMetric`，设置页适配系统文字大小；主面板与 widget 维持固定紧凑排版 |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（439 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（含打包演练 job） |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（439 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（单 job 内含打包演练步骤，路径忽略文档/官网/Cask 改动） |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
-| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（661 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
+| 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（668 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
 | 偏好设置跨设备同步（不含 Token） | ✅（需 iCloud 登录） | `PreferencesSyncService` / `PreferencesSyncStore`：`NSUbiquitousKeyValueStore` 仅同步白名单键 `sync.menuBarPreferences.v1` 与 `sync.hotKeyShortcut.v1`，last-writer-wins；未登录 iCloud 时自动显示不可用；「菜单栏与外观」页开关与状态。Token / IP / BindKey 永不参与同步 |
 | 自动更新 / Homebrew Cask | ✅ 轻量检查 / 模板就绪 | 关于弹窗手动检查 GitHub Releases（`UpdateChecker` + `UpdateStore`，无自动下载）；`scripts/release.sh`、`scripts/generate-appcast.sh`、`packaging/homebrew/mibar.rb`、`.github/workflows/release.yml`、`docs/RELEASE.md`；Sparkle 自动更新与公证仍需正式 Developer ID |
 
@@ -379,4 +379,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-23 | v1.26 | 应用图标亮灭改为跟随当前选中台灯的开关状态（开灯渐亮为橙、关灯渐灭为白，含关于弹窗与设置页图标）；Dock 图标保持固定深色圆角底，不随系统深浅色切换 |
 | 2026-12-23 | v1.27 | 2.2.0 版本收口：版本号升至 2.2.0(5)，冻结 CHANGELOG，同步 README / 官网版本、图标样式说明与更新日志，补齐 2 条钥匙串失败提示英文并清理空本地化键（661 键 0 缺失） |
 | 2026-12-23 | v1.28 | 温湿度计改为维护模式而非关闭：菜单栏显示默认关闭（`showInMenuBar` 默认 `false`），开关开启立即生效并重启 BLE 扫描；MAC 有效时即使 BindKey 缺失也恢复历史缓存读数用于面板与菜单栏展示；同步 README / REQUIREMENTS / CHANGELOG，核心测试 439 项 |
+| 2026-12-23 | v1.30 | 修复审计遗留项：延时指令串行化与按灯独立通知；单实例保护；CI 单 job 与路径过滤；`package.sh` 支持 `DEVELOPER_DIR` 且修正公证 DMG 顺序；`⌘R` 刷新；空标题 Toggle 与无障碍标签；小组件快照防抖、主设备读数与云端草稿导入边界；未配置引导页设置/退出操作条；新增珊瑚/紫罗兰/樱花开灯配色；本地化 668+17 键 0 缺失 |
 | 2026-12-23 | v1.29 | 2.2.1 版本收口：版本号升至 2.2.1(6)，冻结 CHANGELOG，同步 README / 官网版本与更新日志、Homebrew Cask |

@@ -17,6 +17,8 @@ final class WidgetBridge {
     private var lastSnapshot: WidgetSnapshot?
     private var commandTimer: Timer?
     private var reloadTask: Task<Void, Never>?
+    private var snapshotSaveTask: Task<Void, Never>?
+    private var pendingSnapshot: WidgetSnapshot?
     private var isProcessingCommand = false
 
     private init() {}
@@ -33,6 +35,12 @@ final class WidgetBridge {
     func stop() {
         commandTimer?.invalidate()
         commandTimer = nil
+        snapshotSaveTask?.cancel()
+        snapshotSaveTask = nil
+        if let pendingSnapshot {
+            sharedStore.saveSnapshot(pendingSnapshot)
+            self.pendingSnapshot = nil
+        }
         reloadTask?.cancel()
         reloadTask = nil
     }
@@ -42,7 +50,7 @@ final class WidgetBridge {
         guard let lampManager, let thermometerStore else { return }
         let lightStore = lampManager.selectedLamp
         let primary = thermometerStore.primaryDevice
-        let reading = thermometerStore.reading ?? primary.flatMap { thermometerStore.readings[$0.normalizedMAC] }
+        let reading = primary.flatMap { thermometerStore.readings[$0.normalizedMAC] }
         let otherOn = lampManager.lamps.filter { lamp in
             lamp.lampID != lightStore?.lampID && lamp.isConfigured && lamp.state.isOn
         }.count
@@ -64,8 +72,17 @@ final class WidgetBridge {
             return
         }
         lastSnapshot = snapshot
-        sharedStore.saveSnapshot(snapshot)
-        scheduleTimelineReload()
+        pendingSnapshot = snapshot
+        // 合并高频状态变化（例如拖动亮度滑块），降低主线程写偏好与刷新的次数。
+        snapshotSaveTask?.cancel()
+        snapshotSaveTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 250_000_000)
+            guard !Task.isCancelled, let self, let pending = self.pendingSnapshot else { return }
+            self.pendingSnapshot = nil
+            self.snapshotSaveTask = nil
+            self.sharedStore.saveSnapshot(pending)
+            self.scheduleTimelineReload()
+        }
     }
 
     /// 防抖刷新小组件时间线，避免拖动亮度滑块时高频刷新。

@@ -56,6 +56,7 @@ final class LightStore {
     private var brightnessTask: Task<Void, Never>?
     private var temperatureTask: Task<Void, Never>?
     private var modeTask: Task<Void, Never>?
+    private var delayOperationTask: Task<Void, Never>?
     private var delayRefreshTask: Task<Void, Never>?
     private var backgroundSyncTask: Task<Void, Never>?
     /// 配置变更代数：客户端创建/清空时递增，用于丢弃旧配置的在途响应。
@@ -907,21 +908,9 @@ final class LightStore {
         let clamped = min(max(minutes, 1), 60)
         delayRevision += 1
         let revision = delayRevision
-        markLocalControl()
-        do {
-            try await client.setDelayOff(minutes: clamped, profile: profile)
-            guard revision == delayRevision else { return }
-            state.delayEnabled = true
-            state.delayMinutes = clamped
-            state.delayRemainMinutes = clamped
-            isConnected = true
-            lastRefreshAt = Date()
-            statusText = String(localized: "\(clamped) 分钟后关灯")
-            syncDelayRefreshTask()
-            syncDelayReminder()
-        } catch {
-            guard revision == delayRevision else { return }
-            show(error)
+        await enqueueDelayOperation { [weak self, weak client] in
+            guard let self, let client, revision == self.delayRevision else { return }
+            await self.performSetDelayOff(client: client, minutes: clamped, revision: revision)
         }
     }
 
@@ -930,6 +919,45 @@ final class LightStore {
         guard let client, profile.supportsDelayOff else { return }
         delayRevision += 1
         let revision = delayRevision
+        await enqueueDelayOperation { [weak self, weak client] in
+            guard let self, let client, revision == self.delayRevision else { return }
+            await self.performCancelDelayOff(client: client, revision: revision)
+        }
+    }
+
+    /// 按调用顺序串行执行延时指令；前一条失败或已过期不阻塞后续指令，避免设备端旧请求晚到覆盖新意图。
+    private func enqueueDelayOperation(_ operation: @escaping @MainActor () async -> Void) async {
+        let previous = delayOperationTask
+        let task = Task { @MainActor in
+            _ = await previous?.value
+            await operation()
+        }
+        delayOperationTask = task
+        await task.value
+    }
+
+    private func performSetDelayOff(client: MiIOClient, minutes: Int, revision: Int) async {
+        guard revision == delayRevision, profile.supportsDelayOff, state.isOn else { return }
+        markLocalControl()
+        do {
+            try await client.setDelayOff(minutes: minutes, profile: profile)
+            guard revision == delayRevision else { return }
+            state.delayEnabled = true
+            state.delayMinutes = minutes
+            state.delayRemainMinutes = minutes
+            isConnected = true
+            lastRefreshAt = Date()
+            statusText = String(localized: "\(minutes) 分钟后关灯")
+            syncDelayRefreshTask()
+            syncDelayReminder()
+        } catch {
+            guard revision == delayRevision else { return }
+            show(error)
+        }
+    }
+
+    private func performCancelDelayOff(client: MiIOClient, revision: Int) async {
+        guard revision == delayRevision, profile.supportsDelayOff else { return }
         markLocalControl()
         do {
             // 旧版 cron_del 的“无定时任务”拒绝已在客户端内按幂等成功处理，这里照常清除本地延时状态。
@@ -1008,7 +1036,7 @@ final class LightStore {
         if state.delayEnabled {
             guard scheduledDelayReminderRemain != state.delayRemainMinutes else { return }
             scheduledDelayReminderRemain = state.delayRemainMinutes
-            LightNotificationCenter.shared.scheduleDelayOffReminder(remainingMinutes: state.delayRemainMinutes)
+            LightNotificationCenter.shared.scheduleDelayOffReminder(lampID: lampID, remainingMinutes: state.delayRemainMinutes)
         } else {
             resetDelayReminder()
         }
@@ -1017,7 +1045,7 @@ final class LightStore {
     /// 撤销延时提醒并清空本地预约记录。
     private func resetDelayReminder() {
         scheduledDelayReminderRemain = nil
-        LightNotificationCenter.shared.cancelDelayOffReminder()
+        LightNotificationCenter.shared.cancelDelayOffReminder(lampID: lampID)
     }
 
     /// 当前模式名称（用于使用统计）；未读取到模式时返回 nil。
@@ -1443,6 +1471,9 @@ final class LightStore {
         temperatureTask = nil
         modeTask?.cancel()
         modeTask = nil
+        delayRevision += 1
+        delayOperationTask?.cancel()
+        delayOperationTask = nil
     }
 
     /// 只更新本地操作时间，阻止后台同步覆盖；不进入 UI 忙碌态。

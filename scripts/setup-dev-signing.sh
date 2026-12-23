@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # 初始化本地调试签名证书 "MiBar Local Dev"（幂等，可重复执行）。
-# 作用：让本地构建的 Keychain ACL 锚定证书指纹，而不是每次编译都会变化的 cdhash，
-# 从而避免重新编译后读取设备 Token 反复弹出钥匙串密码。
+# 作用：为本地 Debug 构建提供稳定的签名身份，避免每次重新编译都被系统视为全新的应用。
+# 说明：设备 Token / BindKey 已改存应用沙盒 UserDefaults，不再依赖 Keychain ACL；该证书仅用于稳定本地调试签名。
 set -euo pipefail
 
 CERT_NAME="MiBar Local Dev"
@@ -30,4 +30,4 @@ fi
 
 echo "ℹ️ 建议执行以下命令，允许 codesign 无提示访问私钥（会要求输入一次登录密码）："
 echo "   security set-key-partition-list -S apple-tool:,apple:,codesign: -s -l \"$CERT_NAME\" \"$KEYCHAIN\""
-echo "ℹ️ 若此前使用其他签名身份保存过 Token，请在钥匙串中删除旧的 com.lujinping.MiBar / device-token 项后重新保存一次 Token。"
+echo "ℹ️ 设备 Token / BindKey 已改存应用沙盒本机存储，无需再处理旧钥匙串条目；如仍有残留旧条目可手动删除。"

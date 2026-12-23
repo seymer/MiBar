@@ -61,7 +61,7 @@ struct GeneralSettingsView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     privacyLine(String(localized: "台灯控制仅通过局域网 miIO 直连，不经过云端。"))
                     SettingsDivider()
-                    privacyLine(String(localized: "设备 Token 仅保存在 macOS 钥匙串，不参与 iCloud 偏好同步、不写入日志与诊断报告。"))
+                    privacyLine(String(localized: "设备 Token 保存在本机应用沙盒存储，不参与 iCloud 偏好同步、不写入日志与诊断报告。"))
                     SettingsDivider()
                     privacyLine(String(localized: "偏好同步只包含菜单栏显示偏好与全局快捷键。"))
                 }

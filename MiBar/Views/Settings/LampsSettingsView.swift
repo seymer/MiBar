@@ -133,7 +133,7 @@ struct LampsSettingsView: View {
                             Text(String(localized: "尚未添加台灯"))
                                 .scaledFont(size: 13, weight: .medium)
                         }
-                        Text(String(localized: "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在钥匙串。"))
+                        Text(String(localized: "通过米家扫码或手动填写 IP + Token 添加台灯；每盏台的 Token 独立保存在本机应用存储。"))
                             .scaledFont(size: 11.5)
                             .foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -501,7 +501,7 @@ struct LampEditorView: View {
                 SettingsPageHeader(
                     title: isEditing ? String(localized: "编辑台灯") : String(localized: "添加台灯"),
                     subtitle: isEditing
-                        ? String(localized: "修改名称、IP 与 Token；Token 仅保存在本机钥匙串")
+                        ? String(localized: "修改名称、IP 与 Token；Token 仅保存在本机应用存储")
                         : String(localized: "填写台灯局域网 IPv4 地址与 32 位 Token"),
                     onBack: onDone
                 )
@@ -642,7 +642,7 @@ struct LampEditorView: View {
                 .padding(.top, 2)
 
                 if isConfirmingRemove {
-                    Text(String(localized: "该台灯 Token 会从钥匙串删除，分组内成员会同步更新。"))
+                    Text(String(localized: "该台灯 Token 会从本机应用存储删除，分组内成员会同步更新。"))
                         .scaledFont(size: 10.5)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)

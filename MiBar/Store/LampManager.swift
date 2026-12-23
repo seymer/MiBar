@@ -202,9 +202,28 @@ final class LampManager {
         }
         if LampValidation.isValidHost(host) {
             if let existing = lamps.first(where: { $0.host == host }) {
-                selectLamp(existing.lampID)
-                cloudImport.cloudLoginStatus = String(localized: "已添加 \(device.name)")
-                return existing
+                if existing.isConfigured {
+                    selectLamp(existing.lampID)
+                    cloudImport.cloudLoginStatus = String(localized: "已添加 \(device.name)")
+                    return existing
+                }
+                // 同 IP 存在未配置完成的草稿：复用该记录并补全 Token / 型号 / 名称，而不是误报已添加。
+                do {
+                    try existing.applyConfiguration(host: host, token: token, model: device.model, dismissConfiguration: false)
+                    if !device.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        existing.updateName(device.name)
+                    }
+                    if !device.did.isEmpty {
+                        existing.did = device.did
+                    }
+                    await existing.refresh(silent: true)
+                    selectLamp(existing.lampID)
+                    cloudImport.cloudLoginStatus = String(localized: "已添加 \(device.name)")
+                    return existing
+                } catch {
+                    cloudImport.cloudLoginStatus = String(localized: "添加失败：无法保存 Token")
+                    return nil
+                }
             }
             let store = await addLamp(
                 name: device.name,
@@ -215,13 +234,13 @@ final class LampManager {
             )
             cloudImport.cloudLoginStatus = store != nil
                 ? String(localized: "已添加 \(device.name)")
-                : String(localized: "添加失败：无法将 Token 保存到系统钥匙串")
+                : String(localized: "添加失败：无法保存 Token")
             return store
         }
 
         let config = LampConfiguration(name: device.name, host: "", model: device.model, did: device.did)
         guard LocalConfigStore.saveToken(token, for: config.id) else {
-            cloudImport.cloudLoginStatus = String(localized: "导入失败：无法将 Token 保存到系统钥匙串")
+            cloudImport.cloudLoginStatus = String(localized: "导入失败：无法保存 Token")
             return nil
         }
         var updated = collection

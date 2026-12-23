@@ -21,6 +21,12 @@ struct MiBarApp: App {
                 }
                 .keyboardShortcut(",", modifiers: .command)
             }
+            CommandGroup(after: .appSettings) {
+                Button(String(localized: "刷新当前台灯")) {
+                    appDelegate.refreshSelectedLamp()
+                }
+                .keyboardShortcut("r", modifiers: .command)
+            }
         }
     }
 }
@@ -53,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        guard ensureSingleInstance() else { return }
         AppPreferencesStore.shared.applyAll()
         setupAppIcon()
         // 初始化通知代理：延时关灯提醒在结束前 1 分钟触发。
@@ -100,6 +107,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         Task { await manager.start() }
     }
 
+    /// 同一 bundle id 只允许一个实例运行，避免多个 MiBar 共享偏好/钥匙串/全局快捷键导致状态互相覆盖。
+    private func ensureSingleInstance() -> Bool {
+        guard let bundleID = Bundle.main.bundleIdentifier else { return true }
+        let currentPID = ProcessInfo.processInfo.processIdentifier
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
+            .filter { $0.processIdentifier != currentPID && !$0.isTerminated }
+        guard let existing = others.first else { return true }
+
+        existing.activate(options: [.activateAllWindows])
+        appLogger.warning("⚠️ [AppDelegate] 检测到已运行的 MiBar 实例 PID=\(existing.processIdentifier)，当前实例退出")
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = String(localized: "MiBar 已在运行")
+        alert.informativeText = String(localized: "请使用菜单栏中的现有实例；如果它是旧版本，请先退出后再打开新版本。")
+        alert.addButton(withTitle: String(localized: "好"))
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+        NSApp.terminate(nil)
+        return false
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         NSWorkspace.shared.notificationCenter.removeObserver(self)
         appIconAnimationTask?.cancel()
@@ -130,7 +158,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let focus = self.manager.focusMode
             _ = focus.isActive
             _ = focus.phase
-            _ = focus.remainingSeconds
+            _ = focus.remainingMinutes
             _ = focus.isPaused
             _ = focus.targetLampID
             _ = focus.targetLampName
@@ -381,6 +409,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return NSColor(red: 0.30, green: 0.68, blue: 1.0, alpha: 1)
         case .green:
             return NSColor(red: 0.30, green: 0.82, blue: 0.62, alpha: 1)
+        case .coral:
+            return NSColor(red: 1.0, green: 0.45, blue: 0.40, alpha: 1)
+        case .purple:
+            return NSColor(red: 0.72, green: 0.50, blue: 1.0, alpha: 1)
+        case .pink:
+            return NSColor(red: 1.0, green: 0.50, blue: 0.74, alpha: 1)
         }
     }
 
@@ -404,6 +438,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         Task { await store.setPower(!store.state.isOn) }
+    }
+
+    /// 应用菜单 ⌘R：手动刷新当前选中台灯状态。
+    func refreshSelectedLamp() {
+        guard let store = currentStore, store.isConfigured else { return }
+        Task { await store.refresh() }
     }
 
     /// 面板打开时捕获键盘事件，提供空格开关、方向键调节与数字键切换官方模式。

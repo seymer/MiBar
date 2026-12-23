@@ -94,10 +94,12 @@ done
 
 cd "${PROJECT_DIR}"
 
-# 0. 检查 Xcode 命令行工具
-if ! command -v xcodebuild >/dev/null 2>&1 || [[ "$(xcode-select -p 2>/dev/null || true)" == *CommandLineTools* ]]; then
+# 0. 检查 Xcode 命令行工具（优先尊重 DEVELOPER_DIR，避免全局 xcode-select 指向 CLT 时误拦）
+DEVELOPER_PATH="${DEVELOPER_DIR:-$(xcode-select -p 2>/dev/null || true)}"
+if ! command -v xcodebuild >/dev/null 2>&1 || [[ -z "${DEVELOPER_PATH}" || "${DEVELOPER_PATH}" == *CommandLineTools* ]]; then
     error "未检测到完整的 Xcode 开发环境（当前 xcode-select 指向 CommandLineTools）。"
-    error "请先执行: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+    error "请执行: sudo xcode-select -s /Applications/Xcode.app/Contents/Developer"
+    error "或临时设置 DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer 后重试。"
     exit 1
 fi
 
@@ -341,8 +343,11 @@ if [[ "${SKIP_NOTARIZE}" == false ]]; then
     success "公证成功！正在对 App 进行票据装订 (Staple)..."
     xcrun stapler staple "${APP_PATH}"
 
-    info "验证 Gatekeeper 评估状态..."
-    spctl -a -vvv -t exec "${APP_PATH}" || true
+    info "验证 App Gatekeeper 评估状态..."
+    if ! spctl -a -vvv -t exec "${APP_PATH}"; then
+        error "App Gatekeeper 校验失败（已公证流程不应产出来源不明的 App）。"
+        exit 1
+    fi
 fi
 
 # 8. 生成最终发布产物
@@ -350,11 +355,20 @@ info "正在生成最终分发包..."
 if [[ "${FORMAT}" == "dmg" || "${FORMAT}" == "all" ]]; then
     create_dmg "${DMG_FILE}" "${APP_PATH}"
     if [[ "${SKIP_NOTARIZE}" == false ]]; then
+        info "正在向 Apple Notary Service 提交 DMG 公证请求 (profile: ${KEYCHAIN_PROFILE})..."
+        xcrun notarytool submit "${DMG_FILE}" \
+            --keychain-profile "${KEYCHAIN_PROFILE}" \
+            --wait
         info "正在为 DMG 装订公证票据..."
         if ! xcrun stapler staple "${DMG_FILE}"; then
             error "DMG 票据装订失败（已公证流程不应产出未装订 DMG）。"
             exit 1
         fi
+        if ! spctl -a -t open --context context:primary-signature -vvv "${DMG_FILE}"; then
+            error "DMG Gatekeeper 校验失败（已公证流程不应产出来源不明的 DMG）。"
+            exit 1
+        fi
+        success "DMG 公证与票据装订完成"
     fi
 fi
 

@@ -171,7 +171,6 @@ nonisolated struct WidgetSharedStore: Sendable {
     func saveSnapshot(_ snapshot: WidgetSnapshot) {
         guard let defaults, let data = try? JSONEncoder().encode(snapshot) else { return }
         defaults.set(data, forKey: MiBarWidgetShared.snapshotKey)
-        defaults.synchronize()
     }
 
     func enqueueCommand(_ command: WidgetPendingCommand) {

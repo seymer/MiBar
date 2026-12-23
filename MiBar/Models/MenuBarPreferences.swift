@@ -70,6 +70,9 @@ nonisolated enum MenuBarActiveColor: String, Codable, Sendable, CaseIterable, Id
     case amber
     case blue
     case green
+    case coral
+    case purple
+    case pink
 
     var id: String { rawValue }
 
@@ -79,6 +82,9 @@ nonisolated enum MenuBarActiveColor: String, Codable, Sendable, CaseIterable, Id
         case .amber: return String(localized: "琥珀")
         case .blue: return String(localized: "天蓝")
         case .green: return String(localized: "薄荷")
+        case .coral: return String(localized: "珊瑚")
+        case .purple: return String(localized: "紫罗兰")
+        case .pink: return String(localized: "樱花")
         }
     }
 }

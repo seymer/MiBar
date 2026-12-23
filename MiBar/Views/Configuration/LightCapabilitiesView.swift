@@ -225,13 +225,16 @@ struct LightCapabilitiesView: View {
                         .scaledFont(size: 12)
                         .foregroundStyle(.primary)
                     Spacer()
-                    Toggle("", isOn: Binding(
+                    Toggle(isOn: Binding(
                         get: { enabled },
                         set: { newValue in
                             Task { await store.setFocusMode(enabled: newValue) }
                         }
-                    ))
+                    )) {
+                        EmptyView()
+                    }
                     .labelsHidden()
+                    .accessibilityLabel(String(localized: "开启专注模式"))
                     .toggleStyle(.switch)
                     .controlSize(.mini)
                     .disabled(isBusy)
@@ -317,13 +320,16 @@ struct LightCapabilitiesView: View {
                             .scaledFont(size: 12)
                             .foregroundStyle(.primary)
                         Spacer()
-                        Toggle("", isOn: Binding(
+                        Toggle(isOn: Binding(
                             get: { enabled },
                             set: { newValue in
                                 Task { await store.setSaveState(newValue) }
                             }
-                        ))
+                        )) {
+                            EmptyView()
+                        }
                         .labelsHidden()
+                        .accessibilityLabel(String(localized: "保存当前灯光状态"))
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .disabled(isBusy)
@@ -342,13 +348,16 @@ struct LightCapabilitiesView: View {
                             .scaledFont(size: 12)
                             .foregroundStyle(.primary)
                         Spacer()
-                        Toggle("", isOn: Binding(
+                        Toggle(isOn: Binding(
                             get: { enabled },
                             set: { newValue in
                                 Task { await store.setDoubleClick(enabled: newValue) }
                             }
-                        ))
+                        )) {
+                            EmptyView()
+                        }
                         .labelsHidden()
+                        .accessibilityLabel(String(localized: "启用双击功能"))
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .disabled(isBusy)
@@ -385,13 +394,16 @@ struct LightCapabilitiesView: View {
                             .scaledFont(size: 12)
                             .foregroundStyle(.primary)
                         Spacer()
-                        Toggle("", isOn: Binding(
+                        Toggle(isOn: Binding(
                             get: { enabled },
                             set: { newValue in
                                 Task { await store.setPomodoro(enabled: newValue) }
                             }
-                        ))
+                        )) {
+                            EmptyView()
+                        }
                         .labelsHidden()
+                        .accessibilityLabel(String(localized: "启用番茄钟"))
                         .toggleStyle(.switch)
                         .controlSize(.mini)
                         .disabled(isBusy)

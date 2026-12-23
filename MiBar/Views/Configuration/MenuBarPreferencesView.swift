@@ -124,7 +124,7 @@ struct MenuBarPreferencesView: View {
                 subtitle: String(localized: "在顶部状态栏图标旁常驻呈现温湿度数值"),
                 controlAlignment: .trailing
             ) {
-                Toggle("", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { thermometerStore.configuration.showInMenuBar },
                     set: { newValue in
                         var updated = thermometerStore.configuration
@@ -135,8 +135,11 @@ struct MenuBarPreferencesView: View {
                             thermometerStore.restartScanning()
                         }
                     }
-                ))
+                )) {
+                    EmptyView()
+                }
                 .labelsHidden()
+                .accessibilityLabel(String(localized: "在菜单栏显示主设备温湿度"))
                 .toggleStyle(.switch)
                 .controlSize(.small)
             }
@@ -169,13 +172,16 @@ struct MenuBarPreferencesView: View {
                 subtitle: String(localized: "延时关灯开启时在图标旁显示剩余时间"),
                 controlAlignment: .trailing
             ) {
-                Toggle("", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { preferences.showDelayCountdown },
                     set: { newValue in
                         preferencesStore.update { $0.showDelayCountdown = newValue }
                     }
-                ))
+                )) {
+                    EmptyView()
+                }
                 .labelsHidden()
+                .accessibilityLabel(String(localized: "在菜单栏显示剩余分钟"))
                 .toggleStyle(.switch)
                 .controlSize(.small)
             }
@@ -189,13 +195,16 @@ struct MenuBarPreferencesView: View {
                 subtitle: String(localized: "左键单击开关当前台灯；右键或按住 ⌥ 左键打开面板"),
                 controlAlignment: .trailing
             ) {
-                Toggle("", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { preferences.clickToTogglePower },
                     set: { newValue in
                         preferencesStore.update { $0.clickToTogglePower = newValue }
                     }
-                ))
+                )) {
+                    EmptyView()
+                }
                 .labelsHidden()
+                .accessibilityLabel(String(localized: "点击图标直接开关台灯"))
                 .toggleStyle(.switch)
                 .controlSize(.small)
             }
@@ -231,11 +240,14 @@ struct MenuBarPreferencesView: View {
                 subtitle: syncStatusText,
                 controlAlignment: .trailing
             ) {
-                Toggle("", isOn: Binding(
+                Toggle(isOn: Binding(
                     get: { syncStore.isEnabled && syncStore.isCloudAvailable },
                     set: { syncStore.setEnabled($0) }
-                ))
+                )) {
+                    EmptyView()
+                }
                 .labelsHidden()
+                .accessibilityLabel(String(localized: "iCloud 偏好同步"))
                 .toggleStyle(.switch)
                 .controlSize(.small)
                 .disabled(!syncStore.isCloudAvailable)
@@ -451,6 +463,9 @@ private extension MenuBarActiveColor {
         case .amber: return Color(red: 1.0, green: 0.62, blue: 0.10)
         case .blue: return Color(red: 0.30, green: 0.68, blue: 1.0)
         case .green: return Color(red: 0.30, green: 0.82, blue: 0.62)
+        case .coral: return Color(red: 1.0, green: 0.45, blue: 0.40)
+        case .purple: return Color(red: 0.72, green: 0.50, blue: 1.0)
+        case .pink: return Color(red: 1.0, green: 0.50, blue: 0.74)
         }
     }
 }
