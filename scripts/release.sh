@@ -45,8 +45,8 @@ cd "${PROJECT_DIR}"
 
 if [[ -z "${REPOSITORY}" ]]; then
     REMOTE_URL=$(git config --get remote.origin.url 2>/dev/null || true)
-    if [[ "${REMOTE_URL}" =~ github\.com[:/]([^/]+/[^/]+?)(\.git)?$ ]]; then
-        REPOSITORY="${BASH_REMATCH[1]}"
+    if [[ "${REMOTE_URL}" =~ github\.com[:/]([^/]+/[^/]+)$ ]]; then
+        REPOSITORY="${BASH_REMATCH[1]%.git}"
     fi
 fi
 if [[ -z "${REPOSITORY}" ]]; then
@@ -69,8 +69,8 @@ extract_changelog_section() {
     local changelog="$2"
     awk -v ver="$version" '
         BEGIN { found=0 }
-        $0 ~ "^## \[" ver "\]" { found=1; print; next }
-        found && /^## \[/ { exit }
+        index($0, "## [" ver "]") == 1 { found=1; print; next }
+        found && index($0, "## [") == 1 { exit }
         found { print }
     ' "$changelog"
 }
