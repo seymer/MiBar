@@ -9,6 +9,8 @@ OUT_DIR="$(mktemp -d)"
 # 清理测试用 UserDefaults suite 在 ~/Library/Preferences 下残留的空 plist。
 cleanup_test_preferences() {
     local prefs="$HOME/Library/Preferences"
+    # cfprefsd 可能在测试进程退出后异步补写空 plist，稍等再删避免被重建。
+    sleep 1
     rm -f "$prefs"/MiBarTests.LocalConfigStore.*.plist \
           "$prefs"/com.lujinping.MiBar.tests.*.plist
 }
