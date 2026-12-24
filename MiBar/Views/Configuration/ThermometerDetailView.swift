@@ -256,7 +256,7 @@ struct ThermometerDetailView: View {
                         saveErrorMessage = nil
                         withAnimation(reduceMotion ? nil : .default) { onBack() }
                     } else {
-                        saveErrorMessage = LocalConfigStore.StorageWarning.keychainSaveFailed.message
+                        saveErrorMessage = LocalConfigStore.StorageWarning.secretSaveFailed.message
                     }
                 } label: {
                     Text(String(localized: "保存修改"))

@@ -35,6 +35,7 @@ xcrun swiftc -swift-version 5 \
   MiBar/Services/MiIO/MiIODeviceDiscovery.swift \
   MiBar/Services/MiIO/MiIOSpecService.swift \
   MiBar/Services/MiIO/MiIODiagnostics.swift \
+  MiBar/Services/Storage/LocalConfigStore.swift \
   MiBar/Services/Storage/ThermometerHistoryExporter.swift \
   Tests/CoreTests.swift \
   -o "$BINARY"

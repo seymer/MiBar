@@ -24,7 +24,8 @@
 - 脚本与 CI：GitHub CI 合并为单 job、main 分支不再互相取消并忽略纯文档/官网/Cask 改动；`package.sh` 尊重 `DEVELOPER_DIR`，公证流程补齐 DMG 提交/装订/校验顺序与 App Gatekeeper 校验失败即退出。
 - 交互与可访问性：`⌘R` 现在真正刷新当前台灯；9 处空标题 Toggle 改为无文字标签并补齐 8 处 VoiceOver 标签，构建不再生成空本地化键。
 - 小组件与边界：小组件快照写入防抖并移除同步 `synchronize()`；主设备标量读数始终按主设备 MAC 计算，不再被副机数据覆盖；云端导入遇到同 IP 未配置草稿时正确补全 Token/型号/名称。
-- 核心测试保持 439 项全部通过，本地化 668 键（应用）+ 17 键（小组件）均无英文缺失。
+- 统一官网、README 与需求文档的存储表述（应用沙盒本地存储，不再宣称 Keychain）；`KeychainStore.swift` 更名为 `LocalConfigStore.swift`，`StorageWarning` 清理旧 keychain 命名并自动忽略旧版告警值。
+- 本地密钥存储可注入独立 UserDefaults 进行单元测试，覆盖 Token / BindKey 读写删除、旧版明文迁移、配置 JSON 去除明文与空 BindKey 保留等路径；核心测试扩至 463 项，本地化 668 键（应用）+ 17 键（小组件）均无英文缺失。
 
 ## [2.2.1] - 2026-12-23
 

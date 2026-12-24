@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.30（2026-12-23，文档修订版本；产品版本 2.2.1）
+> 文档版本：v1.31（2026-12-24，文档修订版本；产品版本 2.2.1）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块维护模式，功能保留但默认关闭）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -95,7 +95,7 @@
 
 | 功能 | 状态 | 说明 |
 | :-- | :--: | :-- |
-| 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 解决重建后钥匙串反复弹密码；README 有完整命令；`scripts/setup-dev-signing.sh` 一键初始化 |
+| 自签名证书 `MiBar Local Dev` 本地签名 | ✅ | 为本地 Debug 构建提供稳定签名身份（与密钥存储解耦）；README 有完整命令；`scripts/setup-dev-signing.sh` 一键初始化 |
 | 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
 | 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView`（当前台灯控制、台灯切换条、分组快捷条、离线横幅、空状态引导） |
 | 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；参考 `MiBar 设置 · macOS 原生风格重设计.html`，采用 macOS 系统语义配色（系统窗口底色、半透明侧边栏、中性卡片与行分割线）、210pt 侧边栏、系统 SF Symbol 图标、蓝色圆角方块选中态与分组标题外置的分组列表；标题栏透明，默认 980×720 |
@@ -111,7 +111,7 @@
 | 审计修复：7 模式网格尾行 | ✅ | `LightMenuView` 场景区四列等宽 LazyVGrid（`FlatModeTile`），不新增无意义模式 |
 | 审计修复：历史图表派生状态缓存 | ✅（静态优化） | `ThermometerHistoryChartView` 缓存记录/有效记录/统计，并按 revision 预缓存全部 range × metric 组合、保留全量采样点（不降采样）；`ThermometerStore.historyRevision` 作为失效键；未做 Instruments 实测 |
 | 审计修复：设置窗口动态字体 | ✅ | `scaledFont(size:weight:design:)` 基于 `@ScaledMetric`，设置页适配系统文字大小；主面板与 widget 维持固定紧凑排版 |
-| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（439 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（单 job 内含打包演练步骤，路径忽略文档/官网/Cask 改动） |
+| 核心逻辑自动化测试 + CI | ✅ | `Tests/CoreTests.swift`（463 项，含多灯集合/迁移、分组命令裁剪与结果汇总、预设场景、专注策略、legacy 幂等与历史写盘代数、扫码轮询状态机与长轮询超时循环、MiIO 重试控制流、小组件命令校验与延时轮询决策）、`scripts/run-tests.sh`、`.github/workflows/ci.yml`（单 job 内含打包演练步骤，路径忽略文档/官网/Cask 改动） |
 | 诊断面板 / 日志查看 / 一键复制诊断信息 | ✅ | `MiIODiagnostics` 内存环形缓冲（80 条）记录方法、siid/piid 摘要、耗时与结果；`MiIOClient.send` 自动记录；`MiIODiagnosticReport` 生成报告并脱敏 32 位十六进制串与显式 Token；`DiagnosticsView` 展示设备摘要、请求列表与一键复制 |
 | 桌面小组件 / 控制中心 | ✅（本地签名受限） | WidgetKit 扩展 `MiBarWidget`（小号/中号，展示台灯与温湿度并支持切换台灯）；本地自签名构建无法申请 App Group 描述文件，改用 `temporary-exception.shared-preference` 共享偏好域 `com.lujinping.MiBar.shared`，`WidgetBridge` 轮询执行小组件命令。未做控制中心控件 |
 | 英文本地化 | ✅ | 源语言改为 `zh-Hans`，`MiBar/Localizable.xcstrings`（668 键）与 `MiBarWidget/Localizable.xcstrings`（17 键）均含 English；工程 `knownRegions` 增加 `zh-Hans`，应用与小组件均编译出 `en.lproj` / `zh-Hans.lproj` |
@@ -311,9 +311,9 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 
 > 状态：维护期仅做边界与决策记录，不拆代码、不新增功能；现有温湿度功能保持可用，菜单栏显示默认关闭。
 
-- **可复用的底层**：BLE 广播扫描、MiBeacon v5 增量解析、BindKey Keychain 存储、云端 BeaconKey 获取与登录会话。
+- **可复用的底层**：BLE 广播扫描、MiBeacon v5 增量解析、BindKey 本机密钥存储、云端 BeaconKey 获取与登录会话。
 - **应独立的模块**：温湿度状态存储与历史（JSON/MAC）、趋势图与历史导出、温湿度小组件视图、菜单栏温湿度摘要、温湿度设置页。
-- **数据迁移**：按 MAC 隔离的历史 JSON 与 Keychain 中的 BindKey 需通过导出/导入或一次性迁移读取；拆分前先确定历史是否保留以及 Body ID/签名归属。
+- **数据迁移**：按 MAC 隔离的历史 JSON 与本机密钥存储中的 BindKey 需通过导出/导入或一次性迁移读取；拆分前先确定历史是否保留以及 Body ID/签名归属。
 - **自动化产品最小验证**：先验证「阈值 + 回差 + 本地通知」最小闭环；动作侧优先评估 Home Assistant Webhook / 快捷指令 / 本地 miIO 插座与加湿器，空调（红外、厂商云、HomeKit/Matter）作为高成本项后置。
 - **拆分门槛（Go/No-Go）**：确认是否持续需要阈值联动而不仅是查看读数；确认可接受 App 常驻监听 BLE 的功耗与后台限制；确认至少一种动作设备的可控路径。三项未满足则继续保持冻结。
 
@@ -380,4 +380,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-23 | v1.27 | 2.2.0 版本收口：版本号升至 2.2.0(5)，冻结 CHANGELOG，同步 README / 官网版本、图标样式说明与更新日志，补齐 2 条钥匙串失败提示英文并清理空本地化键（661 键 0 缺失） |
 | 2026-12-23 | v1.28 | 温湿度计改为维护模式而非关闭：菜单栏显示默认关闭（`showInMenuBar` 默认 `false`），开关开启立即生效并重启 BLE 扫描；MAC 有效时即使 BindKey 缺失也恢复历史缓存读数用于面板与菜单栏展示；同步 README / REQUIREMENTS / CHANGELOG，核心测试 439 项 |
 | 2026-12-23 | v1.30 | 修复审计遗留项：延时指令串行化与按灯独立通知；单实例保护；CI 单 job 与路径过滤；`package.sh` 支持 `DEVELOPER_DIR` 且修正公证 DMG 顺序；`⌘R` 刷新；空标题 Toggle 与无障碍标签；小组件快照防抖、主设备读数与云端草稿导入边界；未配置引导页设置/退出操作条；新增珊瑚/紫罗兰/樱花开灯配色；本地化 668+17 键 0 缺失 |
+| 2026-12-24 | v1.31 | 统一官网与文档的本机存储口径；`KeychainStore.swift` 更名 `LocalConfigStore.swift`，清理 `StorageWarning` 旧 keychain 命名并忽略/清理旧版告警；增加可注入 UserDefaults 的本地密钥存储测试，核心测试扩至 463 项 |
 | 2026-12-23 | v1.29 | 2.2.1 版本收口：版本号升至 2.2.1(6)，冻结 CHANGELOG，同步 README / 官网版本与更新日志、Homebrew Cask |

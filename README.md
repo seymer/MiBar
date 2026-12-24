@@ -188,7 +188,7 @@ MiBar/
 │   ├── Widget/
 │   │   └── WidgetBridge.swift          # 主应用写入小组件快照并轮询执行小组件命令
 │   └── Storage/
-│       ├── KeychainStore.swift         # 多灯集合与密钥持久化（应用沙盒 UserDefaults，不再使用系统钥匙串）
+│       ├── LocalConfigStore.swift      # 多灯集合与密钥持久化（应用沙盒 UserDefaults，不再使用系统钥匙串）
 │       ├── ThermometerHistoryStore.swift # 温湿度历史数据持久化
 │       └── ThermometerHistoryExporter.swift # 温湿度历史 CSV / JSON 导出
 ├── Store/
@@ -256,7 +256,7 @@ cd MiBar
 open MiBar.xcodeproj
 ```
 
-在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 439 项）。
+在 Xcode 中选择 `My Mac` 作为目标平台，按下 `Cmd + R` 即可构建并运行。也可运行 `./scripts/setup-dev-signing.sh` 一键创建并信任下方的本地调试证书，运行 `./scripts/run-tests.sh` 执行核心逻辑测试（当前 463 项）。
 
 命令行完整构建（含小组件扩展）可执行：
 

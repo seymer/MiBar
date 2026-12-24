@@ -5,6 +5,9 @@ import os.log
 /// 避免无公证 ad-hoc 签名每次安装/重启反复弹出钥匙串密码授权。
 nonisolated enum LocalConfigStore {
     private static let logger = Logger(subsystem: "MiBar", category: "LocalConfigStore")
+    /// 测试时注入独立 UserDefaults suite；生产环境使用 standard。
+    static var defaultsForTesting: UserDefaults?
+    private static var defaults: UserDefaults { defaultsForTesting ?? .standard }
     private static let tokenAccount = "device-token"
     private static let legacyTokenKey = "deviceToken"
     private static let modelKey = "deviceModel"
@@ -15,40 +18,45 @@ nonisolated enum LocalConfigStore {
 
     /// 本机存储迁移或写入失败时展示给用户的提示类型。
     enum StorageWarning: String, Sendable {
-        case keychainMigrationFailed
-        case keychainSaveFailed
+        case secretMigrationFailed
+        case secretSaveFailed
 
         var message: String {
             switch self {
-            case .keychainMigrationFailed:
+            case .secretMigrationFailed:
                 return String(localized: "旧版本机密钥迁移失败，当前会话仍可使用；请重启应用重试。")
-            case .keychainSaveFailed:
+            case .secretSaveFailed:
                 return String(localized: "无法将密钥保存到本机存储，重启后需要重新配置。")
             }
         }
     }
 
     private static func reportStorageWarning(_ warning: StorageWarning) {
-        UserDefaults.standard.set(warning.rawValue, forKey: storageWarningKey)
+        defaults.set(warning.rawValue, forKey: storageWarningKey)
         NotificationCenter.default.post(name: storageWarningDidChange, object: warning.rawValue)
     }
 
     static func currentStorageWarning() -> StorageWarning? {
-        guard let raw = UserDefaults.standard.string(forKey: storageWarningKey) else { return nil }
-        return StorageWarning(rawValue: raw)
+        guard let raw = defaults.string(forKey: storageWarningKey) else { return nil }
+        guard let warning = StorageWarning(rawValue: raw) else {
+            // 清理旧版本遗留的 keychain* 告警值，避免升级后展示过期提示。
+            defaults.removeObject(forKey: storageWarningKey)
+            return nil
+        }
+        return warning
     }
 
     static func clearStorageWarning() {
-        UserDefaults.standard.removeObject(forKey: storageWarningKey)
+        defaults.removeObject(forKey: storageWarningKey)
         NotificationCenter.default.post(name: storageWarningDidChange, object: nil)
     }
 
     /// 读取保存在本机的设备 token，并自动迁移旧版明文键。
     static func readToken() -> String? {
-        if let legacyToken = UserDefaults.standard.string(forKey: legacyTokenKey),
+        if let legacyToken = defaults.string(forKey: legacyTokenKey),
            !legacyToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             saveLocalSecret(legacyToken)
-            UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+            defaults.removeObject(forKey: legacyTokenKey)
             Self.logger.info("🔐 [Storage] 已将旧版 UserDefaults Token 迁移到本机密钥存储")
             return legacyToken
         }
@@ -65,7 +73,7 @@ nonisolated enum LocalConfigStore {
         }
         let saved = saveLocalSecret(normalized)
         if saved {
-            UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+            defaults.removeObject(forKey: legacyTokenKey)
         }
         return saved
     }
@@ -73,12 +81,12 @@ nonisolated enum LocalConfigStore {
     /// 删除本机存储及旧版偏好中的设备 token。
     static func deleteToken() {
         deleteLocalSecret()
-        UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+        defaults.removeObject(forKey: legacyTokenKey)
     }
 
     /// 读取本机存储中的密钥；条目不存在时返回 nil。
     private static func readLocalSecret(account: String = tokenAccount) -> String? {
-        guard let value = UserDefaults.standard.string(forKey: localSecretPrefix + account),
+        guard let value = defaults.string(forKey: localSecretPrefix + account),
               !value.isEmpty else {
             return nil
         }
@@ -88,13 +96,13 @@ nonisolated enum LocalConfigStore {
     /// 写入本机存储中的密钥。
     @discardableResult
     private static func saveLocalSecret(_ secret: String, account: String = tokenAccount) -> Bool {
-        UserDefaults.standard.set(secret, forKey: localSecretPrefix + account)
+        defaults.set(secret, forKey: localSecretPrefix + account)
         return true
     }
 
     /// 删除本机存储中的密钥。
     private static func deleteLocalSecret(account: String = tokenAccount) {
-        UserDefaults.standard.removeObject(forKey: localSecretPrefix + account)
+        defaults.removeObject(forKey: localSecretPrefix + account)
     }
 
     // MARK: - 多台灯存储
@@ -110,10 +118,10 @@ nonisolated enum LocalConfigStore {
         if let token = readLocalSecret(account: account), !token.isEmpty {
             return token
         }
-        if let fallback = UserDefaults.standard.string(forKey: fallbackKey),
+        if let fallback = defaults.string(forKey: fallbackKey),
            !fallback.isEmpty {
             saveLocalSecret(fallback, account: account)
-            UserDefaults.standard.removeObject(forKey: fallbackKey)
+            defaults.removeObject(forKey: fallbackKey)
             Self.logger.info("🔐 [Storage] 已将台灯旧版明文 Token 迁移到本机密钥存储")
             return fallback
         }
@@ -132,7 +140,7 @@ nonisolated enum LocalConfigStore {
         }
         let saved = saveLocalSecret(normalized, account: account)
         if saved {
-            UserDefaults.standard.removeObject(forKey: fallbackKey)
+            defaults.removeObject(forKey: fallbackKey)
         }
         return saved
     }
@@ -141,48 +149,48 @@ nonisolated enum LocalConfigStore {
     static func deleteToken(for lampID: UUID) {
         let account = lampTokenAccountPrefix + lampID.uuidString
         deleteLocalSecret(account: account)
-        UserDefaults.standard.removeObject(forKey: lampFallbackTokenPrefix + lampID.uuidString)
+        defaults.removeObject(forKey: lampFallbackTokenPrefix + lampID.uuidString)
     }
 
     /// 读取多台灯集合配置（非敏感字段）。
     static func readLampCollection() -> LampCollection? {
-        guard let data = UserDefaults.standard.data(forKey: lampCollectionKey) else { return nil }
+        guard let data = defaults.data(forKey: lampCollectionKey) else { return nil }
         return try? JSONDecoder().decode(LampCollection.self, from: data)
     }
 
     /// 保存多台灯集合配置。
     static func saveLampCollection(_ collection: LampCollection) {
         if let data = try? JSONEncoder().encode(collection) {
-            UserDefaults.standard.set(data, forKey: lampCollectionKey)
+            defaults.set(data, forKey: lampCollectionKey)
         }
     }
 
     /// 清理旧版单台灯遗留的本地配置与 Token（完成迁移后调用）。
     static func deleteLegacyDeviceConfig() {
-        UserDefaults.standard.removeObject(forKey: "deviceHost")
-        UserDefaults.standard.removeObject(forKey: modelKey)
-        UserDefaults.standard.removeObject(forKey: legacyTokenKey)
+        defaults.removeObject(forKey: "deviceHost")
+        defaults.removeObject(forKey: modelKey)
+        defaults.removeObject(forKey: legacyTokenKey)
         deleteLocalSecret()
     }
 
     /// 读取已识别台灯型号标识。
     static func readDeviceModel() -> String {
-        UserDefaults.standard.string(forKey: modelKey) ?? ""
+        defaults.string(forKey: modelKey) ?? ""
     }
 
     /// 保存已识别台灯型号标识。
     static func saveDeviceModel(_ model: String) {
         let normalized = model.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         if normalized.isEmpty {
-            UserDefaults.standard.removeObject(forKey: modelKey)
+            defaults.removeObject(forKey: modelKey)
         } else {
-            UserDefaults.standard.set(normalized, forKey: modelKey)
+            defaults.set(normalized, forKey: modelKey)
         }
     }
 
     /// 删除已保存的台灯型号标识。
     static func deleteDeviceModel() {
-        UserDefaults.standard.removeObject(forKey: modelKey)
+        defaults.removeObject(forKey: modelKey)
     }
 
     // MARK: - 温湿度计 BindKey（本机存储）
@@ -207,10 +215,10 @@ nonisolated enum LocalConfigStore {
         if let value = readLocalSecret(account: account), !value.isEmpty {
             return value
         }
-        if let fallback = UserDefaults.standard.string(forKey: legacyFallbackKey),
+        if let fallback = defaults.string(forKey: legacyFallbackKey),
            !fallback.isEmpty {
             saveLocalSecret(fallback, account: account)
-            UserDefaults.standard.removeObject(forKey: legacyFallbackKey)
+            defaults.removeObject(forKey: legacyFallbackKey)
             Self.logger.info("🔐 [Storage] 已将温湿度计旧版明文 BindKey 迁移到本机密钥存储 [MAC: \(normalizedMAC, privacy: .public)]")
             return fallback
         }
@@ -231,7 +239,7 @@ nonisolated enum LocalConfigStore {
         }
         let saved = saveLocalSecret(normalized, account: account)
         if saved {
-            UserDefaults.standard.removeObject(forKey: legacyFallbackKey)
+            defaults.removeObject(forKey: legacyFallbackKey)
         }
         return saved
     }
@@ -242,7 +250,7 @@ nonisolated enum LocalConfigStore {
         guard normalizedMAC.count == 12 else { return }
         let account = thermometerBindKeyAccountPrefix + normalizedMAC
         deleteLocalSecret(account: account)
-        UserDefaults.standard.removeObject(forKey: legacyThermometerBindKeyFallbackPrefix + normalizedMAC)
+        defaults.removeObject(forKey: legacyThermometerBindKeyFallbackPrefix + normalizedMAC)
     }
 
     /// 将配置中的 BindKey 落盘到本机存储。返回是否全部成功。
@@ -322,7 +330,7 @@ nonisolated enum LocalConfigStore {
 
     /// 读取保存在本地的温湿度计配置（含旧版明文 BindKey 自动迁移到本机存储）。
     static func readThermometerConfig() -> ThermometerConfiguration {
-        guard let data = UserDefaults.standard.data(forKey: thermometerConfigKey) else {
+        guard let data = defaults.data(forKey: thermometerConfigKey) else {
             return ThermometerConfiguration()
         }
 
@@ -360,7 +368,7 @@ nonisolated enum LocalConfigStore {
                         Self.logger.info("🔐 [Storage] 已将旧版温湿度计 BindKey 迁移到本机存储并清除明文")
                     } else {
                         // 本机存储写入失败：保留内存值供本次会话使用，但绝不重写旧 plist（避免再次写入/破坏明文）。
-                        reportStorageWarning(.keychainMigrationFailed)
+                        reportStorageWarning(.secretMigrationFailed)
                         Self.logger.error("❌ [Storage] 部分温湿度计 BindKey 迁移到本机存储失败；本次会话保留内存值，旧版明文文件暂不改写以便下次重试")
                     }
                     return hydrated
@@ -386,7 +394,7 @@ nonisolated enum LocalConfigStore {
             } else {
                 // 本机存储写入失败：保留内存中的 bindKey 供本次会话使用。
                 // 不重写旧版 plist（避免任何明文再次写入的风险），下次启动可重试迁移。
-                reportStorageWarning(.keychainMigrationFailed)
+                reportStorageWarning(.secretMigrationFailed)
                 Self.logger.error("❌ [Storage] 部分温湿度计 BindKey 迁移到本机存储失败；本次会话保留内存值，旧版明文文件暂不改写以便下次重试")
                 return migrated
             }
@@ -402,21 +410,21 @@ nonisolated enum LocalConfigStore {
         // 先把 bindKey 落本机存储；失败时仍保存无密钥配置骨架，避免明文落盘。
         let bindKeyPersisted = persistThermometerBindKeys(from: config)
         if !bindKeyPersisted {
-            reportStorageWarning(.keychainSaveFailed)
+            reportStorageWarning(.secretSaveFailed)
             Self.logger.error("❌ [Storage] 保存温湿度计配置时部分 BindKey 未能写入本机存储；配置骨架将以无明文形式保存")
         }
         guard let data = try? JSONEncoder().encode(config) else {
-            reportStorageWarning(.keychainSaveFailed)
+            reportStorageWarning(.secretSaveFailed)
             return false
         }
-        UserDefaults.standard.set(data, forKey: thermometerConfigKey)
+        defaults.set(data, forKey: thermometerConfigKey)
         return bindKeyPersisted
     }
 
     /// 删除温湿度计配置及其对应的本机存储 BindKey。
     static func deleteThermometerConfig() {
         // 先读出现有配置以枚举需要删除的本机存储条目。
-        if let data = UserDefaults.standard.data(forKey: thermometerConfigKey) {
+        if let data = defaults.data(forKey: thermometerConfigKey) {
             if let config = try? JSONDecoder().decode(ThermometerConfiguration.self, from: data) {
                 for device in config.devices {
                     deleteThermometerBindKey(for: device.normalizedMAC)
@@ -429,14 +437,14 @@ nonisolated enum LocalConfigStore {
                 if let mac = legacy.mac { deleteThermometerBindKey(for: mac) }
             }
         }
-        UserDefaults.standard.removeObject(forKey: thermometerConfigKey)
+        defaults.removeObject(forKey: thermometerConfigKey)
     }
 
     private static let hotKeyShortcutKey = "globalHotKeyShortcut"
 
     /// 读取用户自定义的全局快捷键，未配置时返回默认值 ⌥⌘L。
     static func readHotKeyShortcut() -> HotKeyShortcut {
-        guard let data = UserDefaults.standard.data(forKey: hotKeyShortcutKey),
+        guard let data = defaults.data(forKey: hotKeyShortcutKey),
               let shortcut = try? JSONDecoder().decode(HotKeyShortcut.self, from: data) else {
             return .default
         }
@@ -446,7 +454,7 @@ nonisolated enum LocalConfigStore {
     /// 保存用户自定义的全局快捷键。
     static func saveHotKeyShortcut(_ shortcut: HotKeyShortcut) {
         if let data = try? JSONEncoder().encode(shortcut) {
-            UserDefaults.standard.set(data, forKey: hotKeyShortcutKey)
+            defaults.set(data, forKey: hotKeyShortcutKey)
         }
     }
 
@@ -454,7 +462,7 @@ nonisolated enum LocalConfigStore {
 
     /// 读取菜单栏显示偏好（图标样式、配色、摘要格式、延时倒计时），缺失字段使用默认值。
     static func readMenuBarPreferences() -> MenuBarPreferences {
-        guard let data = UserDefaults.standard.data(forKey: menuBarPreferencesKey),
+        guard let data = defaults.data(forKey: menuBarPreferencesKey),
               let preferences = try? JSONDecoder().decode(MenuBarPreferences.self, from: data) else {
             return MenuBarPreferences()
         }
@@ -464,7 +472,7 @@ nonisolated enum LocalConfigStore {
     /// 保存菜单栏显示偏好。
     static func saveMenuBarPreferences(_ preferences: MenuBarPreferences) {
         if let data = try? JSONEncoder().encode(preferences) {
-            UserDefaults.standard.set(data, forKey: menuBarPreferencesKey)
+            defaults.set(data, forKey: menuBarPreferencesKey)
         }
     }
 
@@ -481,7 +489,7 @@ nonisolated enum LocalConfigStore {
 
     /// 读取已缓存的米家账号温湿度计凭据列表（BindKey 从本机存储补全，兼容旧版明文迁移）。
     static func readCachedCloudThermometers() -> [CloudThermometerRecord] {
-        guard let data = UserDefaults.standard.data(forKey: cloudThermometersKey) else {
+        guard let data = defaults.data(forKey: cloudThermometersKey) else {
             return []
         }
 
@@ -556,7 +564,7 @@ nonisolated enum LocalConfigStore {
             Self.logger.error("❌ [Storage] 保存云端温湿度计缓存时部分 BindKey 未能写入本机存储；缓存将以无明文形式保存")
         }
         if let data = try? JSONEncoder().encode(records) {
-            UserDefaults.standard.set(data, forKey: cloudThermometersKey)
+            defaults.set(data, forKey: cloudThermometersKey)
         }
     }
 

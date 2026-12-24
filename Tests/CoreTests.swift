@@ -1787,6 +1787,113 @@ struct CoreTests {
             "focus lighting clamps bounds"
         )
 
+        // MARK: 本机密钥存储（LocalConfigStore）
+        do {
+            let suiteName = "MiBarTests.LocalConfigStore.\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suiteName)!
+            defaults.removePersistentDomain(forName: suiteName)
+            LocalConfigStore.defaultsForTesting = defaults
+            defer {
+                LocalConfigStore.defaultsForTesting = nil
+                defaults.removePersistentDomain(forName: suiteName)
+            }
+
+            // 单个 Token 的保存、读取、删除
+            LocalConfigStore.saveToken("  legacy-default-token  ")
+            check(LocalConfigStore.readToken() == "legacy-default-token", "local store saves and reads token")
+            LocalConfigStore.deleteToken()
+            check(LocalConfigStore.readToken() == nil, "local store deletes token")
+
+            // 旧版明文 key 迁移
+            defaults.set("old-plain-token", forKey: "deviceToken")
+            check(LocalConfigStore.readToken() == "old-plain-token", "local store reads legacy plain token")
+            check(defaults.string(forKey: "deviceToken") == nil, "legacy plain token key removed after migration")
+
+            // 每灯独立 Token 与旧版 fallback 迁移
+            let lampID = UUID()
+            let fallbackKey = "deviceToken.\(lampID.uuidString)"
+            LocalConfigStore.saveToken("ABCDEF", for: lampID)
+            check(LocalConfigStore.readToken(for: lampID) == "abcdef", "per-lamp token saved lowercase")
+            LocalConfigStore.deleteToken(for: lampID)
+            check(LocalConfigStore.readToken(for: lampID) == nil, "per-lamp token deleted")
+            defaults.set("FEDCBA", forKey: fallbackKey)
+            check(LocalConfigStore.readToken(for: lampID) == "FEDCBA", "per-lamp legacy token migration reads value")
+            check(defaults.string(forKey: fallbackKey) == nil, "per-lamp legacy token key removed")
+
+            // 温湿度计 BindKey 的保存、归一化、旧版明文迁移、删除
+            let mac = "aa:bb:cc:dd:ee:ff"
+            let normalizedMAC = "AABBCCDDEEFF"
+            let bindKey = "00112233445566778899aabbccddeeff"
+            LocalConfigStore.saveThermometerBindKey("00112233445566778899AABBCCDDEEFF", for: mac)
+            check(
+                LocalConfigStore.readThermometerBindKey(for: normalizedMAC) == bindKey,
+                "thermometer bindkey saved and normalized"
+            )
+            LocalConfigStore.deleteThermometerBindKey(for: normalizedMAC)
+            check(LocalConfigStore.readThermometerBindKey(for: normalizedMAC).isEmpty, "thermometer bindkey deleted")
+
+            defaults.set(bindKey, forKey: "thermometerBindKey.\(normalizedMAC)")
+            check(
+                LocalConfigStore.readThermometerBindKey(for: mac) == bindKey,
+                "legacy thermometer bindkey migrated"
+            )
+            check(
+                defaults.string(forKey: "thermometerBindKey.\(normalizedMAC)") == nil,
+                "legacy thermometer bindkey removed after migration"
+            )
+
+            // 配置 JSON 不含 BindKey，读取时从本机存储补全
+            let config = ThermometerConfiguration(
+                devices: [
+                    ThermometerDevice(
+                        name: "Desk",
+                        mac: normalizedMAC,
+                        bindKey: bindKey,
+                        modelType: .v3Mini,
+                        isPrimary: true
+                    )
+                ],
+                showInMenuBar: true,
+                cycleInMenuBar: false
+            )
+            check(LocalConfigStore.saveThermometerConfig(config), "thermometer config saved")
+            let raw = defaults.data(forKey: "thermometerConfig").flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            check(!raw.contains(bindKey), "thermometer config plist contains no plaintext bindkey")
+            let hydrated = LocalConfigStore.readThermometerConfig()
+            check(hydrated.devices.first?.bindKey == bindKey, "read thermometer config hydrates bindkey")
+            check(hydrated.showInMenuBar == true, "read thermometer config keeps options")
+
+            // 配置中空 BindKey 不应误删已有本机密钥
+            var emptyKeyConfig = config
+            emptyKeyConfig.devices[0].bindKey = ""
+            check(LocalConfigStore.saveThermometerConfig(emptyKeyConfig), "save thermometer config with empty bindkey")
+            check(
+                LocalConfigStore.readThermometerBindKey(for: normalizedMAC) == bindKey,
+                "empty bindkey config preserves stored key"
+            )
+
+            // 旧版含明文 bindKey 的配置 JSON 自动迁移并清掉明文
+            let legacyJSON = """
+            {"devices":[{"name":"Old","mac":"AABBCCDDEEFF","bindKey":"00112233445566778899aabbccddeeff","isPrimary":true}],"showInMenuBar":false,"cycleInMenuBar":false}
+            """
+            defaults.set(Data(legacyJSON.utf8), forKey: "thermometerConfig")
+            LocalConfigStore.deleteThermometerBindKey(for: normalizedMAC)
+            let migrated = LocalConfigStore.readThermometerConfig()
+            check(migrated.devices.first?.bindKey == bindKey, "legacy thermometer bindkey config migrated")
+            let migratedRaw = defaults.data(forKey: "thermometerConfig").flatMap { String(data: $0, encoding: .utf8) } ?? ""
+            check(!migratedRaw.contains(bindKey), "legacy plaintext bindkey removed from config JSON")
+
+            // 删除配置时一并清理密钥
+            LocalConfigStore.deleteThermometerConfig()
+            check(LocalConfigStore.readThermometerBindKey(for: normalizedMAC).isEmpty, "deleting thermometer config removes bindkey")
+            check(LocalConfigStore.readThermometerConfig().devices.isEmpty, "deleting thermometer config clears config")
+
+            // 旧版 keychain* 告警值会被清理
+            defaults.set("keychainMigrationFailed", forKey: "pendingStorageWarning")
+            check(LocalConfigStore.currentStorageWarning() == nil, "legacy keychain warning ignored")
+            check(defaults.string(forKey: "pendingStorageWarning") == nil, "legacy keychain warning cleaned")
+        }
+
         print("----------------------------------------")
         print("Passed: \(passed), Failed: \(failures)")
         if failures > 0 {

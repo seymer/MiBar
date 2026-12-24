@@ -9,7 +9,7 @@
     <meta name="title" content="MiBar 💡 - macOS 桌面照明控制工具（台灯 / 显示器挂灯 / 温湿度计）" />
     <meta
       name="description"
-      content="MiBar 是一款轻量、优雅的 macOS 菜单栏桌面照明控制工具，基于 miIO 局域网协议控制米家台灯与显示器挂灯（内置 lamp38 / lamp22 / lamp1 旧版 Yeelight），支持多灯与分组、无级亮度/色温调节、情景预设、米家扫码快速配对与系统钥匙串安全存储；其他 Wi-Fi MIoT 灯具提供通用适配，另支持 BLE 温湿度计。"
+      content="MiBar 是一款轻量、优雅的 macOS 菜单栏桌面照明控制工具，基于 miIO 局域网协议控制米家台灯与显示器挂灯（内置 lamp38 / lamp22 / lamp1 旧版 Yeelight），支持多灯与分组、无级亮度/色温调节、情景预设、米家扫码快速配对与应用沙盒本地存储；其他 Wi-Fi MIoT 灯具提供通用适配，另支持 BLE 温湿度计。"
     />
     <meta
       name="keywords"
@@ -326,7 +326,7 @@
                     clip-rule="evenodd"
                   ></path>
                 </svg>
-                硬件级 Keychain 隔离</span
+                应用沙盒本地存储</span
               >
               <span class="text-slate-600 hidden sm:inline">•</span>
               <span class="flex items-center gap-1.5"
@@ -669,10 +669,10 @@
                   />
                 </svg>
               </div>
-              <h3 class="text-xl font-bold text-white mb-2">Keychain 硬件级安全隔离</h3>
+              <h3 class="text-xl font-bold text-white mb-2">应用沙盒本地存储</h3>
               <p class="text-slate-400 text-sm leading-relaxed">
-                设备 Token 与凭据使用 macOS
-                钥匙串（Keychain）安全隔离加密保存。不上传任何云端服务器，全程离线安全，隐私零泄漏。
+                设备 Token 与凭据仅保存在 macOS 应用沙盒本地偏好中，不参与 iCloud 同步、不写入日志与诊断报告，
+                也不上传任何云端服务器。台灯控制全程局域网离线完成，不上传隐私数据。
               </p>
             </div>
 
@@ -876,7 +876,7 @@
                 </div>
                 <div class="flex justify-between items-center py-2 border-b border-white/5">
                   <span class="text-slate-400">凭据存储</span>
-                  <span class="font-medium text-white">macOS Keychain 安全钥匙串</span>
+                  <span class="font-medium text-white">应用沙盒本地存储</span>
                 </div>
                 <div class="flex justify-between items-center py-2">
                   <span class="text-slate-400">开源协议</span>
@@ -917,7 +917,7 @@
               <div class="faq-content px-6 pb-5 text-slate-400 text-sm leading-relaxed hidden">
                 非常安全。MiBar 采用官方 OAuth
                 临时扫码会话，应用不会保存你的任何密码或账号信息。扫码仅用于获取局域网内台灯设备的 IP 与通信
-                Token，获取后会话立即销毁，Token 仅保存在你的 macOS 本地 Keychain 中。
+                Token，获取后会话立即销毁，Token 仅保存在本机应用沙盒中，不参与 iCloud 同步，也不使用系统钥匙串。
               </div>
             </div>
 
