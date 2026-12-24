@@ -95,7 +95,7 @@
         <div class="flex flex-col">
           <div class="flex items-center gap-2">
             <span class="text-lg font-bold tracking-tight text-white group-hover:text-amber-300 transition-colors" id="logoText">MiBar</span>
-            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.3.0</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 font-mono border border-amber-500/30">v2.3.1</span>
           </div>
           <span class="text-[11px] text-slate-400 font-normal">macOS 菜单栏桌面照明控制工具</span>
         </div>
@@ -150,7 +150,7 @@
     <!-- Timeline Releases -->
     <div class="space-y-12 relative before:absolute before:inset-0 before:left-8 sm:before:left-1/2 before:w-0.5 before:bg-gradient-to-b before:from-amber-500/40 before:via-white/10 before:to-transparent">
       
-      <!-- Release v2.3.0 -->
+      <!-- Release v2.3.1 -->
       <article class="relative flex flex-col sm:flex-row items-start group">
         
         <!-- Center Icon Badge -->
@@ -162,8 +162,41 @@
         <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-amber-500/30 backdrop-blur-2xl shadow-xl hover:border-amber-400/50 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl font-bold text-white">v2.3.0</span>
+              <span class="text-xl font-bold text-white">v2.3.1</span>
               <span class="px-2.5 py-0.5 text-[11px] font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Latest</span>
+            </div>
+            <time class="text-xs text-slate-400 font-mono">2026-12-24</time>
+          </div>
+
+          <div class="space-y-6 text-sm text-slate-300">
+            <div>
+              <h3 class="text-white font-semibold flex items-center gap-2 mb-2.5 text-base">
+                <span class="text-amber-400">🔐</span> 修复升级后温湿度计 BindKey 丢失
+              </h3>
+              <ul class="space-y-2 list-disc list-inside text-slate-300">
+                <li><strong class="text-white">自动恢复旧密钥</strong>：本机存储缺少 BindKey / 台灯 Token 时，尝试从旧版系统钥匙串一次性迁移；迁移成功后立即删除旧条目，后续不再访问钥匙串。</li>
+                <li><strong class="text-white">一次授权即可</strong>：首次启动如检测到旧条目会弹出一次钥匙串授权，输入一次登录密码或选择「始终允许」即可恢复；也可拒绝后在「设置 → 温湿度计」使用「扫码导入」重新获取 BindKey。</li>
+                <li><strong class="text-white">不反复弹窗</strong>：同一会话内同一旧条目只尝试一次。</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+      </article>
+
+      <!-- Release v2.3.0 -->
+      <article class="relative flex flex-col sm:flex-row items-start group">
+        
+        <!-- Center Icon Badge -->
+        <div class="absolute left-8 sm:left-1/2 -translate-x-1/2 w-9 h-9 rounded-full bg-[#090d16] border-2 border-slate-500 flex items-center justify-center text-slate-300 shadow-md z-10">
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+        </div>
+
+        <!-- Release Content Card -->
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+          <div class="flex items-center justify-between gap-3 mb-4">
+            <div class="flex items-center gap-2.5">
+              <span class="text-xl font-bold text-white">v2.3.0</span>
             </div>
             <time class="text-xs text-slate-400 font-mono">2026-12-24</time>
           </div>
@@ -204,7 +237,7 @@
         </div>
 
         <!-- Release Content Card -->
-        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:ml-auto p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
+        <div class="w-full sm:w-[calc(50%-2.5rem)] ml-16 sm:mr-auto sm:ml-0 p-6 sm:p-8 rounded-3xl bg-[#121826]/75 border border-white/10 backdrop-blur-2xl shadow-xl hover:border-white/20 transition-all">
           <div class="flex items-center justify-between gap-3 mb-4">
             <div class="flex items-center gap-2.5">
               <span class="text-xl font-bold text-white">v2.2.1</span>

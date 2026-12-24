@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import os.log
 
 /// 本地设备配置与密钥存储管理：密钥保存在应用沙盒的 UserDefaults 中（不再访问 macOS 钥匙串），
@@ -60,7 +61,10 @@ nonisolated enum LocalConfigStore {
             Self.logger.info("🔐 [Storage] 已将旧版 UserDefaults Token 迁移到本机密钥存储")
             return legacyToken
         }
-        return readLocalSecret()
+        if let local = readLocalSecret(), !local.isEmpty {
+            return local
+        }
+        return migrateLegacyKeychainSecret(account: tokenAccount)
     }
 
     /// 新增或更新本机存储中的设备 token。
@@ -105,6 +109,49 @@ nonisolated enum LocalConfigStore {
         defaults.removeObject(forKey: localSecretPrefix + account)
     }
 
+    // MARK: - 旧版系统钥匙串一次性迁移
+
+    /// 2.2.x 及更早版本把 Token / BindKey 存在登录钥匙串中的服务名。
+    private static let legacyKeychainService = "com.lujinping.MiBar"
+    /// 本次启动中已尝试读取过的旧钥匙串条目，避免用户拒绝授权后同一会话内反复弹窗。
+    private static var legacyKeychainAttemptedAccounts: Set<String> = []
+
+    /// 尝试从旧版系统钥匙串迁移一条密钥到本机存储。
+    /// 迁移成功后立即删除旧钥匙串条目，后续启动不再访问钥匙串；条目不存在或用户拒绝授权时返回 nil。
+    private static func migrateLegacyKeychainSecret(account: String) -> String? {
+        guard !legacyKeychainAttemptedAccounts.contains(account) else { return nil }
+        legacyKeychainAttemptedAccounts.insert(account)
+
+        let query: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: legacyKeychainService,
+            kSecAttrAccount as String: account,
+            kSecReturnData as String: true,
+            kSecMatchLimit as String: kSecMatchLimitOne,
+        ]
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        guard status == errSecSuccess,
+              let data = item as? Data,
+              let value = String(data: data, encoding: .utf8),
+              !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            if status != errSecItemNotFound {
+                Self.logger.info("ℹ️ [Storage] 未能读取旧版钥匙串条目 [account: \(account, privacy: .public)]，OSStatus=\(status)")
+            }
+            return nil
+        }
+
+        saveLocalSecret(value, account: account)
+        let deleteQuery: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: legacyKeychainService,
+            kSecAttrAccount as String: account,
+        ]
+        let deleteStatus = SecItemDelete(deleteQuery as CFDictionary)
+        Self.logger.info("🔐 [Storage] 已从旧版钥匙串迁移密钥到本机存储 [account: \(account, privacy: .public)]，旧条目清理状态=\(deleteStatus)")
+        return value
+    }
+
     // MARK: - 多台灯存储
 
     private static let lampCollectionKey = "lampCollection.v1"
@@ -124,6 +171,9 @@ nonisolated enum LocalConfigStore {
             defaults.removeObject(forKey: fallbackKey)
             Self.logger.info("🔐 [Storage] 已将台灯旧版明文 Token 迁移到本机密钥存储")
             return fallback
+        }
+        if let migrated = migrateLegacyKeychainSecret(account: account), !migrated.isEmpty {
+            return migrated
         }
         return nil
     }
@@ -221,6 +271,9 @@ nonisolated enum LocalConfigStore {
             defaults.removeObject(forKey: legacyFallbackKey)
             Self.logger.info("🔐 [Storage] 已将温湿度计旧版明文 BindKey 迁移到本机密钥存储 [MAC: \(normalizedMAC, privacy: .public)]")
             return fallback
+        }
+        if let migrated = migrateLegacyKeychainSecret(account: account) {
+            return migrated
         }
         return ""
     }
