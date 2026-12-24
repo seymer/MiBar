@@ -19,23 +19,55 @@ nonisolated enum ThermometerHistoryExportFormat: String, Sendable {
 nonisolated enum ThermometerHistoryExporter {
     /// 生成 CSV 文本（不含 BOM）；按时间升序排列，缺失指标留空。
     static func csv(records: [ThermometerHistoryRecord], deviceName: String, deviceMAC: String) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        let posix = Locale(identifier: "en_US_POSIX")
+        let escapedName = escapeCSVField(deviceName)
+        let escapedMAC = escapeCSVField(deviceMAC)
+        let sorted = records.sorted(by: { $0.timestamp < $1.timestamp })
 
-        var lines = ["timestamp,device_name,device_mac,temperature_c,humidity_percent,battery_percent"]
-        for record in records.sorted(by: { $0.timestamp < $1.timestamp }) {
-            let fields = [
-                formatter.string(from: record.timestamp),
-                escapeCSVField(deviceName),
-                escapeCSVField(deviceMAC),
-                record.temperature.map { String(format: "%.1f", locale: posix, $0) } ?? "",
-                record.humidity.map { String(format: "%.0f", locale: posix, $0) } ?? "",
-                record.battery.map(String.init) ?? "",
-            ]
-            lines.append(fields.joined(separator: ","))
+        var lines: [String] = []
+        lines.reserveCapacity(sorted.count + 1)
+        lines.append("timestamp,device_name,device_mac,temperature_c,humidity_percent,battery_percent")
+        for record in sorted {
+            let temperature = record.temperature.map { formatFixed($0, decimals: 1) } ?? ""
+            let humidity = record.humidity.map { formatFixed($0, decimals: 0) } ?? ""
+            let battery = record.battery.map(String.init) ?? ""
+            lines.append(
+                timestampString(record.timestamp) + "," + escapedName + "," + escapedMAC + ","
+                    + temperature + "," + humidity + "," + battery
+            )
         }
         return lines.joined(separator: "\n") + "\n"
+    }
+
+    private static let posixLocale = Locale(identifier: "en_US_POSIX")
+
+    /// 等价于 `String(format: "%.1f"/"%.0f", locale: en_US_POSIX, value)`。
+    /// 温湿度传感器值均为 0.1 步进的十进制数，这类值直接走 C printf；
+    /// 其它任意小数回退到 NSString，保证边界舍入行为完全一致。
+    private static func formatFixed(_ value: Double, decimals: Int) -> String {
+        let scaled = value * 10
+        let isTenthStep = value.isFinite && abs(scaled - scaled.rounded()) < 1e-9
+        guard isTenthStep else {
+            return String(
+                format: decimals == 1 ? "%.1f" : "%.0f",
+                locale: posixLocale,
+                value
+            )
+        }
+        return withUnsafeTemporaryAllocation(of: CChar.self, capacity: 64) { buffer in
+            guard let base = buffer.baseAddress else { return "" }
+            let format = decimals == 1 ? "%.1f" : "%.0f"
+            let written: Int32 = withVaList([value] as [CVarArg]) { arguments in
+                vsnprintf(base, buffer.count, format, arguments)
+            }
+            guard written >= 0, Int(written) < buffer.count else {
+                return String(
+                    format: format,
+                    locale: posixLocale,
+                    value
+                )
+            }
+            return String(cString: base)
+        }
     }
 
     /// 生成 JSON 数据（字段名稳定、按键排序、时间 ISO8601）。
@@ -45,14 +77,12 @@ nonisolated enum ThermometerHistoryExporter {
         deviceMAC: String,
         exportedAt: Date = Date()
     ) throws -> Data {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
         let payload = JSONPayload(
-            exportedAt: formatter.string(from: exportedAt),
+            exportedAt: timestampString(exportedAt),
             device: JSONPayload.Device(name: deviceName, mac: deviceMAC),
             records: records.sorted(by: { $0.timestamp < $1.timestamp }).map { record in
                 JSONPayload.Record(
-                    timestamp: formatter.string(from: record.timestamp),
+                    timestamp: timestampString(record.timestamp),
                     temperature: record.temperature,
                     humidity: record.humidity,
                     battery: record.battery
@@ -62,6 +92,51 @@ nonisolated enum ThermometerHistoryExporter {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(payload)
+    }
+
+    /// UTC ISO8601 秒级时间戳（等价于 `ISO8601DateFormatter` 的 `.withInternetDateTime`，避免逐条格式化开销）。
+    private static func timestampString(_ date: Date) -> String {
+        let seconds = date.timeIntervalSince1970.rounded(.down)
+        if seconds.isFinite, seconds >= -62_167_219_200, seconds <= 253_402_300_799 {
+            var time = time_t(seconds)
+            var components = tm()
+            if gmtime_r(&time, &components) != nil {
+                let year = components.tm_year + 1900
+                if year >= 0, year <= 9999 {
+                    let month = components.tm_mon + 1
+                    let day = components.tm_mday
+                    let hour = components.tm_hour
+                    let minute = components.tm_min
+                    let second = components.tm_sec
+                    return String(unsafeUninitializedCapacity: 20) { buffer in
+                        buffer[0] = UInt8(year / 1000 % 10) + 0x30
+                        buffer[1] = UInt8(year / 100 % 10) + 0x30
+                        buffer[2] = UInt8(year / 10 % 10) + 0x30
+                        buffer[3] = UInt8(year % 10) + 0x30
+                        buffer[4] = 0x2D
+                        buffer[5] = UInt8(month / 10) + 0x30
+                        buffer[6] = UInt8(month % 10) + 0x30
+                        buffer[7] = 0x2D
+                        buffer[8] = UInt8(day / 10) + 0x30
+                        buffer[9] = UInt8(day % 10) + 0x30
+                        buffer[10] = 0x54
+                        buffer[11] = UInt8(hour / 10) + 0x30
+                        buffer[12] = UInt8(hour % 10) + 0x30
+                        buffer[13] = 0x3A
+                        buffer[14] = UInt8(minute / 10) + 0x30
+                        buffer[15] = UInt8(minute % 10) + 0x30
+                        buffer[16] = 0x3A
+                        buffer[17] = UInt8(second / 10) + 0x30
+                        buffer[18] = UInt8(second % 10) + 0x30
+                        buffer[19] = 0x5A
+                        return 20
+                    }
+                }
+            }
+        }
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.string(from: date)
     }
 
     /// 按格式生成可写入文件的数据；CSV 带 UTF-8 BOM 以兼容 Excel 中文显示。

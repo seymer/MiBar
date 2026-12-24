@@ -41,15 +41,19 @@ nonisolated enum MiIOPacket {
         let encrypted = try MiIOCrypto.encrypt(terminatedPayload, token: token)
         guard encrypted.count <= Int(UInt16.max) - 32 else { throw MiIOPacketError.malformedPacket }
 
-        var header = Data()
+        var header = Data(capacity: 16)
         header.appendBigEndian(UInt16(0x2131))
         header.appendBigEndian(UInt16(32 + encrypted.count))
         header.appendBigEndian(UInt32(0))
         header.appendBigEndian(deviceID)
         header.appendBigEndian(timestamp)
 
-        let checksum = MiIOCrypto.md5(header + token + encrypted)
-        return header + checksum + encrypted
+        let checksum = MiIOCrypto.md5(header, token, encrypted)
+        var packet = Data(capacity: 32 + encrypted.count)
+        packet.append(header)
+        packet.append(checksum)
+        packet.append(encrypted)
+        return packet
     }
 
     /// 校验、解密并解析 miIO 命令响应。
@@ -62,10 +66,10 @@ nonisolated enum MiIOPacket {
             throw MiIOPacketError.malformedPacket
         }
 
-        let header = data.subdata(in: 0..<16)
-        let receivedChecksum = data.subdata(in: 16..<32)
-        let encrypted = data.subdata(in: 32..<data.count)
-        guard MiIOCrypto.md5(header + token + encrypted) == receivedChecksum else {
+        let header = data.prefix(16)
+        let receivedChecksum = data[16..<32]
+        let encrypted = data[32...]
+        guard MiIOCrypto.md5(header, token, encrypted) == receivedChecksum else {
             throw MiIOPacketError.invalidChecksum
         }
 

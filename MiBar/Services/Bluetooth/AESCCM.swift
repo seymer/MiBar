@@ -3,23 +3,6 @@ import CommonCrypto
 
 /// 遵循 NIST SP 800-38C 与 RFC 3610 标准的 AES-CCM 认证解密器。
 nonisolated enum AESCCM {
-    /// 执行 AES-128 单块加密（ECB 模式）。
-    private static func aes128Encrypt(block: [UInt8], key: [UInt8]) -> [UInt8] {
-        var out = [UInt8](repeating: 0, count: 16)
-        var numBytes = 0
-        _ = CCCrypt(
-            CCOperation(kCCEncrypt),
-            CCAlgorithm(kCCAlgorithmAES128),
-            CCOptions(kCCOptionECBMode),
-            key, key.count,
-            nil,
-            block, 16,
-            &out, 16,
-            &numBytes
-        )
-        return out
-    }
-
     /// 使用 AES-CCM 解密密文并校验认证标签（MIC）。
     ///
     /// - Parameters:
@@ -42,102 +25,138 @@ nonisolated enum AESCCM {
         let t = tag.count
         guard [4, 6, 8, 10, 12, 14, 16].contains(t) else { return nil }
 
-        // 1. CTR 模式解密密文获取明文
-        var plaintext = [UInt8](repeating: 0, count: ciphertext.count)
-        let numBlocks = (ciphertext.count + 15) / 16
-        if numBlocks > 0 {
-            for i in 1...numBlocks {
-                var aBlock = [UInt8](repeating: 0, count: 16)
-                aBlock[0] = UInt8(q - 1)
+        // 一次创建 ECB 加密器并复用，避免每个 16 字节分组都走一次 CCCrypt 初始化。
+        var cryptor: CCCryptorRef?
+        let createStatus = key.withUnsafeBytes { keyBuffer in
+            CCCryptorCreate(
+                CCOperation(kCCEncrypt),
+                CCAlgorithm(kCCAlgorithmAES),
+                CCOptions(kCCOptionECBMode),
+                keyBuffer.baseAddress,
+                kCCKeySizeAES128,
+                nil,
+                &cryptor
+            )
+        }
+        guard createStatus == kCCSuccess, let cryptor else { return nil }
+        defer { CCCryptorRelease(cryptor) }
+
+        let blockSize = 16
+        return withUnsafeTemporaryAllocation(of: UInt8.self, capacity: blockSize * 4) { scratch -> [UInt8]? in
+            guard let input = scratch.baseAddress else { return nil }
+            let output = input + blockSize
+            let state = input + blockSize * 2
+            let stream = input + blockSize * 3
+
+            func encryptBlock() -> Bool {
+                var moved = 0
+                let status = CCCryptorUpdate(cryptor, input, blockSize, output, blockSize, &moved)
+                return status == kCCSuccess && moved == blockSize
+            }
+
+            func writeCounterBlock(counter: UInt32) {
+                input.initialize(repeating: 0, count: blockSize)
+                input[0] = UInt8(q - 1)
                 for j in 0..<nonce.count {
-                    aBlock[1 + j] = nonce[j]
+                    input[1 + j] = nonce[j]
                 }
-                let temp = i
-                for j in (0..<q).reversed() {
-                    aBlock[16 - 1 - j] = UInt8((temp >> (j * 8)) & 0xff)
+                var value = counter
+                for j in 0..<q {
+                    input[blockSize - 1 - j] = UInt8(value & 0xff)
+                    value >>= 8
                 }
-                let s = aes128Encrypt(block: aBlock, key: key)
-                let start = (i - 1) * 16
-                let end = min(start + 16, ciphertext.count)
-                if start < ciphertext.count {
-                    for k in start..<end {
-                        plaintext[k] = ciphertext[k] ^ s[k - start]
+            }
+
+            // 1. CTR 模式解密密文获取明文；S0 同时用于最终 Tag 计算。
+            var plaintext = [UInt8](repeating: 0, count: ciphertext.count)
+            let numBlocks = (ciphertext.count + blockSize - 1) / blockSize
+            for i in 0..<numBlocks {
+                writeCounterBlock(counter: UInt32(i + 1))
+                guard encryptBlock() else { return nil }
+                let start = i * blockSize
+                let end = min(start + blockSize, ciphertext.count)
+                for k in start..<end {
+                    plaintext[k] = ciphertext[k] ^ output[k - start]
+                }
+            }
+            writeCounterBlock(counter: 0)
+            guard encryptBlock() else { return nil }
+            stream.update(from: output, count: blockSize)
+
+            // 2. CBC-MAC 校验标签计算
+            input.initialize(repeating: 0, count: blockSize)
+            let hasAad = !aad.isEmpty
+            let flags = (hasAad ? 0x40 : 0) | (((t - 2) / 2) << 3) | (q - 1)
+            input[0] = UInt8(flags)
+            for j in 0..<nonce.count {
+                input[1 + j] = nonce[j]
+            }
+            var pLen = plaintext.count
+            for j in 0..<q {
+                input[blockSize - 1 - j] = UInt8(pLen & 0xff)
+                pLen >>= 8
+            }
+            guard encryptBlock() else { return nil }
+            state.update(from: output, count: blockSize)
+
+            // 处理 AAD
+            if hasAad {
+                let headerLength = aad.count < 0xff00 ? 2 : 6
+                let totalBytes = headerLength + aad.count
+                let aadBlocks = (totalBytes + blockSize - 1) / blockSize
+                for blockIndex in 0..<aadBlocks {
+                    let baseOffset = blockIndex * blockSize
+                    for k in 0..<blockSize {
+                        let offset = baseOffset + k
+                        let aadByte: UInt8
+                        if offset < headerLength {
+                            if headerLength == 2 {
+                                aadByte = offset == 0
+                                    ? UInt8((aad.count >> 8) & 0xff)
+                                    : UInt8(aad.count & 0xff)
+                            } else {
+                                switch offset {
+                                case 0: aadByte = 0xff
+                                case 1: aadByte = 0xfe
+                                case 2: aadByte = UInt8((aad.count >> 24) & 0xff)
+                                case 3: aadByte = UInt8((aad.count >> 16) & 0xff)
+                                case 4: aadByte = UInt8((aad.count >> 8) & 0xff)
+                                default: aadByte = UInt8(aad.count & 0xff)
+                                }
+                            }
+                        } else if offset < totalBytes {
+                            aadByte = aad[offset - headerLength]
+                        } else {
+                            aadByte = 0
+                        }
+                        input[k] = state[k] ^ aadByte
                     }
+                    guard encryptBlock() else { return nil }
+                    state.update(from: output, count: blockSize)
                 }
             }
-        }
 
-        // 2. CBC-MAC 校验标签计算
-        var b0 = [UInt8](repeating: 0, count: 16)
-        let hasAad = !aad.isEmpty
-        let flags = (hasAad ? 0x40 : 0) | (((t - 2) / 2) << 3) | (q - 1)
-        b0[0] = UInt8(flags)
-        for j in 0..<nonce.count {
-            b0[1 + j] = nonce[j]
-        }
-        let pLen = plaintext.count
-        for j in (0..<q).reversed() {
-            b0[16 - 1 - j] = UInt8((pLen >> (j * 8)) & 0xff)
-        }
-
-        var y = aes128Encrypt(block: b0, key: key)
-
-        // 处理 AAD
-        if hasAad {
-            var aadData = [UInt8]()
-            if aad.count < 0xff00 {
-                aadData.append(UInt8((aad.count >> 8) & 0xff))
-                aadData.append(UInt8(aad.count & 0xff))
-            } else {
-                aadData.append(0xff)
-                aadData.append(0xfe)
-                aadData.append(UInt8((aad.count >> 24) & 0xff))
-                aadData.append(UInt8((aad.count >> 16) & 0xff))
-                aadData.append(UInt8((aad.count >> 8) & 0xff))
-                aadData.append(UInt8(aad.count & 0xff))
-            }
-            aadData.append(contentsOf: aad)
-            while aadData.count % 16 != 0 {
-                aadData.append(0)
-            }
-            for blk in 0..<(aadData.count / 16) {
-                var block = [UInt8](repeating: 0, count: 16)
-                for k in 0..<16 {
-                    block[k] = y[k] ^ aadData[blk * 16 + k]
+            // 处理 Plaintext
+            if !plaintext.isEmpty {
+                let pBlocks = (plaintext.count + blockSize - 1) / blockSize
+                for blockIndex in 0..<pBlocks {
+                    let baseOffset = blockIndex * blockSize
+                    for k in 0..<blockSize {
+                        let offset = baseOffset + k
+                        let byte = offset < plaintext.count ? plaintext[offset] : 0
+                        input[k] = state[k] ^ byte
+                    }
+                    guard encryptBlock() else { return nil }
+                    state.update(from: output, count: blockSize)
                 }
-                y = aes128Encrypt(block: block, key: key)
             }
-        }
 
-        // 处理 Plaintext
-        var pData = plaintext
-        while pData.count % 16 != 0 {
-            pData.append(0)
-        }
-        if !pData.isEmpty {
-            for blk in 0..<(pData.count / 16) {
-                var block = [UInt8](repeating: 0, count: 16)
-                for k in 0..<16 {
-                    block[k] = y[k] ^ pData[blk * 16 + k]
-                }
-                y = aes128Encrypt(block: block, key: key)
+            // 3. 校验加密 Tag (S0 ^ Y)
+            for k in 0..<t where (state[k] ^ stream[k]) != tag[k] {
+                return nil
             }
+            return plaintext
         }
-
-        // 3. 计算预期的加密 Tag (S0 ^ Y)
-        var a0 = [UInt8](repeating: 0, count: 16)
-        a0[0] = UInt8(q - 1)
-        for j in 0..<nonce.count {
-            a0[1 + j] = nonce[j]
-        }
-        let s0 = aes128Encrypt(block: a0, key: key)
-        var expectedTag = [UInt8](repeating: 0, count: t)
-        for k in 0..<t {
-            expectedTag[k] = y[k] ^ s0[k]
-        }
-
-        guard expectedTag == tag else { return nil }
-        return plaintext
     }
 
     /// Data 版本的便捷解密方法。
