@@ -50,6 +50,16 @@ struct CoreTests {
             }
         }
 
+        /// 清空测试用 UserDefaults suite 并删除残留的空 plist（removePersistentDomain 不会删除文件本身）。
+        func cleanupTestSuite(_ suiteName: String, defaults: UserDefaults? = nil) {
+            let suiteDefaults = defaults ?? UserDefaults(suiteName: suiteName)
+            suiteDefaults?.removePersistentDomain(forName: suiteName)
+            suiteDefaults?.synchronize()
+            let plistURL = URL(fileURLWithPath: NSHomeDirectory())
+                .appendingPathComponent("Library/Preferences/\(suiteName).plist")
+            try? FileManager.default.removeItem(at: plistURL)
+        }
+
         // MARK: Data / String 扩展
         check(Data(hexString: "001122aAbB")?.hexString == "001122aabb", "Data hex roundtrip")
         check(Data(hexString: "abc") == nil, "Data rejects odd hex length")
@@ -1325,7 +1335,7 @@ struct CoreTests {
         do {
             let suiteName = "com.lujinping.MiBar.tests.\(UUID().uuidString)"
             let store = WidgetSharedStore(suiteName: suiteName)
-            defer { UserDefaults.standard.removePersistentDomain(forName: suiteName) }
+            defer { cleanupTestSuite(suiteName) }
 
             check(store.loadSnapshot() == nil, "widget store empty snapshot nil")
             check(store.takePendingCommand() == nil, "widget store empty command nil")
@@ -1795,7 +1805,7 @@ struct CoreTests {
             LocalConfigStore.defaultsForTesting = defaults
             defer {
                 LocalConfigStore.defaultsForTesting = nil
-                defaults.removePersistentDomain(forName: suiteName)
+                cleanupTestSuite(suiteName, defaults: defaults)
             }
 
             // 单个 Token 的保存、读取、删除

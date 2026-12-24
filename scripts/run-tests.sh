@@ -6,7 +6,13 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 OUT_DIR="$(mktemp -d)"
-trap 'rm -rf "$OUT_DIR"' EXIT
+# 清理测试用 UserDefaults suite 在 ~/Library/Preferences 下残留的空 plist。
+cleanup_test_preferences() {
+    local prefs="$HOME/Library/Preferences"
+    rm -f "$prefs"/MiBarTests.LocalConfigStore.*.plist \
+          "$prefs"/com.lujinping.MiBar.tests.*.plist
+}
+trap 'cleanup_test_preferences; rm -rf "$OUT_DIR"' EXIT
 BINARY="$OUT_DIR/mibar-core-tests"
 
 # Use Swift 5 language mode to match the app target (Xcode 26+ Swift 6 toolchain, MainActor default isolation).
