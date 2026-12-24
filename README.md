@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://seymer.github.io/MiBar/"><img src="https://img.shields.io/badge/Website-seymer.github.io%2FMiBar-007AFF?style=flat-square&logo=safari&logoColor=white" alt="Website" /></a>
   <img src="https://img.shields.io/badge/Platform-macOS%2026%2B-blue?style=flat-square&logo=apple" alt="Platform macOS 26+" />
-  <img src="https://img.shields.io/badge/Version-2.2.1-0A84FF?style=flat-square" alt="Version 2.2.1" />
+  <img src="https://img.shields.io/badge/Version-2.3.0-0A84FF?style=flat-square" alt="Version 2.3.0" />
   <img src="https://img.shields.io/badge/Swift-5%20language%20mode-orange?style=flat-square&logo=swift" alt="Swift 5 language mode" />
   <img src="https://img.shields.io/badge/Protocol-miIO%20%2F%20MIoT-green?style=flat-square" alt="Protocol miIO / MIoT" />
   <img src="https://img.shields.io/badge/License-MIT-purple?style=flat-square" alt="License MIT" />
