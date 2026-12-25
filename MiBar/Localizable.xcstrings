@@ -10768,7 +10768,135 @@
           }
         }
       }
+    },
+  "语言、启动、隐私与应用信息" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Language, startup, privacy & app info"
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "语言、启动、隐私与应用信息"
+        }
+      }
     }
+  },
+  "启动" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Startup"
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "启动"
+        }
+      }
+    }
+  },
+  "登录时自动启动" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Launch at Login"
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "登录时自动启动"
+        }
+      }
+    }
+  },
+  "登录 macOS 后自动启动 MiBar，可在系统设置中管理。" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Launch MiBar automatically after logging in to macOS. Manage in System Settings."
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "登录 macOS 后自动启动 MiBar，可在系统设置中管理。"
+        }
+      }
+    }
+  },
+  "已添加到登录项，但需要在系统设置中允许后才会生效。" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Added to Login Items. Allow it in System Settings to take effect."
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "已添加到登录项，但需要在系统设置中允许后才会生效。"
+        }
+      }
+    }
+  },
+  "由系统「登录项与扩展」管理；可在系统设置中查看或移除。" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Managed by Login Items & Extensions; view or remove it in System Settings."
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "由系统「登录项与扩展」管理；可在系统设置中查看或移除。"
+        }
+      }
+    }
+  },
+  "打开系统设置" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Open System Settings"
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "打开系统设置"
+        }
+      }
+    }
+  },
+  "无法更新登录项：" : {
+    "localizations" : {
+      "en" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "Unable to update login item: "
+        }
+      },
+      "zh-Hans" : {
+        "stringUnit" : {
+          "state" : "translated",
+          "value" : "无法更新登录项："
+        }
+      }
+    }
+  }
   },
   "version" : "1.0"
 }

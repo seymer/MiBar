@@ -1,6 +1,6 @@
 # MiBar 需求文档与开发路线图
 
-> 文档版本：v1.33（2026-12-24，文档修订版本；产品版本 2.3.1）
+> 文档版本：v1.34（2026-12-25，文档修订版本；产品版本 2.3.1）
 > 适用范围：MiBar macOS 菜单栏应用（桌面照明单灯主线；多灯/分组为兼容能力；温湿度计模块维护模式，功能保留但默认关闭）
 > 文档目的：盘点已实现与未实现需求，明确后续开发优先级、技术方案、风险与验收标准。
 > 设计约束：所有 UI 改动须遵守 [docs/DESIGN.md](DESIGN.md) 中的设计护栏。
@@ -99,6 +99,7 @@
 | 打包/签名/公证脚本 | ✅ | `scripts/package.sh`（公证需 Developer ID 凭据） |
 | 菜单栏面板 Bento 毛玻璃 UI | ✅ | `LightMenuView`（当前台灯控制、台灯切换条、分组快捷条、离线横幅、空状态引导） |
 | 独立设置窗口 | ✅ | `SettingsWindowController` + `SettingsRootView`：侧边栏（通用 / 菜单栏与外观 / 台灯与分组 / 温湿度计 / 快捷键 / 诊断与统计 / 关于），`⌘,` 打开，窗口尺寸与位置自动保存；参考 `MiBar 设置 · macOS 原生风格重设计.html`，采用 macOS 系统语义配色（系统窗口底色、半透明侧边栏、中性卡片与行分割线）、210pt 侧边栏、系统 SF Symbol 图标、蓝色圆角方块选中态与分组标题外置的分组列表；标题栏透明，默认 980×720 |
+| 登录时自动启动 | ✅ | 设置 → 通用开关；`LaunchAtLoginStore` 使用 `SMAppService.mainApp` 注册/注销系统登录项，进入设置页或应用回到前台时刷新状态，需要系统批准时展示提示并可打开「登录项与扩展」设置；补齐中英文文案 |
 | 界面语言与外观设置 | ✅ | `AppPreferencesStore`：「通用」页负责语言（跟随系统 / 简体中文 / English，写入 `AppleLanguages`，手动切换后重启生效并提示「立即重启」）；「菜单栏与外观」页按「应用外观 / 菜单栏显示 / 同步与偏好」三卡组织，应用外观（跟随系统 / 浅色 / 深色，`NSApp.appearance` 立即生效）与自动同步间隔分别归入对应卡片 |
 | 设备管理、移除确认与关于 | ✅ | `LampsSettingsView`、`ThermometersSettingsView`、`AboutSettingsView`、`AboutModal` |
 | 应用图标复用菜单栏样式与开关灯动画 | ✅ | 不再单独设计 Logo：Dock 图标、关于弹窗与设置页图标直接使用当前菜单栏图标样式（`BrandIconDesign`、`AppIconRenderer`、`BrandAppIconView`、`PoweredBrandAppIconView`），切换样式即时生效；亮灭跟随当前选中台灯开关状态（未配置视为熄灭），开灯橙色亮起、关灯白色熄灭，开关灯时 0.65s 平滑渐亮/渐灭（Dock 逐帧渲染并尊重 Reduce Motion）；Dock 图标固定深色圆角底；静态 `AppIcon.appiconset` 与官网 `website/assets` 重新生成为默认灯泡亮起样式 |
@@ -383,4 +384,5 @@ UI 统一放在「设备」管理页的型号专属区块，按 `profile` 能力
 | 2026-12-24 | v1.31 | 统一官网与文档的本机存储口径；`KeychainStore.swift` 更名 `LocalConfigStore.swift`，清理 `StorageWarning` 旧 keychain 命名并忽略/清理旧版告警；增加可注入 UserDefaults 的本地密钥存储测试，核心测试扩至 463 项 |
 | 2026-12-24 | v1.32 | 2.3.0 版本收口：版本号升至 2.3.0(7)，冻结 CHANGELOG，同步 README / 官网版本与更新日志、Homebrew Cask |
 | 2026-12-24 | v1.33 | 2.3.1 修复：补充从旧版系统钥匙串一次性迁移 BindKey / 台灯 Token 到本机存储，修复 2.3.0 升级后温湿度计未连接；同一会话同一旧条目仅尝试一次，迁移成功即删除旧钥匙串条目 |
+| 2026-12-25 | v1.34 | 新增设置 → 通用「登录时自动启动」原生开关（`SMAppService.mainApp`），支持系统状态同步、待批准提示与打开系统设置；记录性能优化与基准脚本；本地化 676 键 |
 | 2026-12-23 | v1.29 | 2.2.1 版本收口：版本号升至 2.2.1(6)，冻结 CHANGELOG，同步 README / 官网版本与更新日志、Homebrew Cask |

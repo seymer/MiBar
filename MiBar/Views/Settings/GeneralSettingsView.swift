@@ -1,14 +1,16 @@
+import AppKit
 import SwiftUI
 
-/// 通用设置：界面语言与隐私说明。
+/// 通用设置：界面语言、登录启动与隐私说明。
 struct GeneralSettingsView: View {
     @State private var preferences = AppPreferencesStore.shared
+    @State private var launchAtLogin = LaunchAtLoginStore.shared
 
     var body: some View {
         SettingsPageContainer {
             SettingsPageHeader(
                 title: String(localized: "通用"),
-                subtitle: String(localized: "语言、隐私与应用信息")
+                subtitle: String(localized: "语言、启动、隐私与应用信息")
             )
 
             SettingsCard(title: String(localized: "语言"), icon: "globe", accent: MiBarDesign.Palette.info) {
@@ -57,6 +59,73 @@ struct GeneralSettingsView: View {
                 }
             }
 
+            SettingsCard(title: String(localized: "启动"), icon: "power", accent: MiBarDesign.Palette.preference) {
+                settingRow(
+                    title: String(localized: "登录时自动启动"),
+                    description: launchAtLoginDescription
+                ) {
+                    Toggle(isOn: Binding(
+                        get: { launchAtLogin.isEnabled },
+                        set: { launchAtLogin.setEnabled($0) }
+                    )) {
+                        EmptyView()
+                    }
+                    .labelsHidden()
+                    .accessibilityLabel(String(localized: "登录时自动启动"))
+                    .toggleStyle(.switch)
+                    .controlSize(.small)
+                    .disabled(launchAtLogin.isUpdating)
+                }
+
+                if launchAtLogin.requiresApproval {
+                    SettingsDivider()
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .scaledFont(size: 12)
+                            .foregroundStyle(.orange)
+                        Text(String(localized: "已添加到登录项，但需要在系统设置中允许后才会生效。"))
+                            .scaledFont(size: 11.5)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 8)
+                        Button(String(localized: "打开系统设置")) {
+                            launchAtLogin.openSystemSettingsLoginItems()
+                        }
+                        .buttonStyle(MiBarSecondaryButtonStyle())
+                        .controlSize(.small)
+                    }
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 9)
+                    .background {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color.orange.opacity(0.08))
+                    }
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.orange.opacity(0.18), lineWidth: 0.8)
+                    }
+                }
+
+                if let errorMessage = launchAtLogin.errorMessage {
+                    HStack(alignment: .top, spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .scaledFont(size: 11.5)
+                            .foregroundStyle(.orange)
+                        Text(errorMessage)
+                            .scaledFont(size: 11.5)
+                            .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, 4)
+                }
+
+                Text(String(localized: "由系统「登录项与扩展」管理；可在系统设置中查看或移除。"))
+                    .scaledFont(size: 11.5)
+                    .foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+            }
+
             SettingsCard(title: String(localized: "隐私与安全"), icon: "lock.shield", accent: MiBarDesign.Palette.success) {
                 VStack(alignment: .leading, spacing: 8) {
                     privacyLine(String(localized: "台灯控制仅通过局域网 miIO 直连，不经过云端。"))
@@ -67,6 +136,19 @@ struct GeneralSettingsView: View {
                 }
             }
         }
+        .onAppear {
+            launchAtLogin.refresh()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            launchAtLogin.refresh()
+        }
+    }
+
+    private var launchAtLoginDescription: String {
+        if launchAtLogin.requiresApproval {
+            return String(localized: "已添加到登录项，但需要在系统设置中允许后才会生效。")
+        }
+        return String(localized: "登录 macOS 后自动启动 MiBar，可在系统设置中管理。")
     }
 
     private func settingRow<Control: View>(
